@@ -105,6 +105,10 @@ export interface ToolMethod {
   /** Its named arguments. */
   params?: JsonSchema;
   effect: ToolEffect;
+  /** Costs money each time it is called (billed by the service, and added to the run's cost). `halo plan` says so. */
+  spends?: boolean;
+  /** The kind of file its result holds. An agent whose policies don't allow that kind is refused the call, before anything is spent. */
+  produces?: "image";
 }
 
 /** Context for listing a tool's methods: its declaration args, and services. */
@@ -137,6 +141,14 @@ export interface ToolServices {
   media?(ref: { sha256: string }): Promise<Uint8Array>;
   /** Add what a call cost (USD) to the run's cost, for a tool that pays per use (transcription). */
   spend?(usd: number): void;
+  /**
+   * Before a call that pays per use: refuse it (a MaxSpend violation) when the agent that chose it can't
+   * afford `usd` more, and count `usd` as in flight, so calls running at once see each other. Call the
+   * function it returns when the call is over, after `spend` has added what it really cost.
+   */
+  hold?(usd: number): () => void;
+  /** Remember a secret the provider read (a key from the environment), so it is masked if a service sends it back. */
+  secret?(name: string, value: string): void;
   /** The wallet items (Vault declarations) a tool's `wallet:` names, resolved and checked. */
   wallet?(names: string[]): WalletItem[];
   /**
