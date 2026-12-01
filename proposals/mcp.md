@@ -52,19 +52,19 @@ As of 1.12.0:
 
 ```halo
 tool Git : MCP("npx -y @modelcontextprotocol/server-github", env: ["GITHUB_TOKEN"],
-  effects: {
-    read: ["list_*", "get_*", "search_*"],
-    write: ["create_*", "update_*"],
-    external: ["merge_pull_request", "push_*"],
-  })
+  read: ["list_*", "get_*", "search_*"],
+  write: ["create_*", "update_*"],
+  external: ["merge_pull_request", "push_*"])
 ```
 
-Each key is an effect: `read`, `write` or `external`. Each value is a list of tool names, with `*` matching any run of characters.
+Each setting is an effect: `read:`, `write:` or `external:`. Each value is a list of tool names, with `*` matching any run of characters.
 
-An option says what happens to tools no pattern names:
+An earlier draft wrote these as one record, `effects: { read: [...], ... }`. Tool arguments have no record literals (the grammar's values are literals, names and lists), and adding them is a language change of its own, so the effects are flat settings instead, like the rest of an MCP declaration's.
+
+A setting says what happens to tools no pattern names:
 
 ```halo
-  effects: { read: ["list_*"], other: "unknown" }   // the default is "annotations"
+  read: ["list_*"], other: "unknown"   // the default is "annotations"
 ```
 
 - `other: "annotations"` (the default): use the server's annotations, as today.
@@ -81,9 +81,10 @@ An option says what happens to tools no pattern names:
 
 ### Validation
 
-- `effects:` must be a record. Its keys are `read`, `write`, `external` and `other`. Anything else is an error, with did-you-mean.
+- `read:`, `write:` and `external:` are lists of strings. `other:` is `"annotations"`, `"unknown"` or `"hide"`. Anything else is an error, with did-you-mean.
 - Each pattern is a string of letters, digits, `_`, `-`, `.` and `*`.
-- A pattern that matches none of the locked tools (see [section 2](#2-pinning-tool-definitions-in-halolock)) is a warning: the server may have renamed it.
+- `halo validate` can't know a server's tool names, so it warns about the overlaps it can see: the same pattern under two effects, or a name under one effect that a pattern under another matches.
+- A pattern that matches none of the locked tools (see [section 2](#2-pinning-tool-definitions-in-halolock)) is reported by `halo mcp diff`: the server may have renamed it.
 
 ### Security notes
 
@@ -105,11 +106,13 @@ halo mcp lock Git        # just one
 halo mcp diff            # what changed since the lock, without changing it
 ```
 
-`halo mcp lock` starts local servers, so it needs the same trust as running them. It asks before starting a command it hasn't started before, unless `--yes` is given.
+`halo mcp lock` starts local servers, so it needs the same trust as running them. It lists the commands it will start and asks once, unless `--yes` is given; without a terminal to ask in, it needs `--yes`. (An earlier draft asked only about commands it "hasn't started before". Anything recorded in the project can be written by whoever wrote the project, so it can't vouch for a command; a machine-wide record like the package trust file could, and is a possible follow-up.)
+
+`halo mcp` with no subcommand still serves pipelines over stdio. `lock` and `diff` are subcommands; a folder named `lock` is `./lock`.
 
 ### What is recorded
 
-`halo.lock` gets an `mcp` section, keyed by file and tool name:
+`halo.lock` gets an `mcp` section, keyed by file (relative to the folder `halo.lock` is in, the one Halo runs in) and tool name:
 
 ```json
 {
@@ -130,7 +133,9 @@ halo mcp diff            # what changed since the lock, without changing it
 
 - `server` is a hash of the command or URL, never the values of `env:`, `apiKey:` or `headers:`.
 - Each tool's `sha256` covers its name, title, description, `inputSchema`, `outputSchema` and annotations, as canonical JSON.
-- `effect` is the effect Halo worked out when locking (declared, else from annotations).
+- `effect` is what the server's annotations said when locking. It is not the declared effect: the declaration's `read:`/`write:`/`external:` are read from the file every time, so changing them never needs a new lock, and a pattern removed later can't leave a stale effect behind.
+- The lock holds hashes, not definitions. `halo mcp diff` prints the server's current definition (description, input schema, annotations) of every changed or new tool, so a person reads what they are about to accept.
+- Installing packages rewrites `halo.lock`; it keeps the `mcp` section.
 
 ### At run time
 
@@ -141,7 +146,7 @@ When a locked tool list is read:
 - A new tool is not offered until it is locked. A pipeline's call to it fails with `MCP_DRIFT`.
 - A tool that's gone is fine. Calls to it fail as they do today.
 
-A declaration can relax this with `drift: "warn"`: changed and new tools are offered, and each is logged and emitted as a `violation` event. `drift: "off"` turns the check off for that tool. A tool with no lock entry is not checked, so nothing changes for projects that never run `halo mcp lock`.
+The default is `drift: "refuse"`. A declaration can relax this with `drift: "warn"`: changed and new tools are offered, and each is logged and emitted as a `violation` event. `drift: "off"` turns the check off for that tool. A tool with no lock entry is not checked, so nothing changes for projects that never run `halo mcp lock`.
 
 `halo serve` and `halo mcp` refuse to start when a locked server's tools have drifted, unless `--allow-drift` is given. That way drift shows up at deploy time, not in the middle of a run.
 
@@ -305,10 +310,10 @@ A stdio server starts on first use and stays until `closeMcpClients()`. If it ex
 ### Proposed
 
 - **Process groups.** Start each server in its own process group, and on close send `SIGTERM` to the group, then `SIGKILL` after a grace period (`kill_grace_ms`, default 2000). That reaches `npx`'s, `uvx`'s and shell wrappers' children. On Windows, use `taskkill /T`.
-- **Idle shutdown.** `idle_ms:` (default 10 minutes under `halo serve`, never for `halo run`) stops a server that has had no requests for that long. The next call starts it again.
-- **Restart backoff.** After a server exits, wait before starting it again: 0.5 seconds, doubling up to 30. After 5 exits within 5 minutes, stop trying for that declaration and fail calls with `MCP_CRASHING`, with the last stderr lines. A clean run of a few minutes resets the count.
-- **Startup timeout.** `initialize` gets its own limit (`start_ms`, default 30000), separate from `timeout_ms`, because `npx -y` may download a package first.
-- **Exit with Halo.** When Halo exits on a signal, it kills every server group, so a `Ctrl-C` doesn't leave servers behind.
+- **Idle shutdown.** `idle_ms:` (default 10 minutes under `halo serve` and `halo mcp`, never for `halo run`; `idle_ms: 0` is never) stops a stdio server that has had no requests for that long. The next call starts it again. An HTTP server has no process to stop.
+- **Restart backoff.** After a server exits, wait before starting it again: 0.5 seconds, doubling up to 30. After 5 exits within 5 minutes, stop trying for that declaration and fail calls with `MCP_CRASHING`, with the last stderr lines, until the oldest of those exits is 5 minutes old. A run of 2 minutes or more before an exit resets the count. Exits Halo caused (closing, idle shutdown, a timed-out start) don't count.
+- **Startup timeout.** `initialize` gets its own limit (`start_ms`), separate from `timeout_ms`, because `npx -y` may download a package first. It defaults to the declaration's `timeout_ms` (60000 unless set), which is what `initialize` gets today, so no project's servers start timing out; an earlier draft's 30000 would have cut a slow first download short.
+- **Exit with Halo.** When Halo exits on a signal, it kills every server group, so a `Ctrl-C` doesn't leave servers behind. A server in its own group no longer gets the terminal's `Ctrl-C` directly, so Halo has to: on `SIGINT`, `SIGTERM` or `SIGHUP` it sends `SIGTERM` to every group and then dies of the signal as before, unless something else in the process handles that signal (`halo serve` stops gracefully and closes its servers itself); on exit it sends `SIGKILL` to any group still there. Only `SIGKILL` of Halo itself can still orphan a server, and a stdio server then sees its input close.
 - **Visible state.** Studio's run page shows which servers a run used, with their pid, uptime and restart count.
 
 ### Security notes
