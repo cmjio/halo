@@ -6,7 +6,7 @@
  *
  * Handles plain text and Markdown, HTML (tags, scripts and styles removed),
  * CSV/TSV (parsed into `rows`, one record per line, keyed by the header),
- * JSON (parsed into `data`), Word .docx and PDF. Nothing to install: .docx is
+ * JSON (parsed into `data`), Word .docx, PowerPoint .pptx, Excel .xlsx, email and PDF. Nothing to install: .docx is
  * read with a small built-in zip reader, and PDF uses `pdftotext` when it's on
  * PATH, else a best-effort built-in extractor (see pdfText).
  *
@@ -21,7 +21,8 @@ import { extname, join } from "node:path";
 import { HaloError, HttpError } from "../errors.js";
 import type { ToolCall, ToolProvider } from "../tools.js";
 import { intArg, need, unknownMethod } from "./common.js";
-import { readZipEntry } from "../zip.js";
+import { readZipEntry, zipNames } from "../zip.js";
+import { xlsxText } from "../xlsx.js";
 import { parseMessage } from "../mail/mime.js";
 import { isMediaRef, mediaLabel } from "../media.js";
 import { confine, workspaceRoot } from "./workspace.js";
@@ -32,7 +33,7 @@ const MAX_INFLATED = 50_000_000;
 const DEFAULT_MAX_CHARS = 200_000;
 const MAX_ROWS = 10_000;
 
-export type DocType = "text" | "markdown" | "html" | "csv" | "tsv" | "json" | "docx" | "pptx" | "eml" | "pdf";
+export type DocType = "text" | "markdown" | "html" | "csv" | "tsv" | "json" | "docx" | "pptx" | "xlsx" | "eml" | "pdf";
 
 const BY_EXTENSION: Record<string, DocType> = {
   ".txt": "text", ".text": "text", ".log": "text",
@@ -42,6 +43,7 @@ const BY_EXTENSION: Record<string, DocType> = {
   ".json": "json",
   ".docx": "docx",
   ".pptx": "pptx",
+  ".xlsx": "xlsx",
   ".eml": "eml",
   ".pdf": "pdf",
 };
@@ -58,6 +60,7 @@ function detect(name: string, contentType: string, bytes: Uint8Array): DocType {
   if (ct.includes("pdf")) return "pdf";
   if (ct.includes("wordprocessingml")) return "docx";
   if (ct.includes("presentationml")) return "pptx";
+  if (ct.includes("spreadsheetml")) return "xlsx";
   if (ct.includes("rfc822")) return "eml";
   if (ct.includes("html")) return "html";
   if (ct.includes("csv")) return "csv";
@@ -65,7 +68,12 @@ function detect(name: string, contentType: string, bytes: Uint8Array): DocType {
   if (ct.includes("json")) return "json";
   const head = Buffer.from(bytes.subarray(0, 8)).toString("latin1");
   if (head.startsWith("%PDF")) return "pdf";
-  if (head.startsWith("PK\x03\x04")) return "docx";
+  if (head.startsWith("PK\x03\x04")) {
+    const names = zipNames(bytes);
+    if (names?.includes("xl/workbook.xml")) return "xlsx";
+    if (names?.includes("ppt/presentation.xml")) return "pptx";
+    return "docx";
+  }
   if (/^\s*</.test(head)) return "html";
   return "text";
 }
@@ -210,6 +218,9 @@ export function pptxText(bytes: Uint8Array): { text: string; slides: number } {
   return { text: out.join("\n\n"), slides: files.length };
 }
 
+
+/** The text of an .xlsx: each sheet under its name as CSV. See xlsx.ts for what is read and the limits. */
+export { xlsxText } from "../xlsx.js";
 
 // ── PDF ──
 
@@ -417,6 +428,20 @@ export const documents: ToolProvider = async (call, services) => {
         const { text, slides } = pptxText(bytes);
         return { source, type, ...cap(text), slides };
       }
+      case "xlsx": {
+        const { text, sheets, truncated } = xlsxText(bytes, { maxChars });
+        return {
+          source,
+          type,
+          ...cap(text),
+          ...(truncated ? { truncated: true } : {}),
+          // Each sheet's rows as records keyed by its first row, like a CSV file's.
+          sheets: sheets.map((sheet) => {
+            const records = rowsToRecords(sheet.rows);
+            return { name: sheet.name, ...(sheet.hidden ? { hidden: true } : {}), rows: records.slice(0, MAX_ROWS), ...(records.length > MAX_ROWS ? { truncated: true, totalRows: records.length } : {}) };
+          }),
+        };
+      }
       case "eml": {
         const m = parseMessage(bytes);
         const { attachments, headers: _headers, ...message } = m;
@@ -428,7 +453,7 @@ export const documents: ToolProvider = async (call, services) => {
         return { source, type, ...cap(text), pages };
       }
       default:
-        throw new Error(`unknown type "${type}" (use text, markdown, html, csv, tsv, json, docx, pptx, eml or pdf)`);
+        throw new Error(`unknown type "${type}" (use text, markdown, html, csv, tsv, json, docx, pptx, xlsx, eml or pdf)`);
     }
   } catch (e) {
     if (e instanceof HaloError) throw e;

@@ -101,6 +101,7 @@ pipeline Summarize(file: String) -> Result:
 | `json` | `.json` | `data`: the parsed value |
 | `docx` | `.docx` | paragraphs one per line |
 | `pptx` | `.pptx` | `slides`: the slide count; each slide's text and speaker notes, in the deck's order |
+| `xlsx` | `.xlsx` | `text`: each sheet under its name as CSV (see [Files](../guide/files.md)); `sheets`: each sheet's `name`, `hidden` and `rows` (records keyed by the sheet's first row, like `csv`) |
 | `eml` | `.eml` | the message's `from`, `to`, `cc`, `subject`, `date`, and `attachments` (name, type, size); `text` is its body |
 | `pdf` | `.pdf` | `pages`: the page count |
 

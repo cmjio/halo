@@ -35,7 +35,7 @@ Field types:
 | `Any`, `Result` | anything (not checked) |
 | `Result<T>` | the pipeline's output, checked as `T`: `-> Result<Reply>` is checked the same as `-> Reply` |
 | `Image` | an image (PNG, JPEG, GIF, WebP); see [Files](/guide/files) |
-| `Document` | a document: PDF, Word, PowerPoint, email, CSV, Markdown, HTML, JSON or text |
+| `Document` | a document: PDF, Word, PowerPoint, Excel, email, CSV, Markdown, HTML, JSON or text |
 | `Audio` | a recording: MP3, WAV, M4A, AAC, Ogg, FLAC, WebM |
 | `Video` | a video: MP4, MOV, WebM, or a YouTube link |
 | another schema's name | an object matching that schema |

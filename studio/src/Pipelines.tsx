@@ -20,7 +20,7 @@ function remembered(name: string): Record<string, string> {
 /** The parameter types that take a file, and what the picker offers for each. */
 const FILE_TYPES: Record<string, string> = {
   Image: "image/png,image/jpeg,image/gif,image/webp",
-  Document: ".pdf,.docx,.pptx,.eml,.csv,.tsv,.md,.markdown,.txt,.html,.htm,.json",
+  Document: ".pdf,.docx,.pptx,.xlsx,.eml,.csv,.tsv,.md,.markdown,.txt,.html,.htm,.json",
 };
 const fileType = (type: string) => FILE_TYPES[/^(?:Array|List)<\s*(\w+)\s*>$/.exec(type)?.[1] ?? type];
 const many = (type: string) => /^(Array|List)</.test(type);

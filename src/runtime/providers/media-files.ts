@@ -4,7 +4,7 @@
  * shown in Studio. Pipelines don't declare it; the runtime calls it when a model can't take a
  * file as it is.
  *
- *   Media.text(doc): a document's text (Word, PowerPoint, email, CSV, HTML, Markdown, JSON,
+ *   Media.text(doc): a document's text (Word, PowerPoint, Excel, email, CSV, HTML, Markdown, JSON,
  *   plain text). A deck also gets a PDF made by LibreOffice when it is installed; an email
  *   gets its attachments as files.
  */
@@ -17,7 +17,7 @@ import { HaloError } from "../errors.js";
 import { isMediaRef, MediaBytes, safeName, type MediaRef } from "../media.js";
 import { parseMessage } from "../mail/mime.js";
 import type { ProviderInfo, ToolProvider } from "../tools.js";
-import { docxText, htmlText, pptxText } from "./documents.js";
+import { docxText, htmlText, pptxText, xlsxText } from "./documents.js";
 import { transcribe, type TranscribeService } from "./transcribe.js";
 import { digestVideo } from "./video.js";
 
@@ -90,6 +90,11 @@ export async function documentText(ref: MediaRef, bytes: Uint8Array, signal?: Ab
       const pdf = await officeToPdf(bytes, "pptx", signal);
       const base = safeName(ref.name)?.replace(/\.pptx?$/i, "") ?? "slides";
       out = { format, text, slides, ...(pdf ? { rendition: new MediaBytes(pdf, { name: `${base}.pdf` }) } : {}) };
+      break;
+    }
+    case "xlsx": {
+      const { text, truncated } = xlsxText(bytes, { maxChars: MAX_DOCUMENT_CHARS });
+      out = { format, text, ...(truncated ? { truncated: true as const } : {}) };
       break;
     }
     case "eml": {
