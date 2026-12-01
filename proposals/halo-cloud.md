@@ -2,14 +2,14 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Nothing here is built. |
+| Status | Draft proposal. The hosted service is not built, and nothing in it is running or deployed. One slice that doesn't need a service is built: `halo deploy init` and `halo deploy check`, which prepare a deployment on infrastructure you own (see [Built: self-hosted deployment](#built-self-hosted-deployment)). |
 | Date | 5 November 2026 |
 | Prototype | [Halo Cloud prototype](https://claude.ai/artifact/LnPMtJ9aRtLQM9ptC6HrNp) (private; ask for access) |
 | Builds on | `halo serve`, `halo plan`, `halo replay`, `halo rewind`, tool packages and `halo.lock`, blueprints, agent presets, skills |
 
 This proposal lives outside `docs/` on purpose. Everything under `docs/` is published to halolang.com, and this describes a product that doesn't exist yet.
 
-Hostnames and new commands in this proposal (`*.acme.halolang.com`, `registry.halolang.com`, `halo deploy`, `halo promote`, `halo secrets`, `halo login`) are placeholders.
+Hostnames and new commands in this proposal (`*.acme.halolang.com`, `registry.halolang.com`, `halo promote`, `halo secrets`, `halo login`, and `halo deploy` without a subcommand) are placeholders. `halo deploy init` and `halo deploy check` exist and do something different from the `halo deploy` described below: they work against your own host.
 
 ## Summary
 
@@ -85,6 +85,41 @@ Organization ─┬─ Members and roles
 | A static `registry/index.json` | A hosted registry that serves the same `index.json` format, plus agents, skills and blueprints, org-private packages, review, provenance and evals |
 
 Because the hosted registry keeps the `index.json` format, `halo add`, `halo search` and `halo install` keep working against it unchanged with `--registry`.
+
+## Built: self-hosted deployment
+
+Most of what a hosted platform checks before it serves traffic doesn't need a platform. `halo deploy init` and `halo deploy check` (`src/deploy/`) do that part against infrastructure the user owns, offline. They are documented in [Deploying](../docs/guide/production/deploying.md#generate-the-files-for-your-platform) and the [CLI reference](../docs/reference/cli.md#deploy).
+
+**Design.**
+
+- **`halo deploy init --target docker|fly|render|cloudrun`** writes a `Dockerfile` that builds on `ghcr.io/cmjio/halo` (the minor version of the Halo that ran it) and runs `halo validate --strict` while building, a `.dockerignore` that keeps `.env`, `.git` and state out and `.halo/packages` in (as `halo push` does), and the platform's config: `compose.yaml`, `fly.toml`, `render.yaml`, or a `deploy-cloudrun.sh` that wraps `gcloud run deploy`. The config carries what `halo serve` needs to be correct there: a volume at `/app/.halo` (Cloud Run has none, so it requires a state bucket), one always-on instance, `/healthz`, and the variables the project reads, found with the same walk `halo plan` does. It refuses to overwrite files.
+- **`halo deploy check`** is the preflight: pipelines validate (strict, like the image build), `halo.json` is one `halo serve` accepts, each model an entry pipeline can reach has its key, each `Env.X` has a value, a token is set for a public address, state outlives a restart, schedules and watches have a machine that stays up, and no Docker-dependent feature (Docker or `"auto"` sandboxes with `hosts:`, forks, `keep`) is used where the platform has none. It reads the platform's config back, so a hand-edited `fly.toml` is checked too. It runs nothing and reaches no network.
+- The command family reuses `halo plan` (`src/plan.ts`), the linker and validator, `pausePath`, and the cron and watch checks `halo serve` makes.
+
+**What is built, and what stays hosted-service work:**
+
+| Proposal piece | State |
+|---|---|
+| Run the project from a container with durable paused runs, secrets as environment variables, a health check | Built for your own host: `halo serve`, the `ghcr.io/cmjio/halo` image, `halo deploy init` |
+| Checks before traffic: `halo validate --strict`, `halo plan` for every pipeline, a secret the deployment reads is missing | Built locally as `halo deploy check`. Not built: running `halo test` with the project's mocks, checking `halo.lock` checksums against a trust list, and organization guardrails |
+| Secrets list showing what reads each one | Built as a report in `halo deploy check` (each variable with its declaration or `halo.json` key). Not built: storing them (`halo secrets`), per-environment values, write-only handling, generated secrets |
+| Detecting what a project needs from files that already exist (the table under "Creating a project") | Built for models, `Env.*`, sandboxes, state and triggers, in `halo deploy check`. Not built: package permissions, hosted storage mapping |
+| `halo deploy [--prod]`, `halo login`, projects, organizations, environments, previews per pull request | Not built. Needs the hosted service |
+| Deployments as immutable bundles, `halo promote`, `halo rollback`, paused runs tied to their deployment | Not built |
+| Plan diff (`halo plan --diff`), bulk replay, promotion rules | Not built. `halo plan --json` and `halo replay` exist |
+| Shared run store with `take()`, hosted storage, out-of-process code packages, budget gate | Not built (the "Runtime and infrastructure work" list below is unchanged) |
+| Approvals inbox, alerts, remote `halo logs` and `halo runs`, MCP hosting per project | Not built. `halo serve` has approval links, Studio and `/mcp` for one project |
+| `*.halolang.com` endpoints | Not built |
+| The registry | The service is built (`services/registry`, [halo-registry.md](./halo-registry.md)) and not deployed. Hosted org-private packages, review, provenance and evals are not built |
+
+**Not yet, inside the self-hosted slice:**
+
+- The generated files have been checked for their content and format (the tests parse the TOML and YAML and run `sh -n` on the script; by hand, `docker compose config` accepted the compose file and `gcloud`'s own help lists every flag the script uses; `render.yaml` was only parsed as YAML, not checked against Render's schema), but they were not deployed to Fly, Render, Cloud Run or a Docker host. In particular, the `USER root` on Fly and Render is there because those platforms mount volumes owned by root; that was not tried on either.
+- `halo deploy check` reads the platform's config file in the folder. It can't tell whether the volume, secret or bucket exists on the platform.
+- Variables a provider reads implicitly (rather than through `Env.X`, a model, or `Remote`) are not found. Programs the image lacks are found for Chrome and SSH only, not for `ffmpeg` (video) or `soffice` (Office files), which depend on the input a run gets.
+- The `Dockerfile` doesn't install a browser or `ssh`; the check says so and shows the fix.
+- Targets: Railway, Heroku, Kubernetes, and a VM running `halo serve` directly (the one place Docker sandboxes work) are not generated. The `docker` target is Halo in a container, which has no Docker inside.
+- An entry point that fixes a volume's owner and then drops privileges (so Fly and Render needn't run as root) is not generated.
 
 ## Hosting
 
@@ -475,8 +510,10 @@ These are the screens in the prototype. Its hash names are in brackets.
 ## CLI additions
 
 ```bash
+# Built: halo deploy init --target <platform>, halo deploy check (offline, for your own host)
+# Everything below is not built.
 halo login
-halo deploy [--prod]                          # preview, or deploy and promote
+halo deploy [--prod]                          # preview, or deploy and promote (needs the hosted service)
 halo promote <deployment> --env production
 halo rollback --env production
 halo logs [--pipeline Name] [--follow]
@@ -525,7 +562,7 @@ Plan diff and replay ship in phase 1. They make the platform more than a place t
 ## Open questions
 
 1. **Who pays for evals?** Running an agent's eval set on several models costs money on each release. Options: the publisher's provider keys, a free quota, or only models the publisher chooses.
-2. **Self-hosting.** Should the platform's control plane (checks, plan diff, replay, approvals inbox) be open source, so a team can run it next to `halo serve` without Halo Cloud?
+2. **Self-hosting.** Should the platform's control plane (checks, plan diff, replay, approvals inbox) be open source, so a team can run it next to `halo serve` without Halo Cloud? Part of the checks now are: `halo deploy check` runs locally. The plan diff, replay and the inbox are not.
 3. **Previews and external effects.** Should previews stub `external` tools by default, so a preview can't send email or move money even with staging keys?
 4. **How long deployments stay loadable** while runs are paused on them. Thirty days covers approvals, but `~> listen` waits can be longer.
 5. **Public review capacity.** A human review of every permission increase on public packages may not scale. Do we review only packages above an install threshold?
