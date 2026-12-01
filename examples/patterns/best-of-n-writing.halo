@@ -1,0 +1,52 @@
+// Best of N for writing: three rewrites of a draft at once, a picker suggests one, you choose
+// with each rewrite's diff against the draft in front of you, and the run returns the one you chose.
+//
+//   halo test examples/patterns/best-of-n-writing.halo --arg draft="Our app helps teams ship." --mocks mocks.json
+//   halo run  examples/patterns/best-of-n-writing.halo --arg draft="Our app helps teams ship."
+//
+// mocks.json for halo test. "live" runs Data for real (it is in-process, so nothing leaves the
+// machine), so you see real diffs. Without mocks the picker's placeholder isn't JSON and the run stops.
+//   { "Rows": "live",
+//     "Writer.rewrite": "Ship on Friday, sleep on Friday night.",
+//     "Picker.choose": { "index": 1, "why": "Concrete, and keeps the draft's promise." } }
+//
+// The attempts are values, not edits: nothing shared changes until you have chosen.
+// The choice comes after the fan-out, at the top level, because a run can only pause there.
+
+policy Budget : MaxSpend(0.50)
+policy Answer : Require(JSON)
+
+tool Rows : Data()
+
+agent Writer [anthropic/claude-sonnet-4-5, preset: Writer, temp: 0.9]
+  requires Budget
+
+agent Picker [anthropic/claude-sonnet-4-5, temp: 0.0]
+  system """
+    You compare rewrites of the same draft. Prefer the one that is clearest for its reader,
+    then the one that keeps every fact in the draft, then the shortest. Rewrites are numbered from 0.
+    Reply with JSON: {"index": 0, "why": "..."}
+  """
+  requires Budget, Answer
+
+pipeline BestRewrite(draft: String) -> Result:
+  draft
+    // 1. Three rewrites at once, in the order of this list
+    |* each(angle in ["plainer and shorter", "more concrete, with one example", "warmer, for a first-time reader"], concurrency: 3) => Writer.rewrite("Rewrite this draft. Make it {{angle}}. Keep every fact.\n\n{{draft}}") as attempts
+
+    // 2. What each one changed, line by line
+    |* each(attempt in context.data.attempts) => Rows.diff_text(before: draft, after: attempt) as diffs
+
+    // 3. A picker suggests one
+    |> Picker.choose("The draft:\n{{draft}}\n\nWhich rewrite should replace it?", context.data.attempts) as best
+
+    // 4. You choose: approve the suggestion, type another rewrite's number, or say no to stop
+    |! yield("The picker suggests rewrite {{best.index}}: {{best.why}}\nReply approve to keep it, 0, 1 or 2 to take another, or no.", attachments: context.data.diffs.patch) as choice
+    |? (context.data.choice.approved != false)
+    |? {
+         (context.data.choice.approved == true) => System.Value(context.data.best.index),
+         else => System.Value(context.data.choice)
+       } as chosen
+
+    // 5. Take it. System.Item stops the run on an index that isn't one of the attempts.
+    |> System.Item(context.data.attempts, index: context.data.chosen) as winner
