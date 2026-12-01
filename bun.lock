@@ -34,6 +34,12 @@
         "vue": "^3.4.27",
         "wrangler": "4.156.0",
       },
+      "peerDependencies": {
+        "unkernel": "^0.3.0-0",
+      },
+      "optionalPeers": [
+        "unkernel",
+      ],
     },
   },
   "packages": {
