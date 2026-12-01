@@ -288,15 +288,15 @@ export const LOCAL_PROVIDER_INFO: Record<string, ProviderInfo> = {
   },
 
   Documents: {
-    description: "Extract text from documents: text, Markdown, HTML, CSV/TSV, JSON, Word .docx, and PDF.",
+    description: "Extract text from documents: text, Markdown, HTML, CSV/TSV, JSON, Word .docx, PowerPoint .pptx, Excel .xlsx, email .eml, and PDF.",
     methods: [
       {
         name: "extract",
-        description: "Extract a document's text from a file path (relative to the tool's root), an http(s) URL, or a Document the pipeline holds (Docs.extract(doc)). Returns { source, type, text }, plus rows (CSV/TSV records), data (parsed JSON), or pages (PDF page count).",
+        description: "Extract a document's text from a file path (relative to the tool's root), an http(s) URL, or a Document the pipeline holds (Docs.extract(doc)). Returns { source, type, text }, plus rows (CSV/TSV records), sheets (Excel: each sheet's name and rows), data (parsed JSON), or pages (PDF page count).",
         params: object({
           path: { type: "string", description: "File path, relative to the tool's root." },
           url: { type: "string", description: "An http(s) URL to fetch instead of a path." },
-          type: { type: "string", enum: ["text", "markdown", "html", "csv", "tsv", "json", "docx", "pdf"], description: "Override the type detected from the extension or content." },
+          type: { type: "string", enum: ["text", "markdown", "html", "csv", "tsv", "json", "docx", "pptx", "xlsx", "eml", "pdf"], description: "Override the type detected from the extension or content." },
         }),
         effect: "read",
       },

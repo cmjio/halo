@@ -23,7 +23,7 @@ export const TYPE_DESCRIPTIONS: Record<(typeof SCHEMA_TYPES)[number], string> = 
   Any: "anything (not checked)",
   Result: "anything (not checked); the usual return type of a pipeline whose output isn't checked",
   Image: "an image (PNG, JPEG, GIF or WebP): a model the value reaches is sent the image; read its type, size, name, width and height",
-  Document: "a document (PDF, Word, PowerPoint, email, CSV, Markdown, HTML, JSON or text): a model the value reaches is sent it, or its text; read its type, format, size, name and pages",
+  Document: "a document (PDF, Word, PowerPoint, Excel, email, CSV, Markdown, HTML, JSON or text): a model the value reaches is sent it, or its text; read its type, format, size, name and pages",
   Audio: "an audio file (MP3, WAV, M4A, AAC, Ogg, FLAC, WebM): a model the value reaches is sent it, or its transcript; read its type, size, name and duration",
   Video: "a video (MP4, MOV, WebM, or a YouTube link): Gemini is sent it; other models get its transcript and frames; read its type, size, duration, width and height",
 };

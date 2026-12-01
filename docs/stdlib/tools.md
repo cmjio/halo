@@ -18,7 +18,7 @@ Declare a tool with `tool Name : Provider(args)`. A pipeline can call it directl
 | `KV` | A key-value store in a local SQLite file (see [Local Tools](./local-tools.md)) |
 | `SQLite` | A SQLite database file in the project: parameterised reads and writes, read-only by default (see [SQLite](./sqlite.md)) |
 | `Code` | Run a JavaScript, TypeScript or Python snippet in its own process (see [Local Tools](./local-tools.md)) |
-| `Documents` | Text from text, HTML, CSV, JSON, Word, PowerPoint, email and PDF files (see [Local Tools](./local-tools.md)) |
+| `Documents` | Text from text, HTML, CSV, JSON, Word, PowerPoint, Excel, email and PDF files (see [Local Tools](./local-tools.md)) |
 | `Transcribe` | Speech to text, with OpenAI or Gemini (see [Files](../guide/files.md#audio-and-transcription)) |
 | `SMS` | Send text messages through Twilio (see [Files](../guide/files.md#text-messages)) |
 | `Clock` | The date and time, date arithmetic, timezones (see [Utility Tools](./utility-tools.md)) |

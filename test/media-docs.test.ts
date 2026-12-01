@@ -100,7 +100,9 @@ describe("telling documents apart", () => {
   test("by their bytes; a name only tells text formats apart", () => {
     expect(sniff(WORD)).toMatchObject({ kind: "document", format: "docx" });
     expect(sniff(DECK)).toMatchObject({ kind: "document", format: "pptx", pages: 2, type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
-    expect(sniff(SHEET)).toBeUndefined();
+    expect(sniff(SHEET)).toMatchObject({ kind: "document", format: "xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    // Other zips are still not read.
+    expect(sniff(zip({ "a.txt": "hello" }))).toBeUndefined();
     expect(sniff(EMAIL)).toMatchObject({ format: "eml", type: "message/rfc822" });
     expect(sniff(CSV)).toMatchObject({ format: "csv", type: "text/csv" });
     expect(sniff(enc("a\tb\n1\t2\n3\t4\n"))).toMatchObject({ format: "tsv" });

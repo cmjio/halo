@@ -28,7 +28,7 @@ halo run assess.halo --arg photo=./dent.jpg --arg note="hit a post"
 |---|---|---|
 | Image | the picture | (every provider here except Replicate takes images) |
 | PDF | the PDF | |
-| Word, PowerPoint, email, CSV, Markdown, HTML, JSON, text | | its text, in the prompt |
+| Word, PowerPoint, Excel, email, CSV, Markdown, HTML, JSON, text | | its text, in the prompt |
 | PowerPoint, with LibreOffice installed | its text, plus the deck as a PDF | its text |
 | Audio | the recording (Gemini) | its transcript |
 | Video | the video (Gemini) | its transcript, and a frame every few seconds |
@@ -55,6 +55,8 @@ Task: compare
 What changed between [image: before.jpg #3fa2c1] and [image: after.jpg #9b07de]?
 ```
 
+A workbook (`.xlsx`) is read as text: each sheet under its name, as CSV. Numbers are the values the file stores (a cell showing `12%` reads `0.12`, and a formula reads the value Excel last computed), and a cell formatted as a date reads as an ISO date. Hidden sheets are marked `(hidden)`. Charts, images, comments and macros are ignored. Halo reads at most 200,000 non-empty cells and 100 sheets of a workbook, and refuses one whose XML inflates past 50 MB.
+
 A document read as text appears in the prompt under its label: `The text (from [document: q3.pptx #2b9e0a]):`. A recording: `The transcript (from [audio: call.mp3 #81c4d2]):`. A video: `What the video shows (from [video: demo.mp4 #77ae10]):`, with its length, what is said, and each frame's label and time.
 
 An agent that calls tools (`tools: [...]`) is shown the images its tools return, such as a `Chrome.screenshot`, and can pass a file it was shown to a tool by writing its label or its id (`#3fa2c1`).
@@ -64,7 +66,7 @@ An agent that calls tools (`tools: [...]`) is shown the images its tools return,
 | Type | Accepts | Fields |
 |---|---|---|
 | `Image` | PNG, JPEG, GIF, WebP | `type`, `size`, `name`, `width`, `height`, `sha256` |
-| `Document` | PDF, Word (.docx), PowerPoint (.pptx), email (.eml), CSV, TSV, Markdown, HTML, JSON, plain text | `type`, `format`, `size`, `name`, `pages` (a PDF's pages or a deck's slides, when they can be read), `sha256` |
+| `Document` | PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), email (.eml), CSV, TSV, Markdown, HTML, JSON, plain text | `type`, `format`, `size`, `name`, `pages` (a PDF's pages or a deck's slides, when they can be read), `sha256` |
 | `Audio` | MP3, WAV, M4A, AAC, Ogg, FLAC, WebM | `type`, `size`, `name`, `duration` (seconds), `sha256` |
 | `Video` | MP4, MOV, WebM, or a YouTube link | `type`, `size`, `name`, `duration`, `width`, `height`, `url` (a YouTube link), `sha256` |
 
@@ -75,7 +77,7 @@ photo |? (photo.size < 5000000 && photo.width >= 400) |> Inspector.assess()
 call  |? (call.duration < 1800) |> Clerk.summarise()
 ```
 
-What a file is comes from its bytes, never its name or a claimed type: a `.png` that is really a PDF is a `Document`. A name only tells text formats apart (`notes.md` is Markdown, `data.csv` is CSV). Excel files, archives and other formats are refused with a message naming what is accepted.
+What a file is comes from its bytes, never its name or a claimed type: a `.png` that is really a PDF is a `Document`. A name only tells text formats apart (`notes.md` is Markdown, `data.csv` is CSV). Old Excel files (.xls, .xlsb), archives and other formats are refused with a message naming what is accepted.
 
 | Kind | Largest file |
 |---|---|
@@ -226,7 +228,7 @@ Stored files are removed with `halo blobs prune`: it removes each file nothing i
 
 ## Not yet
 
-- Excel (.xlsx), Outlook (.msg), and other formats.
+- Old Excel files (.xls, .xlsb), Outlook (.msg), and other formats.
 - Sending a picture by text message (MMS), WhatsApp, iMessage.
 - Models that answer with images or sound: generate them with a tool.
 - Where on a page a word or a face is. Text from a scanned PDF needs OCR, which isn't built in; a model that reads PDFs reads scans itself.

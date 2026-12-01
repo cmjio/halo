@@ -113,7 +113,7 @@ function pdfPages(b: Uint8Array): number | undefined {
 export interface Sniffed {
   kind: MediaKind;
   type: string;
-  /** A document's format: pdf, docx, pptx, eml, csv, tsv, markdown, html, json or text. */
+  /** A document's format: pdf, docx, pptx, xlsx, eml, csv, tsv, markdown, html, json or text. */
   format?: string;
   width?: number;
   height?: number;
@@ -260,6 +260,7 @@ export const DOCUMENT_FORMATS: Record<string, string> = {
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   eml: "message/rfc822",
   csv: "text/csv",
   tsv: "text/tab-separated-values",
@@ -318,7 +319,7 @@ export function sniff(bytes: Uint8Array, name?: string): Sniffed | undefined {
     const pages = pdfPages(b);
     return document("pdf", pages ? { pages } : {});
   }
-  // Word and PowerPoint files are zips of XML; which one is in the listing. Other zips (Excel, archives) aren't read.
+  // Word, PowerPoint and Excel files are zips of XML; which one is in the listing. Other zips (archives) aren't read.
   if (b.length >= 4 && ascii(b, 0, 4) === "PK\x03\x04") {
     const names = zipNames(b);
     if (names?.includes("word/document.xml")) return document("docx");
@@ -326,6 +327,7 @@ export function sniff(bytes: Uint8Array, name?: string): Sniffed | undefined {
       const slides = names.filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length;
       return document("pptx", slides ? { pages: slides } : {});
     }
+    if (names?.includes("xl/workbook.xml")) return document("xlsx");
     return undefined;
   }
   // Text: no NUL bytes, and valid UTF-8 (a character cut off at the end of the sample is fine).
@@ -394,7 +396,7 @@ export async function mint(store: BlobStore, bytes: Uint8Array, info: { name?: s
   const what = info.name ? `"${safeName(info.name) ?? "file"}"` : "The file";
   if (bytes.length > MAX_MEDIA_BYTES) throw new MediaError(`${what} is ${megabytes(bytes.length)}; the most Halo takes is ${megabytes(MAX_MEDIA_BYTES)}`, "MEDIA_TOO_LARGE");
   const found = sniff(bytes, info.name);
-  const accepted = "PNG, JPEG, GIF and WebP images; PDF, Word, PowerPoint, email and text documents (CSV, Markdown, HTML, JSON, plain text)";
+  const accepted = "PNG, JPEG, GIF and WebP images; PDF, Word, PowerPoint, Excel, email and text documents (CSV, Markdown, HTML, JSON, plain text)";
   if (!found) throw new MediaError(`${what} is not a kind of file Halo reads (it takes ${accepted})`, "MEDIA_TYPE");
   if (info.want && found.kind !== info.want) throw new MediaError(`${what} is ${aKind(found.kind)} (${found.type}), where ${aKind(info.want)} is expected`, "MEDIA_TYPE");
   if (bytes.length > MAX_BYTES[found.kind]) throw new MediaError(`${what} is ${megabytes(bytes.length)}; the most Halo takes for ${aKind(found.kind)} is ${megabytes(MAX_BYTES[found.kind])}`, "MEDIA_TOO_LARGE");
@@ -654,6 +656,7 @@ const EXTENSIONS: Record<string, string> = {
   "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp",
   "application/pdf": "pdf", "text/csv": "csv", "text/tab-separated-values": "tsv", "text/markdown": "md", "text/html": "html", "application/json": "json", "text/plain": "txt", "message/rfc822": "eml",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
   "audio/mpeg": "mp3", "audio/wav": "wav", "audio/flac": "flac", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/webm": "webm",
   "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
 };

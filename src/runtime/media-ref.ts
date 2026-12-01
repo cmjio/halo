@@ -21,7 +21,7 @@ export interface MediaRef {
   /** Bytes. */
   size: number;
   name?: string;
-  /** A document's format: pdf, docx, pptx, eml, csv, tsv, markdown, html, json or text. */
+  /** A document's format: pdf, docx, pptx, xlsx, eml, csv, tsv, markdown, html, json or text. */
   format?: string;
   /** Pixels, for an image. */
   width?: number;
