@@ -1,7 +1,16 @@
 /**
- * A unified diff of two texts, line by line, for showing a person what changed (`halo evolve`).
- * Longest-common-subsequence based: fine for .halo files, which are hundreds of lines, not tens of thousands.
+ * A unified diff of two texts, line by line, for showing a person what changed (`halo evolve`,
+ * `Data.diff_text`). Longest-common-subsequence based: fine for .halo files and drafts, which are
+ * hundreds of lines, not tens of thousands. `lineDiff` takes a limit for text it didn't write.
  */
+
+/** The changed middle of two texts needs a bigger LCS table than the caller allows. */
+export class DiffTooLarge extends Error {
+  constructor(readonly cells: number, readonly maxCells: number) {
+    super(`the texts differ in too many lines to compare (${cells} line pairs; the limit is ${maxCells})`);
+    this.name = "DiffTooLarge";
+  }
+}
 
 type Op = { kind: " " | "-" | "+"; line: string; a: number; b: number };
 
@@ -16,7 +25,7 @@ function toLines(text: string): string[] {
   return lines;
 }
 
-function ops(a: string[], b: string[]): Op[] {
+function ops(a: string[], b: string[], maxCells = Infinity): Op[] {
   // Trim the common prefix and suffix first: most rewrites change a few lines in the middle.
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start++;
@@ -28,6 +37,7 @@ function ops(a: string[], b: string[]): Op[] {
   }
   const n = endA - start;
   const m = endB - start;
+  if (n * m > maxCells) throw new DiffTooLarge(n * m, maxCells);
   // lcs[i][j]: length of the LCS of a[start+i..endA) and b[start+j..endB).
   const lcs = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
   for (let i = n - 1; i >= 0; i--) {
@@ -59,7 +69,10 @@ function ops(a: string[], b: string[]): Op[] {
 
 /** `git diff`-style output with `context` lines around each change; empty when the texts are the same. */
 export function unifiedDiff(before: string, after: string, names: { a: string; b: string }, context = 3): string {
-  const all = ops(toLines(before), toLines(after));
+  return render(ops(toLines(before), toLines(after)), names, context);
+}
+
+function render(all: Op[], names: { a: string; b: string }, context: number): string {
   const changed = all.map((o, k) => (o.kind === " " ? -1 : k)).filter((k) => k >= 0);
   if (!changed.length) return "";
   // Group changes whose context windows touch into hunks.
@@ -91,4 +104,17 @@ export function unifiedDiff(before: string, after: string, names: { a: string; b
 export function diffStat(before: string, after: string): { added: number; removed: number } {
   const all = ops(toLines(before), toLines(after));
   return { added: all.filter((o) => o.kind === "+").length, removed: all.filter((o) => o.kind === "-").length };
+}
+
+/**
+ * The unified diff and the lines added and removed, in one pass. Throws `DiffTooLarge` when the
+ * changed middle of the two texts would need more than `maxCells` LCS cells.
+ */
+export function lineDiff(before: string, after: string, options: { names?: { a: string; b: string }; context?: number; maxCells?: number } = {}): { patch: string; added: number; removed: number } {
+  const all = ops(toLines(before), toLines(after), options.maxCells);
+  return {
+    patch: render(all, options.names ?? { a: "before", b: "after" }, options.context ?? 3),
+    added: all.filter((o) => o.kind === "+").length,
+    removed: all.filter((o) => o.kind === "-").length,
+  };
 }

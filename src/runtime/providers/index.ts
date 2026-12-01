@@ -377,6 +377,12 @@ export const LOCAL_PROVIDER_INFO: Record<string, ProviderInfo> = {
         effect: "read",
       },
       { name: "diff", description: "What changed between two values: { changed, count, changes: [{ path, type, before, after }] }. Lists of records match by key when given.", params: object({ before: anyValue, after: anyValue, key: { type: "string" } }, ["before", "after"]), effect: "read" },
+      {
+        name: "diff_text",
+        description: "A line-by-line diff of two texts, for reading: { changed, added, removed, patch } with patch a unified diff. Values that aren't text are compared as JSON with sorted keys; null is empty text.",
+        params: object({ before: anyValue, after: anyValue, context_lines: { type: "integer", minimum: 0, description: "Unchanged lines shown around each change (default 3)." } }, ["before", "after"]),
+        effect: "read",
+      },
       { name: "from_csv", description: "Parse CSV (or TSV) text with a header row into records.", params: object({ text: { type: "string" }, delimiter: { type: "string" } }, ["text"]), effect: "read" },
       { name: "to_csv", description: "Write records as CSV text.", params: object({ data: listArg, fields: strings("Columns, in order (default: every field).") }, ["data"]), effect: "read" },
     ],

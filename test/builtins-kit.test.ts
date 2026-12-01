@@ -49,7 +49,7 @@ test("every new provider describes its methods, each with an effect", async () =
     for (const m of methods) effects[`${p}.${m.name}`] = m.effect;
   }
   expect(Object.entries(effects).filter(([, e]) => e !== "read")).toEqual([["Git.commit", "write"], ["Git.checkout", "write"]]);
-  expect(Object.keys(effects)).toHaveLength(38);
+  expect(Object.keys(effects)).toHaveLength(39);
 });
 
 describe("Clock", () => {
