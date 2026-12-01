@@ -14,6 +14,7 @@ import { mcpProvider } from "./mcp.js";
 import { LOCAL_PROVIDERS } from "./providers/index.js";
 import { chromeProvider } from "./providers/chrome.js";
 import { vaultProvider, type WalletItem, type WalletLimits } from "./wallet.js";
+import { keyProvider } from "./keys.js";
 import { authFetch, type OAuthConnection, type ToolAuth } from "./oauth.js";
 
 export interface ToolCall {
@@ -468,6 +469,7 @@ export const BUILTIN_PROVIDERS: Record<string, ToolProvider> = {
   MCP: mcpProvider,
   Chrome: chromeProvider,
   Vault: vaultProvider,
+  Key: keyProvider,
   // An OAuth declaration is a connection other tools name with `auth:`; it has no methods.
   OAuth: async (call) => {
     throw new HaloError(`"${call.tool.name}" is an OAuth connection, not a tool to call: give it to a tool with auth: ${call.tool.name}`, { code: "TOOL_METHOD" });

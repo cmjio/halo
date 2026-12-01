@@ -577,6 +577,26 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "halo-key-env",
+    since: "1.13.0",
+    title: "HALO_KEY_ variables belong to the Key tool",
+    detail:
+      'Halo now moves every HALO_KEY_ variable out of its environment when it starts, as it does HALO_WALLET_ ones, so a Key tool with source: "env" is the only thing that can read it. Env.HALO_KEY_X in a declaration, or HALO_KEY_X in a Bash env: or a Remote secrets: list, is an error, since the value is no longer there. Rename the variable, or move the key into a Key tool (tool Deploy : Key(source: "env", alg: "Ed25519") reads HALO_KEY_DEPLOY). Listed: each place a .halo file or halo.json names a HALO_KEY_ variable.',
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const lines = readFileSync(join(project.root, file.path), "utf8").split("\n");
+        for (const [i, line] of lines.entries()) {
+          const m = /\bHALO_KEY_\w+/.exec(line.replace(/\/\/.*$/, ""));
+          if (m) out.push({ file: file.path, line: i + 1, message: `names ${m[0]}, which Halo now takes out of its environment for the Key tool` });
+        }
+      }
+      const config = JSON.stringify(project.config);
+      for (const m of new Set(config.match(/\bHALO_KEY_\w+/g) ?? [])) out.push({ file: "halo.json", message: `names ${m}, which Halo now takes out of its environment for the Key tool` });
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {
