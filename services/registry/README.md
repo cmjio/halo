@@ -155,41 +155,69 @@ bunx wrangler deploy --dry-run --config services/registry/wrangler.jsonc --outdi
 
 ## Deploying (one time, by a maintainer)
 
-1. Create the database and bucket:
+Nothing here has been run against Cloudflare. Everything that can run without a network (the bundle, the migrations, publishing the first-party packages, searching and installing them) was run against `wrangler dev --local`; those steps are marked below.
 
-   ```bash
-   bunx wrangler d1 create halo-registry
-   bunx wrangler r2 bucket create halo-packages
-   ```
+**Before you start**
 
-2. Put the `database_id` that `d1 create` printed into `services/registry/wrangler.jsonc`
-   (replacing the all-zero placeholder) and commit it.
+- A Cloudflare account that has the `halolang.com` zone, and R2 turned on for it (R2 is enabled once per account in the dashboard, before a bucket can be created). The Worker's custom domain (`routes` in `wrangler.jsonc`) can only be attached to a zone in the same account.
+- Wrangler signed in: `bunx wrangler login`, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment. `bunx wrangler whoami` shows which account it will use. Wrangler's documentation lists the token permissions (Workers, D1 and R2 edit, and the zone for the domain).
+- A bundle that builds: `bunx wrangler deploy --dry-run --config services/registry/wrangler.jsonc --outdir /tmp/halo-registry-dry` (see above; it lists the bindings and needs no login).
 
-3. Create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth Apps, New):
-   homepage `https://registry.halolang.com`, callback URL `https://registry.halolang.com/`
-   (unused by the device flow, but required), and tick **Enable Device Flow**.
-   It needs no scopes: the registry only reads the public profile to learn the login.
+**1. Create the database and bucket**
 
-4. Set the secrets:
+```bash
+bunx wrangler d1 create halo-registry
+bunx wrangler r2 bucket create halo-packages
+```
 
-   ```bash
-   bunx wrangler secret put GITHUB_CLIENT_ID --config services/registry/wrangler.jsonc
-   bunx wrangler secret put GITHUB_CLIENT_SECRET --config services/registry/wrangler.jsonc
-   ```
+**2.** Put the `database_id` that `d1 create` printed into `services/registry/wrangler.jsonc` (replacing the all-zero placeholder) and commit it.
 
-5. Apply the migrations and deploy (this is what `bun run registry:deploy` does, every time):
+**3.** Create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth Apps, New): homepage `https://registry.halolang.com`, callback URL `https://registry.halolang.com/` (unused by the device flow, but required), and tick **Enable Device Flow**. It needs no scopes: the registry only reads the public profile to learn the login.
 
-   ```bash
-   bunx wrangler d1 migrations apply halo-registry --remote --config services/registry/wrangler.jsonc
-   bunx wrangler deploy --config services/registry/wrangler.jsonc
-   ```
+**4.** Set the secrets:
 
-6. DNS: `registry.halolang.com` is a Workers custom domain (`routes` in `wrangler.jsonc`), so
-   the deploy creates its DNS record and certificate in the `halolang.com` zone. Nothing to add
-   by hand, as long as no other record already uses that name.
+```bash
+bunx wrangler secret put GITHUB_CLIENT_ID --config services/registry/wrangler.jsonc
+bunx wrangler secret put GITHUB_CLIENT_SECRET --config services/registry/wrangler.jsonc
+```
 
-Later deploys: `bun run registry:deploy`. New schema changes go in a new
-`migrations/000N_*.sql`; never edit an applied one.
+**5.** Apply the migrations and deploy (this is what `bun run registry:deploy` does, every time):
 
-The rate limiter's `namespace_id` (`4801`) only has to be unique within the account; change it
-if another Worker already uses it.
+```bash
+bunx wrangler d1 migrations apply halo-registry --remote --config services/registry/wrangler.jsonc
+bunx wrangler deploy --config services/registry/wrangler.jsonc
+```
+
+**6.** DNS: `registry.halolang.com` is a Workers custom domain, so the deploy creates its DNS record and certificate in the `halolang.com` zone. Nothing to add by hand, as long as no other record already uses that name.
+
+**7. Check it answers**
+
+```bash
+curl -s https://registry.halolang.com/v1/index.json     # [] until step 8
+```
+
+**8. Put the first-party packages in the `@halo` scope**
+
+A fresh registry is empty, and `halo add stripe` means `@halo/stripe`, so until this step every install of a first-party package fails with "No package @halo/stripe". The `@halo` scope is reserved (`RESERVED_SCOPES` in `src/registry/contract.ts`): `halo scope create @halo` is refused with 403, and sign-in never creates it. A maintainer gives it to themselves once, in the database:
+
+```bash
+# Sign in once, so the registry has your user (GitHub device flow; from a checkout the registry has to be named):
+bun run index.ts login --registry https://registry.halolang.com
+bun run index.ts whoami --registry https://registry.halolang.com      # your login
+
+# Create @halo and make that login its owner (the login is lowercase):
+bunx wrangler d1 execute halo-registry --remote --config services/registry/wrangler.jsonc --command \
+  "INSERT INTO scopes (name, kind, created_at) VALUES ('@halo', 'org', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+   INSERT INTO scope_members (scope_id, user_id, role) SELECT s.id, u.id, 'owner' FROM scopes s, users u WHERE s.name = '@halo' AND u.login = 'your-github-login';"
+
+# Publish each package in registry/src (a checkout's default registry is the bundled one, so name the hosted one):
+for dir in registry/src/*/; do bun run index.ts publish "$dir" --registry https://registry.halolang.com; done
+```
+
+Then `halo search stripe` and `halo add stripe` in any project work against the hosted registry. (Run against `wrangler dev --local` with a stand-in user and token, the same SQL and publish loop put all seven packages in `@halo`, and `halo search` and `halo add stripe` found and installed them.) When a first-party package gets a new version, bump it in `registry/src/<name>/halo.json`, run `bun registry/build.ts` (the bundled copy that checkouts and the site read), and publish the same folder to the hosted registry.
+
+Later deploys: `bun run registry:deploy`. New schema changes go in a new `migrations/000N_*.sql`; never edit an applied one.
+
+The rate limiter's `namespace_id` (`4801`) only has to be unique within the account; change it if another Worker already uses it.
+
+**Tokens for another registry.** `HALO_TOKEN` only applies to Halo's own registry (`https://registry.halolang.com/`). For a registry you run somewhere else, `halo login --registry <url>` saves a token for that URL, or set `HALO_TOKEN` together with `HALO_TOKEN_REGISTRY=<url>`.
