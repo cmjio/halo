@@ -345,6 +345,7 @@ pipeline Sync(note: String) -> Result:
 | `System.Fail("msg")` | Fails the run with a `HaloError`. |
 | `System.Pick(value?, fields: [...], maxChars: n)` | Keeps only these dotted fields of an object or of each list item, and clips long strings. |
 | `System.Value(x)` | Makes `x` the flowing value, e.g. to end a pipeline with a result bound earlier: `\|> System.Value(context.data.review)`. |
+| `System.Item(list?, index: n)` | Item `n` (from 0) of a list, or of the flowing value, e.g. the attempt a picker chose: `\|> System.Item(context.data.attempts, index: context.data.best.index)`. A whole number written as text counts; a missing, negative or out-of-range index fails the run. See [Best of N](../guide/best-of-n.md#beyond-code). |
 | `System.Publish/Distribute/ResolveIncident/TriggerWebhook/Notify(...)` | Sends the call to `onSystemEvent`, or logs it when no handler is set. |
 
 `runtime.registerSystem("Name", fn)` adds more methods. Unknown `System` methods are a validator error.
