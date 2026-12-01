@@ -184,6 +184,9 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
     });
   };
   const effectOf = (toolName: string, method: string): ToolEffect | "unknown" => methodsOf(toolName)?.find((m) => m.name === method)?.effect ?? "unknown";
+  /** A method the service bills for each use (image generation): its cost is the run's, but isn't in the worst-case model cost. */
+  const spendsNote = "costs money on every call, billed by its service (not counted in the worst-case model cost below)";
+  const spendsOf = (toolName: string, method: string) => methodsOf(toolName)?.find((m) => m.name === method)?.spends === true;
 
   // ── OAuth: which connection each tool acts through, and whether this machine has it ──
   const auths = new Map<string, PlanAuth>();
@@ -321,7 +324,7 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         return;
       }
       const unknownWhy = !methodsOf(tool.name) ? " (its server says what this does only at run time: effect unknown)" : " (effect not described)";
-      steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect }], notes: [remoteSummary(tool) ?? `${tool.provider}${effect === "unknown" ? unknownWhy : ""}`, ...authNote(tool.name)] });
+      steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect }], notes: [remoteSummary(tool) ?? `${tool.provider}${effect === "unknown" ? unknownWhy : ""}`, ...(spendsOf(tool.name, stage.method) ? [spendsNote] : []), ...authNote(tool.name)] });
       return;
     }
     if (agent) {
@@ -350,6 +353,7 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
           const t = `${name}.${m.name}`;
           const { hidden, approval } = decide(agent, t, m.effect);
           if (!hidden) step.effects.push({ target: t, effect: m.effect, approval, via: agent.name });
+          if (!hidden && m.spends) step.notes.push(`${t} ${spendsNote}`);
         }
       }
       if (toolset.length) step.notes.push(`chooses its own calls, up to ${maxSteps} steps`);

@@ -2477,6 +2477,16 @@ export class HaloRuntime {
       report("refused", err.message);
       return `Refused by the tool's rules: ${err.message}. Don't try this call again.`;
     }
+    // A method that makes images isn't called for an agent whose policies wouldn't let it see them (AllowMedia), or the money would be spent for nothing.
+    const made = entry.method.produces ? this.guard.mediaRefusal(agent, [{ $media: entry.method.produces, type: "image/png" }]) : undefined;
+    if (made) {
+      const message = `${entry.target} makes images: ${made.message}`;
+      const v: Violation = { policy: made.rule.policy, rule: "AllowMedia", message, phase: "tool" };
+      ctx.meta.violations.push(v);
+      this.emit({ type: "violation", runId: ctx.meta.runId, ...v });
+      report("refused", message);
+      return `Refused by policy "${v.policy}": ${message}. Don't try this call again.`;
+    }
     let decision: "allowed" | "approved" = "allowed";
     // A browser with a wallet asks a person itself, about exactly the element and page it checked:
     // a policy's approval is folded into that question, so the person is asked once, after the checks.
@@ -2968,6 +2978,22 @@ export class HaloRuntime {
         ctx.meta.cost += usd;
         if (ctx.parent) this.unsettle(ctx, usd);
       },
+      hold: (usd) => {
+        if (!(usd > 0)) return () => {};
+        // Only an agent has a MaxSpend: a pipeline's own call is limited by what it was written to ask for.
+        const agent = chosenBy ? this.agents.get(chosenBy) : undefined;
+        const limit = agent ? this.limitFor(agent, ctx) : undefined;
+        if (agent && limit !== undefined && this.spent(ctx) + usd > limit) {
+          this.guard.refuseOverBudget(agent, this.guardHooks(ctx), { usd, what: `${tool ? `${tool.name}${method ? `.${method}` : ""}` : "this call"}` });
+        }
+        this.unsettle(ctx, usd);
+        let held = true;
+        return () => {
+          if (held) this.unsettle(ctx, -usd);
+          held = false;
+        };
+      },
+      secret: (name, value) => this.envSecrets.add(name, value),
       media: async (ref) => {
         const label = isMediaRef(ref) ? mediaLabel(ref) : `#${String(ref.sha256).slice(0, 6)}`;
         if (!this.holds(ctx, ref.sha256)) throw new MediaError(`${label} is not a file this run was given or made`, "MEDIA_UNKNOWN");

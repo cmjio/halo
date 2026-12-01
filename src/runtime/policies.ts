@@ -627,10 +627,11 @@ export class PolicyEngine {
   }
 
   /** Fail a call that can't fit in what is left of the agent's budget. */
-  refuseOverBudget(agent: Agent, hooks: PolicyHooks): never {
+  refuseOverBudget(agent: Agent, hooks: PolicyHooks, wanted?: { usd: number; what: string }): never {
     const b = this.rulesFor(agent).find((x) => x.rule.name === "MaxSpend")!;
     const limit = Math.min(...this.rulesFor(agent).filter((x) => x.rule.name === "MaxSpend").map((x) => Number(x.rule.args[0]))) + (hooks.added?.() ?? 0);
-    this.violate(b, `Budget exceeded: spent $${hooks.spent().toFixed(4)} of $${limit.toFixed(2)}, with no room left for another call`, "budget", hooks);
+    const spent = `spent $${hooks.spent().toFixed(4)} of $${limit.toFixed(2)}`;
+    this.violate(b, wanted ? `Budget exceeded: ${spent}, and ${wanted.what} would cost up to $${wanted.usd.toFixed(4)} more` : `Budget exceeded: ${spent}, with no room left for another call`, "budget", hooks);
   }
 
   /**
