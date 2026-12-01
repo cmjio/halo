@@ -1,0 +1,40 @@
+// Image contest: one description drawn in several styles, a vision model picks the best, a person confirms.
+//
+//   halo test examples/patterns/image-contest.halo --arg subject="a lighthouse in a storm" --mocks examples/patterns/image-contest.mocks.json
+//   halo run  examples/patterns/image-contest.halo --arg subject="a lighthouse in a storm"
+//
+// halo test needs no key and costs nothing: Art.generate makes up small pictures, and the mocks file
+// answers for the judge and lets Rows (a lookup in the run's own data) run for real, so the winner
+// that comes out is the very file the judge chose. A real run needs OPENAI_API_KEY (the pictures)
+// and ANTHROPIC_API_KEY (the judge); each picture is billed, about a cent each at low quality.
+// halo plan says the call is external and costs money.
+
+policy Budget : MaxSpend(1.00)
+
+tool Art  : Images(openai, model: "gpt-image-1", quality: "low")
+tool Rows : Data()
+
+agent Picker [anthropic/claude-sonnet-4-5, temp: 0.0]
+  system """
+    You judge pictures that were all made from the same description. Look at every picture shown.
+    They are numbered from 0, in the order shown. Prefer the one that matches the description best,
+    then the clearest composition. Reply with JSON: {"index": 0, "why": "one sentence"}
+  """
+  requires Budget
+
+pipeline ImageContest(subject: String) -> Image:
+  subject
+    // 1. The same subject in three styles, at once. Each answer holds the pictures it made, as files.
+    |* each(style in ["watercolour", "woodcut print", "flat vector"], concurrency: 3) => Art.generate("{{subject}}, {{style}}", size: "1024x1024", name: style) as shots
+
+    // 2. The judge is shown the files themselves, not descriptions of them
+    |> System.Pick(context.data.shots, fields: ["images"]) as candidates
+    |> Picker.choose("Which picture best shows: {{subject}}?", context.data.candidates) as pick
+
+    // 3. A person sees the candidates and the judge's reason before anything goes on
+    |! yield(msg: "The judge chose picture {{context.data.pick.index}}: {{context.data.pick.why}}. Use it?", [context.data.candidates]) as review
+    |? (context.data.review.approved == true)
+
+    // 4. The winner is a file like any other, and is what the pipeline returns
+    |> Rows.get(context.data.shots, path: "{{context.data.pick.index}}.images.0") as winner
+    |> System.Value(context.data.winner)
