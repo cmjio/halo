@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Steps 1 to 4 of the [rollout](#rollout) are built, as [Files](../docs/guide/files.md) (Halo 1.6.0), with the design changes in [What was built](#what-was-built). The rest is a proposal. |
+| Status | Steps 1 to 4 of the [rollout](#rollout) are built, as [Files](../docs/guide/files.md) (Halo 1.6.0), with the design changes in [What was built](#what-was-built). Generating images with a tool (`Images`, OpenAI and compatible endpoints) is built after 1.12.0 and not yet released: see [Generated images](#generated-images). The rest is a proposal. |
 | Date | 19 November 2026 |
 | Builds on | Model adapters (`src/runtime/adapter.ts`), policies (`Block`, `Redact`), `Documents`, `Chrome.screenshot`, MCP tool results, schemas, `halo plan` / `replay` / `compare`, the state mirror |
 
@@ -221,6 +221,24 @@ A second round added, under one rule: **a file goes to a model as itself when th
 - **Text messages.** Webhooks take form posts; a webhook declared with `twilio:` checks Twilio's signature and hands the pipeline `{ from, to, text, media }`, with an optional TwiML reply; an `SMS` tool sends texts.
 
 Not included: Excel and Outlook files, sending pictures by text (MMS), OpenAI's audio-input models (OpenAI gets transcripts), and OCR.
+
+### Generated images
+
+The non-goal above, "models that answer in images or audio: generation is a tool that returns an `Image`", is now true for images. Until this, [Files](../docs/guide/files.md) could read a picture but nothing could make one, so a pipeline that wanted several attempts, a judge and a choice had nowhere to start.
+
+`tool Art : Images(openai)` has one method, `generate(prompt, size?, n?, model?, quality?, name?)`, and returns `{ images: [Image, ...], model, size, quality, cost }`. Each image is stored through the same path as every other file (`MediaBytes` in a tool's result, then `adoptMedia`), so it needs no new value type, and everything that works on a file works on it: a vision model is shown it, `|! yield` shows it to a person, a later stage takes it, `halo replay` answers from the recording without the bytes.
+
+Decisions, and why:
+
+- **OpenAI-compatible only.** `Images(openai)` with `baseUrl:` reaches any server that speaks `POST /images/generations` (OpenAI, Together, a local server). Gemini and Replicate each have their own request and response shapes (Gemini answers with inline parts in `generateContent`, Replicate with a prediction to poll), and neither can be checked here against the real service, so neither is built. A wrong guess at a paid API's format is worse than a missing provider.
+- **The cost is known before the call.** A price is `n` times a price per image, from a table (OpenAI's published prices by model, size and quality, in `prices.ts`) or from `price:` on the declaration. A model or size with no price is refused until the tool says what it costs (`price: 0` for a free server), as a model with no price is refused under `MaxSpend`. Quality is fixed (`medium` for the gpt-image models, `standard` for dall-e-3) rather than left to `auto`, because `auto` makes the bill unknowable.
+- **`MaxSpend` is an agent's, so it binds the agent's calls.** When an agent chose the call, it must be able to afford the whole request under its own `MaxSpend` before anything is sent, and the amount is held as in flight until the real cost is counted (the same reservation model calls use), so branches running at once can't all pass the same check. A pipeline's own `Art.generate(...)` is not an agent's call and has no limit to hold to: its cost counts toward the run, so later agent calls under `MaxSpend` see it. The size of such a fan-out is written in the pipeline, and `halo plan` marks the call as external and as costing money.
+- **`AllowMedia` is checked before the money is spent.** A method says what kind of file it makes (`produces`). An agent whose policies keep images away from it (`Block` or `Redact` with no `AllowMedia(image)`, or an `AllowMedia` that doesn't name images) is refused the call, rather than billed for pictures it would then be told it can't see.
+- **Secrets.** The key is read when the tool is used. OpenAI's key goes only to OpenAI: with a `baseUrl:` the tool sends the key written for that endpoint (`apiKey: Env.NAME`), or none. Keys it read are registered with the runtime's secret mask, so a service that quotes the key in an error doesn't leak it.
+- **`halo test`.** `mockEverything` answers an `Images` tool with small valid PNGs, one per image, different for each prompt, with cost 0 and the same argument checks as the real call, so what flows on is a real file and a bad call fails the test.
+- **What the judge sees.** A list of results holding images is shown to a vision model as the images themselves with labels (`[image: woodcut print.png #c2c780]`), by the rule above, and the judge's answer picks one by position. There is no dynamic index in a path, so the winner is read with `Data.get` and a templated path (`"{{context.data.pick.index}}.images.0"`).
+
+Not included: Gemini and Replicate; image edits and variations (a file going in); JPEG and WebP output options; streaming partial images; a per-tool or per-run image budget for pipelines that call `generate` directly; audio and video generation; retries that cannot bill twice (a call whose answer is lost after the service made the pictures is billed, and a retry makes and bills them again; OpenAI's images endpoint takes no idempotency key).
 
 ## Open questions
 
