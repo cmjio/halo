@@ -39,10 +39,10 @@ export function parseSshTarget(text: string): SshTarget {
 }
 
 /** Which backend a declaration names; "auto" is resolved when the sandbox is made. */
-export function backendOf(spec: unknown): "ssh" | "e2b" | "daytona" | "docker" | "auto" | undefined {
+export function backendOf(spec: unknown): "ssh" | "e2b" | "daytona" | "docker" | "unkernel" | "auto" | undefined {
   if (typeof spec !== "string" || !spec.trim()) return undefined;
   const s = spec.trim().toLowerCase();
-  return s === "e2b" || s === "daytona" || s === "docker" || s === "auto" ? s : "ssh";
+  return s === "e2b" || s === "daytona" || s === "docker" || s === "unkernel" || s === "auto" ? s : "ssh";
 }
 
 /** Of Docker's registered runtimes, one that gives each container its own kernel (gVisor) or VM (Kata, Firecracker). */

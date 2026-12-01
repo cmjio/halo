@@ -216,7 +216,7 @@ export function mayUseTool(rules: PolicyRule[], tool: string): boolean {
 
 /** What a Remote declaration allows, read from its config. */
 export interface SandboxView {
-  backend: "ssh" | "e2b" | "daytona" | "docker" | "auto" | undefined;
+  backend: "ssh" | "e2b" | "daytona" | "docker" | "unkernel" | "auto" | undefined;
   /** Its egress allowlist; undefined: no allowlist. */
   hosts?: string[];
   /** false for network: false. */
