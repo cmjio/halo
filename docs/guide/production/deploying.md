@@ -4,6 +4,39 @@ The runtime needs **Bun**. It uses `Bun.file`, `Bun.CryptoHasher`, `bun:sqlite`,
 
 The simplest way to run pipelines as a service is [`halo serve`](./serving.md): an HTTP API, webhooks, schedules, approval links, and Studio in one process. For a worked example with a `Dockerfile`, a Fly.io config and a volume for paused runs, start from a [blueprint](./blueprints.md).
 
+## Generate the files for your platform
+
+`halo deploy init` writes the files that run this project on a host you control, and `halo deploy check` tells you what is still missing before you deploy. Neither needs a network, an account, or Docker.
+
+```bash
+halo deploy init --target fly        # or docker, render, cloudrun
+halo deploy check --target fly       # preflight
+```
+
+| Target | Writes | State (paused runs, schedules) lives in |
+|---|---|---|
+| `docker` | `Dockerfile`, `.dockerignore`, `compose.yaml` | a named volume at `/app/.halo` |
+| `fly` | `Dockerfile`, `.dockerignore`, `fly.toml` | a Fly volume at `/app/.halo`; one machine that stays on |
+| `render` | `Dockerfile`, `.dockerignore`, `render.yaml` | a Render disk at `/app/.halo` (needs a paid instance type) |
+| `cloudrun` | `Dockerfile`, `.dockerignore`, `.gcloudignore`, `deploy-cloudrun.sh` | a bucket (`HALO_STATE_STORE`): Cloud Run has no disk that outlives an instance |
+
+Every `Dockerfile` is `FROM ghcr.io/cmjio/halo:<this Halo's minor version>`, copies the project, and runs `halo validate --strict` while it builds, so a broken pipeline fails the deploy and not the first request. `.dockerignore` keeps `.env` files, `.git` and the state in `.halo` out of the image, and keeps `.halo/packages`, as `halo push` does. The platform file sets up the volume, the health check (`/healthz`), and the variables the project reads: the provider keys for the models its pipelines call, and every `Env.NAME` in a tool declaration or `halo.json`, found the way `halo plan` finds them. `init` won't overwrite a file (`--force` does; `--dry-run` prints them). `--name`, `--region` and `--image-tag` change what the files say.
+
+On Fly and Render the generated `Dockerfile` switches to `USER root`. Those platforms mount a volume owned by root, which the image's own user (`halo`, uid 1000) can't write to. The cost is that tools that run commands (`Bash`, `Code`) run as root in the container; keep their policies tight, or build your own entrypoint that fixes the volume's owner and then drops privileges. The generated files have been checked against each platform's file format and command-line flags, but not deployed: if your volume is writable by uid 1000, delete the `USER root` line.
+
+What `halo deploy check` looks at, with the exit code 1 if any of it is an error (`--strict` counts warnings too):
+
+- **Pipelines.** Every `.halo` file validates with `--strict`, the same command the image build runs. `halo.json` is what `halo serve` accepts: its schedules, webhooks and watches name pipelines that exist and aren't `@private`, crons and time zones parse, and no two files declare the same pipeline.
+- **Variables.** The key for each model a pipeline can reach (`halo plan` walks the stages; a model nothing calls needs none), the `Env.NAME` each tool and `halo.json` reads, `E2B_API_KEY` or `DAYTONA_API_KEY` for sandboxes, `OLLAMA_HOST` for local models (a container's `localhost` is not your machine), and the state store's credentials. Each is reported with what reads it.
+- **The token.** `HALO_SERVE_TOKEN` (or `token`, or `users`, in `halo.json`). A container listens on every interface, so `halo serve` refuses to start without one.
+- **State.** If a pipeline can pause for a person, keeps `@thread` state, or `halo.json` has schedules or watches, the platform file has to keep `/app/.halo` (or the target has to be given a state store). Schedules and watches also need a machine that stays up: Fly's `auto_stop_machines`, Cloud Run's `--min-instances 1`, and Render's free plan are checked.
+- **Docker.** None of these platforms has Docker inside the container. Sandboxes of `"docker"`, `"auto"` with `hosts:`, `isolation:` or `secrets:` (or `AllowHosts` on the agent), and `keep(fork: n)` are errors there. `"auto"` needs a cloud sandbox key instead, and forks of a fan-out's branches (a Docker feature) are a warning, since E2B and Daytona branches share one sandbox. A Chrome tool or a `Remote` over SSH needs a browser or an `ssh` the image doesn't have, unless your `Dockerfile` installs it.
+- **Leaks and slips.** A `.env` file the image would copy, secrets written into `halo.json`, `halo.json`'s `host` pinned to localhost (it beats the address `PORT` picks), stores that write outside `.halo`, installed packages hidden by the volume (deploy those with `halo push`, below), and approval links on a platform that doesn't tell Halo its address.
+
+Where the variables are checked is where you run the command. Run it in CI with the deploy secrets exposed, or point `--env-file` at a file of the production values (values are used and never printed), or pass `--skip-env` to list what the host must have without testing this machine's environment. With no `--target`, it uses the platform file it finds in the folder.
+
+These commands prepare a deployment on your own infrastructure. They don't deploy anything: you run `docker compose up`, `fly deploy`, `gcloud run deploy`, or push to Render. A hosted service that does that for you isn't built.
+
 ## Use what you already have
 
 Each of these is one line or one step in a setup you already run. They ship from Halo 0.5.0.
@@ -11,7 +44,7 @@ Each of these is one line or one step in a setup you already run. They ship from
 | You already use | Add Halo with |
 |---|---|
 | Docker, or any host that runs images | `docker run -p 8080:8080 -v "$PWD:/app" -e HALO_SERVE_TOKEN -e ANTHROPIC_API_KEY ghcr.io/cmjio/halo` |
-| Render, Railway, Heroku, Cloud Run, Fly | A Dockerfile of two lines (below). `halo serve` reads `PORT` and the platform's public address |
+| Render, Railway, Heroku, Cloud Run, Fly | `halo deploy init`, or a Dockerfile of two lines (below). `halo serve` reads `PORT`; Render, Railway and Fly also give it the app's public address, and on Heroku and Cloud Run you set `HALO_PUBLIC_URL` yourself |
 | GitHub Actions | `uses: cmjio/halo@v0.5.0`, then `halo` in any later step |
 | npm, pnpm, Yarn or Bun | `npm install --save-dev @halolang/halo`, then `npx halo ...` |
 | cron, a shell script, a CI job | `halo run flow.halo --json` (install with `curl -fsSL https://halolang.com/install.sh \| sh`) |
@@ -41,7 +74,8 @@ COPY --chown=halo . .
 - It refuses to serve without `HALO_SERVE_TOKEN`, because it listens on every interface inside the container.
 - Paused runs, schedule state, telemetry and stores live in `/app/.halo`. Mount a volume there so runs waiting for approval survive a restart, and so scheduled runs aren't repeated or forgotten. On a host without volumes, set `HALO_STATE_STORE` to a bucket instead (see [State without a disk](./serving.md#state-without-a-disk)).
 - The container's clock is UTC. Set `timezone` in `halo.json` for schedules in local time (see [Schedules](./serving.md#schedules)).
-- On Linux, a bind-mounted folder must be writable by uid 1000. Otherwise add `--user "$(id -u)"`.
+- On Linux, a bind-mounted folder must be writable by uid 1000. Otherwise add `--user "$(id -u)"`. A volume a platform mounts (Fly, Render) is owned by root; see `USER root` above.
+- A volume at `/app/.halo` also hides the `.halo/packages` the image was built with. If the project uses installed packages, deploy it with `halo push` and `HALO_PROJECT` (below): the pull puts the packages on the volume.
 - `halo upgrade` doesn't replace the binary in the image. Use a newer tag.
 
 ### Deploy without building an image

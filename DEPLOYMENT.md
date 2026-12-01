@@ -7,7 +7,8 @@ Halo needs **Bun**. The runtime uses `Bun.file`, `Bun.CryptoHasher`, `bun:sqlite
 From 0.5.0, without writing a Dockerfile:
 
 - **Any host that runs images**: `ghcr.io/cmjio/halo` runs `halo serve` on `/app`. Set `HALO_SERVE_TOKEN` and your provider keys, and mount a volume at `/app/.halo` for paused runs. To build on it: `FROM ghcr.io/cmjio/halo:0.5` then `COPY --chown=halo . .`.
-- **Render, Railway, Heroku, Cloud Run, Fly**: `halo serve` takes the port from `PORT`, listens on every interface when `PORT` is set (which needs `HALO_SERVE_TOKEN`), and uses the platform's public address in approval links.
+- **Docker Compose, Fly, Render, Cloud Run**: `halo deploy init --target docker|fly|render|cloudrun` writes the `Dockerfile` and the platform's config for the project (a volume for paused runs, the health check, the variables it reads), and `halo deploy check` is the offline preflight: pipelines validate, keys and the token are set, state outlives a restart, nothing needs Docker where there is none. It deploys nothing; you run `fly deploy` and the like.
+- **Render, Railway, Heroku, Cloud Run, Fly**: `halo serve` takes the port from `PORT`, listens on every interface when `PORT` is set (which needs `HALO_SERVE_TOKEN`), and uses the platform's public address in approval links (Render, Railway and Fly; on Heroku and Cloud Run set `HALO_PUBLIC_URL`).
 - **GitHub Actions**: `uses: cmjio/halo@v0.5.0`, then `halo validate`, `halo test` or `halo run` in any step.
 - **npm**: `npm install --save-dev @halolang/halo`, then `npx halo`. The binary comes with it, so no Bun is needed.
 

@@ -29,6 +29,15 @@ Every `halo run` keeps a recording in `.halo/recordings` for [`halo replay`](/gu
 
 Every package command takes `--registry <https URL or folder>`. Without it: `HALO_REGISTRY`, then `"registry"` in `halo.json`, then Halo's registry; `"registries"` in `halo.json` maps a scope to its own. `halo login` saves a token per registry in `~/.halo/credentials.json`; `HALO_TOKEN` overrides it for Halo's registry, or for the registry `HALO_TOKEN_REGISTRY` names (and no other). The token is sent only on writes and account commands, never on reads. See [Packages](/guide/tool-packages).
 
+## Deploy
+
+`halo deploy` prepares a deployment on infrastructure you own. It needs no network, account or Docker, and deploys nothing itself. See [Deploying](/guide/production/deploying#generate-the-files-for-your-platform).
+
+| Command | Does |
+|---|---|
+| `halo deploy init --target <docker\|fly\|render\|cloudrun> [dir]` | Writes a `Dockerfile` on `ghcr.io/cmjio/halo`, a `.dockerignore`, and the platform's config: `compose.yaml`, `fly.toml`, `render.yaml`, or `deploy-cloudrun.sh` (with a `.gcloudignore`). The config keeps a volume at `/app/.halo` (a state bucket on Cloud Run), the health check, and the variables the project reads. Refuses to overwrite a file: `--force` does, `--dry-run` prints them. `--name`, `--region`, `--image-tag` |
+| `halo deploy check [dir] [--target <platform>]` | Preflight. Every pipeline validates with `--strict`, `halo.json` is one `halo serve` accepts, the variables the models and tools need are set, a token is set, state outlives a restart, schedules have a machine that stays up, and nothing needs Docker where the platform has none. Exits 1 on an error. `--env-file <file>` (repeatable) adds variables from a file and never prints them, `--skip-env` lists them without testing this machine's environment, `--strict` fails on warnings, `--json` |
+
 ## Auth
 
 `halo auth` connects an [OAuth declaration](/guide/integrations/oauth) to an account, once, for every run in the project. Run it in the project folder. Each command reads the `.halo` files under the folder, or the file you name.
