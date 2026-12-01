@@ -1,0 +1,69 @@
+// Best of N for design: three directions for a landing-page hero, each drawn as its own frame
+// on a Figma page, a picker suggests one, you look at the frames and choose, and the pipeline
+// deletes the other frames.
+//
+//   halo test examples/patterns/best-of-n-frames.halo --arg brief="Hero for a budgeting app" --arg page="Explorations" --mocks mocks.json
+//
+// Canvas is an MCP server that can write to a Figma file. The tool names used here (create_frame,
+// delete_node) are illustrative: use the ones your server lists. mocks.json for halo test:
+//   { "Designer.design": { "layout": "split", "headline": "Know where every dollar goes" },
+//     "Canvas.create_frame": { "id": "12:1" },
+//     "Canvas.delete_node": { "deleted": true },
+//     "Picker.choose": { "index": 1, "why": "The clearest headline." } }
+//
+// A fan-out doesn't copy a Figma file the way it copies a Docker sandbox: every branch would draw
+// on the same canvas. So the designers only answer with specs (they equip no tools), and the
+// pipeline does every write: one frame per attempt, which it names and keeps the ids of, and,
+// after the choice, the deletes, by position in its own list of frames.
+
+policy Budget : MaxSpend(1.00)
+policy Answer : Require(JSON)
+
+tool Canvas : MCP(url: "https://figma-mcp.example/mcp", apiKey: Env.FIGMA_MCP_KEY)
+
+agent Designer [anthropic/claude-sonnet-4-5, temp: 0.8]
+  system """
+    You design one landing-page hero frame for the brief and direction you're given.
+    Reply with JSON only: the frame spec your canvas takes (layout, headline, subhead, colors, children).
+  """
+  requires Budget, Answer
+
+agent Picker [anthropic/claude-sonnet-4-5, temp: 0.0]
+  system """
+    You compare designs for the same brief. Prefer the one whose headline is clearest, then the
+    one with the least on screen. Designs are numbered from 0.
+    Reply with JSON: {"index": 0, "why": "..."}
+  """
+  requires Budget, Answer
+
+pipeline BestFrame(brief: String, page: String) -> Result:
+  brief
+    // 1. Three directions at once, as specs. Nothing on the canvas changes yet.
+    |* each(direction in ["bold type, no imagery", "product screenshot on the right", "illustration with a short headline"], concurrency: 3) => Designer.design("Brief: {{brief}}\nDirection: {{direction}}") as specs
+
+    // 2. One frame per attempt, made by the pipeline: frames[n] holds specs[n]. One at a time,
+    //    so the canvas places them in order.
+    |* each(spec in context.data.specs, concurrency: 1) => Canvas.create_frame(page: page, name: "Attempt {{index}}", spec: spec) as frames
+
+    // 3. A picker suggests one; you look at the frames in Figma and choose
+    |> Picker.choose("Brief: {{brief}}. Which design should we keep?", context.data.specs) as best
+    |! yield("The picker suggests Attempt {{best.index}}: {{best.why}}\nThe frames are Attempt 0, 1 and 2 on the page {{page}}. Reply approve to keep it, 0, 1 or 2 to keep another, or no.") as choice
+    |? (context.data.choice.approved != false)
+    |? {
+         (context.data.choice.approved == true) => System.Value(context.data.best.index),
+         else => System.Value(context.data.choice)
+       } as chosen
+    // Checked before anything is deleted: an index that isn't one of the frames stops the run here.
+    |> System.Item(context.data.frames, index: context.data.chosen) as winner
+
+    // 4. Delete every other frame, by its position in the pipeline's own list
+    |* each(frame in context.data.frames) => Discard(frame: frame, position: index, keep: context.data.chosen)
+    |> System.Value(context.data.winner)
+
+// One frame of the attempts: deleted unless it's the one kept.
+pipeline Discard(frame: Result, position: Number, keep: Number) -> Result:
+  frame
+    |? {
+         (position != keep) => Canvas.delete_node(id: frame.id),
+         else => System.Value(frame)
+       }
