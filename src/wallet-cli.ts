@@ -37,9 +37,11 @@ export interface WalletFlags {
   get(name: string): string | undefined;
 }
 
-interface Io {
+export interface Io {
   out(line: string): void;
   err(line: string): void;
+  /** What --stdin reads (default: the process's standard input). */
+  stdin?(): Promise<string>;
 }
 
 export class WalletCliError extends Error {}
@@ -63,7 +65,7 @@ function haloFiles(dir: string): string[] {
   return out.sort();
 }
 
-function filesFrom(args: string[]): string[] {
+export function filesFrom(args: string[]): string[] {
   if (!args.length) return haloFiles(process.cwd());
   return args.flatMap((a) => {
     const p = resolve(a);
@@ -138,9 +140,9 @@ async function readHidden(prompt: string, io: Io): Promise<string> {
   }
 }
 
-async function readValue(flags: WalletFlags, label: string, io: Io): Promise<string> {
+export async function readValue(flags: WalletFlags, label: string, io: Io): Promise<string> {
   if (flags.bools.has("stdin")) {
-    const text = await new Response(Bun.stdin.stream()).text();
+    const text = io.stdin ? await io.stdin() : await new Response(Bun.stdin.stream()).text();
     return text.replace(/\r?\n$/, "");
   }
   const a = await readHidden(`${label} (not shown): `, io);
@@ -150,9 +152,9 @@ async function readValue(flags: WalletFlags, label: string, io: Io): Promise<str
 }
 
 /** Quote a word for `security -i`, which reads \" and \\ inside double quotes. */
-const q = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+export const q = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
-async function security(commands: string): Promise<{ code: number; err: string }> {
+export async function security(commands: string): Promise<{ code: number; err: string }> {
   // The commands, values included, go on security's standard input, never on its command line.
   const proc = Bun.spawn(["security", "-i"], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: process.env.HOME ?? "" } });
   proc.stdin.write(commands);
@@ -167,8 +169,8 @@ async function security(commands: string): Promise<{ code: number; err: string }
  * The one line `security -i` is given to store a value. security reads its commands 4095 bytes at a
  * time, so a line any longer would run its tail as a command of its own: refused (exported for tests).
  */
-export function keychainAddLine(account: string, value: string, hint?: string): string {
-  const line = `add-generic-password -U -s ${q(KEYCHAIN_SERVICE)} -a ${q(account)} -l ${q(`Halo wallet: ${account}`)} -T "" ${hint ? `-j ${q(hint)} ` : ""}-w ${q(value)}\n`;
+export function keychainAddLine(account: string, value: string, hint?: string, where: { service: string; label: string } = { service: KEYCHAIN_SERVICE, label: "Halo wallet" }): string {
+  const line = `add-generic-password -U -s ${q(where.service)} -a ${q(account)} -l ${q(`${where.label}: ${account}`)} -T "" ${hint ? `-j ${q(hint)} ` : ""}-w ${q(value)}\n`;
   if (Buffer.byteLength(line) >= 4000 || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(line) || line.indexOf("\n") !== line.length - 1) fail("That value can't be stored safely (too long, or a control character); nothing was stored");
   return line;
 }

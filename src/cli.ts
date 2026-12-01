@@ -52,6 +52,7 @@ import { newReplayStats, pruneRecordings, readRecording, Recorder, replayMocks }
 import { annotationsFromEffects, createMcpServer, describePipelineTool, pipelineEffects, serveMcpStdio, type McpToolAnnotations } from "./serve/mcp-server.js";
 import { cmdWallet } from "./wallet-cli.js";
 import { cmdDeploy } from "./deploy/cli.js";
+import { cmdKeys } from "./keys-cli.js";
 import { authStatusFor, cmdAuth } from "./auth-cli.js";
 import { Progress, progressWanted, seconds } from "./progress.js";
 import { installedProviderNames, loadPackageInfo, loadPackageProviders, type LoadedProvider } from "./registry/resolver.js";
@@ -85,6 +86,10 @@ USAGE:
                                         Card and personal details a browser agent can type but never
                                         read: store one in the Keychain at a hidden prompt (add <Item>
                                         <field>), see which are set, read the audit log
+  halo keys [list|add|generate|public|remove]
+                                        Signing keys a Key tool uses but never shows: make one in
+                                        the Keychain (generate <Name>) or store one at a hidden
+                                        prompt (add <Name>), print its public half (public <Name>)
   halo auth [login|logout|list|status]  Connect an OAuth declaration to an account, once, for
                                         every run in this project: login <Connection> opens the
                                         browser (--device prints a code instead); its tokens stay
@@ -1804,6 +1809,8 @@ export async function main(argv: string[]): Promise<number> {
         return cmdSkills(flags);
       case "wallet":
         return await cmdWallet({ positional: flags.positional, bools: flags.bools, get: (n) => last(flags, n) });
+      case "keys":
+        return await cmdKeys({ positional: flags.positional, bools: flags.bools, get: (n) => last(flags, n) });
       case "auth": {
         const providers = await installed();
         const info = new Map(providers.map((p) => [p.name, p.info]));
