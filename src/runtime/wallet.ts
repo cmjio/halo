@@ -58,15 +58,24 @@ export const envName = (account: string, field: string) => `HALO_WALLET_${accoun
  */
 const captured = new Map<string, string>();
 
+/** Variables captured at startup: wallet values (HALO_WALLET_) and signing keys (HALO_KEY_, see keys.ts). */
+export const CAPTURED_PREFIXES = ["HALO_WALLET_", "HALO_KEY_"] as const;
+const isCaptured = (name: string) => CAPTURED_PREFIXES.some((p) => name.startsWith(p));
+
+/** A captured variable's value, for the wallet and the Key tool only. */
+export function capturedValue(name: string): string | undefined {
+  return captured.get(name);
+}
+
 /**
- * Move every HALO_WALLET_* variable out of `env` into the wallet, and wipe it from the process's own
- * environment block too: deleting from process.env leaves the bytes the process started with, which
- * `ps eww` (and /proc/<pid>/environ on Linux) shows to any program running as the same user.
+ * Move every HALO_WALLET_* and HALO_KEY_* variable out of `env` into the wallet, and wipe it from the
+ * process's own environment block too: deleting from process.env leaves the bytes the process started
+ * with, which `ps eww` (and /proc/<pid>/environ on Linux) shows to any program running as the same user.
  * Safe to call more than once.
  */
 export function captureWalletEnv(env: Record<string, string | undefined>): void {
   for (const name of Object.keys(env)) {
-    if (!name.startsWith("HALO_WALLET_")) continue;
+    if (!isCaptured(name)) continue;
     const v = env[name];
     if (typeof v === "string") captured.set(name, v);
     if (env === process.env) wipeNative(name);
@@ -111,7 +120,7 @@ function hideSecretsFromProc(): void {
       const eq = block.indexOf(61 /* = */, i);
       if (eq > i && eq < j) {
         const name = Buffer.from(block.subarray(i, eq)).toString("latin1");
-        if (name.startsWith("HALO_WALLET_") || SECRET_ENV.test(name)) block.fill(0, eq + 1, j);
+        if (isCaptured(name) || SECRET_ENV.test(name)) block.fill(0, eq + 1, j);
       }
       i = j + 1;
     }
@@ -182,6 +191,12 @@ export function resetWalletEnv(): void {
  * environment, and a file tool can read them, so wallet values don't belong there.
  */
 export function dotenvWithWallet(dir: string): string | undefined {
+  return dotenvWith(dir, "HALO_WALLET_");
+}
+
+/** The .env file in `dir` that sets a variable starting with `prefix`, if any. */
+export function dotenvWith(dir: string, prefix: string): string | undefined {
+  const set = new RegExp(`^\\s*(export\\s+)?${prefix}`, "m");
   let names: string[];
   try {
     names = readdirSync(dir).filter((n) => /^\.env(\..+)?$/.test(n)).sort();
@@ -190,7 +205,7 @@ export function dotenvWithWallet(dir: string): string | undefined {
   }
   for (const n of names) {
     try {
-      if (/^\s*(export\s+)?HALO_WALLET_/m.test(readFileSync(join(dir, n), "utf8"))) return n;
+      if (set.test(readFileSync(join(dir, n), "utf8"))) return n;
     } catch {}
   }
   return undefined;
@@ -216,14 +231,64 @@ async function runQuiet(argv: string[], env: Record<string, string>, signal?: Ab
   return { code, out, err };
 }
 
-/** Hooks for tests: replace how the Keychain and 1Password are reached. */
+/**
+ * Hooks for tests: replace how the Keychain and 1Password are reached. `service` is the Keychain
+ * service (KEYCHAIN_SERVICE for the wallet, "halo-keys" for the Key tool).
+ */
 export interface WalletBackends {
-  keychain?(account: string, opts: { reveal: boolean }): Promise<string | undefined>;
+  keychain?(account: string, opts: { reveal: boolean; service?: string }): Promise<string | undefined>;
+  keychainStore?(service: string, account: string, value: string): Promise<void>;
   onePassword?(path: string): Promise<string | undefined>;
 }
 let backends: WalletBackends = {};
 export function setWalletBackends(b: WalletBackends): void {
   backends = b;
+}
+export const walletBackends = (): Readonly<WalletBackends> => backends;
+
+/** Who a source read is for, in its errors: an item ("Card") and what of it ("Card.number"). */
+export interface SourceRead {
+  owner: string;
+  what: string;
+  /** The error code when the source refuses (the person denied the prompt, 1Password is locked). */
+  denied: string;
+  signal?: AbortSignal;
+}
+
+/**
+ * A value from the macOS Keychain, or undefined when there's no such item. With no trusted apps on
+ * the item, macOS asks the person first. Throws when macOS refuses. Never logs or returns it elsewhere.
+ */
+export async function keychainRead(service: string, account: string, r: SourceRead): Promise<string | undefined> {
+  if (backends.keychain) return backends.keychain(account, { reveal: true, service });
+  if (process.platform !== "darwin") throw new HaloError(`${r.owner}: source "keychain" is the macOS Keychain; on this system use "1password" or "env"`, { code: "TOOL_CONFIG" });
+  // -w prints the value.
+  const p = await runQuiet(["security", "find-generic-password", "-s", service, "-a", account, "-w"], toolEnv({}), r.signal);
+  if (p.code === 44) return undefined;
+  if (p.code !== 0) throw new HaloError(`${r.what}: the Keychain refused (${p.err.trim() || `exit ${p.code}`}); was the macOS prompt denied?`, { code: r.denied });
+  return p.out.replace(/\n$/, "");
+}
+
+/** Whether the Keychain holds an item, without reading its value (so macOS doesn't ask). Undefined off macOS. */
+export async function keychainHas(service: string, account: string): Promise<boolean | undefined> {
+  if (backends.keychain) return (await backends.keychain(account, { reveal: false, service })) !== undefined;
+  if (process.platform !== "darwin") return undefined;
+  return (await runQuiet(["security", "find-generic-password", "-s", service, "-a", account], toolEnv({}))).code === 0;
+}
+
+/**
+ * A value from 1Password (`op read`), or undefined when there's no such item or field. `op` gets a
+ * clean environment: what it needs to run and its own OP_ settings, never Halo's keys.
+ */
+export async function onePasswordRead(path: string, r: SourceRead & { environ?: Record<string, string | undefined> }): Promise<string | undefined> {
+  if (backends.onePassword) return backends.onePassword(path);
+  if (!Bun.which("op")) throw new HaloError(`${r.owner}: source "1password" needs the 1Password CLI (op) on PATH`, { code: "TOOL_CONFIG" });
+  const p = await runQuiet(["op", "read", "--no-newline", path], toolEnv(r.environ ?? process.env, (n) => n.startsWith("OP_")), r.signal);
+  if (p.code !== 0) {
+    if (/isn't an item|could not find|not found/i.test(p.err)) return undefined;
+    throw new HaloError(`${r.what}: 1Password refused (${p.err.trim().split("\n")[0] || `exit ${p.code}`})`, { code: r.denied });
+  }
+  return p.out;
 }
 
 /**
@@ -238,38 +303,21 @@ export async function readWalletValue(item: WalletItem, field: string, opts: { e
       return MOCK_VALUES[field] ?? `test-${field}`;
     case "env": {
       const name = envName(item.account, field);
-      const v = captured.get(name);
+      const v = capturedValue(name);
       if (v === undefined || v === "") throw missing(`(set ${name} in Halo's environment before it starts)`);
       return v;
     }
     case "keychain": {
-      const account = accountName(item, field);
-      if (backends.keychain) {
-        const v = await backends.keychain(account, { reveal: true });
-        if (v === undefined) throw missing(`in the Keychain (run: halo wallet add ${item.name} ${field})`);
-        return v;
-      }
-      if (process.platform !== "darwin") throw new HaloError(`${item.name}: source "keychain" is the macOS Keychain; on this system use "1password" or "env"`, { code: "TOOL_CONFIG" });
-      // -w prints the value; with no trusted apps on the item, macOS asks the person first.
-      const r = await runQuiet(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"], toolEnv({}), opts.signal);
-      if (r.code === 44) throw missing(`in the Keychain (run: halo wallet add ${item.name} ${field})`);
-      if (r.code !== 0) throw new HaloError(`${item.name}.${field}: the Keychain refused (${r.err.trim() || `exit ${r.code}`}); was the macOS prompt denied?`, { code: "WALLET_DENIED" });
-      return r.out.replace(/\n$/, "");
+      const read: SourceRead = { owner: item.name, what: `${item.name}.${field}`, denied: "WALLET_DENIED", ...(opts.signal ? { signal: opts.signal } : {}) };
+      const v = await keychainRead(KEYCHAIN_SERVICE, accountName(item, field), read);
+      if (v === undefined) throw missing(`in the Keychain (run: halo wallet add ${item.name} ${field})`);
+      return v;
     }
     case "1password": {
       const path = `op://${item.vault}/${item.account}/${field}`;
-      if (backends.onePassword) {
-        const v = await backends.onePassword(path);
-        if (v === undefined) throw missing(`in 1Password (${path})`);
-        return v;
-      }
-      if (!Bun.which("op")) throw new HaloError(`${item.name}: source "1password" needs the 1Password CLI (op) on PATH`, { code: "TOOL_CONFIG" });
-      const r = await runQuiet(["op", "read", "--no-newline", path], toolEnv(opts.environ ?? process.env, (n) => n.startsWith("OP_")), opts.signal);
-      if (r.code !== 0) {
-        if (/isn't an item|could not find|not found/i.test(r.err)) throw missing(`in 1Password (${path})`);
-        throw new HaloError(`${item.name}.${field}: 1Password refused (${r.err.trim().split("\n")[0] || `exit ${r.code}`})`, { code: "WALLET_DENIED" });
-      }
-      return r.out;
+      const v = await onePasswordRead(path, { owner: item.name, what: `${item.name}.${field}`, denied: "WALLET_DENIED", ...(opts.signal ? { signal: opts.signal } : {}), ...(opts.environ ? { environ: opts.environ } : {}) });
+      if (v === undefined) throw missing(`in 1Password (${path})`);
+      return v;
     }
   }
 }
@@ -294,7 +342,7 @@ export async function walletFieldInfo(item: WalletItem, field: string): Promise<
     }
     case "keychain": {
       const account = accountName(item, field);
-      if (backends.keychain) return { set: (await backends.keychain(account, { reveal: false })) !== undefined };
+      if (backends.keychain) return { set: (await backends.keychain(account, { reveal: false, service: KEYCHAIN_SERVICE })) !== undefined };
       if (process.platform !== "darwin") return {};
       const r = await runQuiet(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account], toolEnv({}));
       if (r.code !== 0) return { set: false };
