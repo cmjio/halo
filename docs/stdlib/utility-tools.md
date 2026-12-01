@@ -83,10 +83,13 @@ pipeline TopCustomers(orders: Array) -> Result:
 | `flatten` | `data`, `depth` | the flattened list |
 | `join` | `left`, `right`, `on` (a path, or `[left, right]`), `type` (`left` or `inner`) | joined records |
 | `diff` | `before`, `after`, `key` | `{ changed, count, changes: [{ path, type, before, after }] }` |
+| `diff_text` | `before`, `after`, `context_lines` (default 3) | `{ changed, added, removed, patch }`, `patch` a unified diff |
 | `from_csv` | `text`, `delimiter` | records keyed by the header |
 | `to_csv` | `data`, `fields`, `delimiter` | CSV text |
 
 A `where` is text, `"status == 'paid' && total > 100 && tags contains urgent"`: conditions joined by `&&`, each a path, an operator and a value (quoted or bare text, a number, `true`, `false`, `null`, or a list `['a', 'b']`). `{{...}}` in it is filled in first, so `"total >= {{limit}}"` works. An agent can also pass a record of path → value (equal) or path → `{ op: value }`, or the same as JSON text. All conditions must hold. Operators: `=` `!=` `>` `>=` `<` `<=` `in` `not_in` `contains` `starts_with` `ends_with` `matches` (a regex, case-insensitive) `exists`. Numbers written as strings compare as numbers.
+
+`diff_text` is for reading: a line-by-line unified diff (`--- before`, `+++ after`). Text is compared as it is; any other value as JSON with sorted keys, so key order isn't a change; `null` is empty text. Each side can be up to 5,000,000 characters, and two texts that differ in too many lines to compare (more than 4,000,000 pairs of changed lines) fail with `TOOL_ARGUMENT`. [Best of N](../guide/best-of-n.md#beyond-code) uses it to show what each attempt changed.
 
 `diff` with `key:` matches records in two lists by that field, so a reordered list isn't a change. With a watch (see [Serving](../guide/production/serving.md)), it tells you exactly what changed since last time.
 

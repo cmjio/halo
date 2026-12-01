@@ -2,7 +2,7 @@
 
 For a hard change, one attempt by a coding agent is a coin toss. Several attempts, each run and tested, and then a choice between them, is much less of one. The catch is that attempts in one shared sandbox trample each other's files. A Docker sandbox solves that by **forking**: each branch of a fan-out gets its own copy of the sandbox, all starting from the same files, and afterwards the run carries on with the one you keep.
 
-The finished file is [`examples/patterns/best-of-n.halo`](https://github.com/cmjio/halo/blob/main/examples/patterns/best-of-n.halo).
+The finished file is [`examples/patterns/best-of-n.halo`](https://github.com/cmjio/halo/blob/main/examples/patterns/best-of-n.halo). For writing, designs and other work whose attempts are values rather than files, see [Beyond code](#beyond-code).
 
 ```halo
 policy Budget : MaxSpend(3.00)
@@ -89,6 +89,153 @@ Each attempt is now the agent's report paired with the tests' real result (`exit
 ```bash
 halo test examples/patterns/best-of-n.halo --arg task="Handle quoted commas" --mocks mocks.json
 ```
+
+## Beyond code
+
+Forks, `keep` and `diff` are for files in a Docker sandbox. For most other work, a piece of writing, a design, a generated image, each attempt is a value: the agent's answer, in `context.data.attempts`. Two helpers do for values what `keep` and `diff` do for a sandbox:
+
+| For code in a sandbox | For values |
+|---|---|
+| `Lab.keep(fork: n)` | `System.Item(context.data.attempts, index: n)`: item `n` of the list |
+| `Lab.diff()` | `Rows.diff_text(before: original, after: attempt)`, with `tool Rows : Data()`: a patch to read |
+| `\|! yield` with the patch | `\|! yield` with the attempts or their diffs, then a branch on the answer |
+
+### Writing
+
+The finished file is [`examples/patterns/best-of-n-writing.halo`](https://github.com/cmjio/halo/blob/main/examples/patterns/best-of-n-writing.halo).
+
+```halo
+policy Budget : MaxSpend(0.50)
+policy Answer : Require(JSON)
+
+tool Rows : Data()
+
+agent Writer [anthropic/claude-sonnet-4-5, preset: Writer, temp: 0.9]
+  requires Budget
+
+agent Picker [anthropic/claude-sonnet-4-5, temp: 0.0]
+  system """
+    You compare rewrites of the same draft. Prefer the one that is clearest for its reader,
+    then the one that keeps every fact in the draft, then the shortest. Rewrites are numbered from 0.
+    Reply with JSON: {"index": 0, "why": "..."}
+  """
+  requires Budget, Answer
+
+pipeline BestRewrite(draft: String) -> Result:
+  draft
+    |* each(angle in ["plainer and shorter", "more concrete, with one example", "warmer, for a first-time reader"], concurrency: 3) => Writer.rewrite("Rewrite this draft. Make it {{angle}}. Keep every fact.\n\n{{draft}}") as attempts
+    |* each(attempt in context.data.attempts) => Rows.diff_text(before: draft, after: attempt) as diffs
+    |> Picker.choose("The draft:\n{{draft}}\n\nWhich rewrite should replace it?", context.data.attempts) as best
+    |! yield("The picker suggests rewrite {{best.index}}: {{best.why}}\nReply approve to keep it, 0, 1 or 2 to take another, or no.", attachments: context.data.diffs.patch) as choice
+    |? (context.data.choice.approved != false)
+    |? {
+         (context.data.choice.approved == true) => System.Value(context.data.best.index),
+         else => System.Value(context.data.choice)
+       } as chosen
+    |> System.Item(context.data.attempts, index: context.data.chosen) as winner
+```
+
+- **The attempts are values.** Three rewrites run at once and land in `context.data.attempts`, in the order of the `each` list. Nothing outside the run changes until someone has chosen.
+- **`Rows.diff_text`** compares two values line by line and returns `{ changed, added, removed, patch }`, where `patch` is a unified diff (`--- before`, `+++ after`, `@@` hunks with three lines of context; `context_lines:` changes that). Text is compared as it is. Anything else, such as an agent's JSON answer, is compared as JSON with sorted keys, so key order never counts as a change. A `null` side counts as empty. For a path-by-path list of what changed in JSON, use `Rows.diff(before, after)` instead.
+- **Every attempt against the original:** `|* each(attempt in ...) => Rows.diff_text(...)` gives one diff per attempt, and `diffs[n]` belongs to `attempts[n]`. To compare two attempts with each other, give both: `Rows.diff_text(before: context.data.attempts.0, after: context.data.attempts.1)`.
+- **`System.Item(list, index: n)`** takes item `n`, counting from 0. The index must be a whole number in range. One written as text (`"1"`) counts, because a model or a Slack button may send it that way. Anything else fails the run with a message that names the index and the list's length: a picker that forgot `index`, or answered `3` when there were three attempts. The run never carries on with nothing as the winner. `halo validate` checks an index written in the file.
+- The picker's `Require(JSON)` policy makes an answer that isn't JSON a violation, not a winner.
+
+A line diff of prose works per paragraph when each paragraph is one line, which is how models usually write.
+
+### Letting a person choose
+
+The `|! yield` shows the picker's suggestion with the three diffs attached. The answer decides what happens next:
+
+| The person answers | `context.data.choice` | What happens |
+|---|---|---|
+| `approve` (or `yes`, `ok`) | `{ approved: true, ... }` | the picker's suggestion is kept |
+| `2` | `2` | attempt 2 is kept: typed answers are read as JSON, so a number is a number |
+| `no` | `{ approved: false, ... }` | the gate stops the run (status `halted`) |
+| `7` | `7` | `System.Item` fails the run: there is no attempt 7 |
+
+An answer can come from the terminal under `halo run`, from `halo resume <file> <runId> --payload 2`, or from `runtime.signal(runId, "yield", 2)` (see [Human-in-the-Loop](./architecture/human-in-the-loop.md)).
+
+**Ask after the fan-out, at the top level.** A run can only pause at a stage of the pipeline you ran. A `yield` inside a fan-out branch, an `each`, or a called pipeline can't pause it: unless a handler (like the terminal prompt) answers right away, it fails. So the attempts run, the fan-out ends, and the question comes next.
+
+To have a person choose without a picker, drop the picker and the branch:
+
+```halo
+    |! yield("Reply with the number of the rewrite to keep (0, 1 or 2).", attachments: context.data.diffs.patch) as choice
+    |> System.Item(context.data.attempts, index: context.data.choice) as winner
+```
+
+`halo test` answers every `yield` with an approval, not a number, so give that file a mock answer: `"yield": 1`.
+
+### Designs, documents, and anything else that lives somewhere
+
+A fan-out copies one thing: a Docker sandbox. An MCP server, a Figma file, a Google Doc, a database, a `KV` or `SQLite` store, a `Bash()` shell on this machine, a browser, and an E2B or Daytona sandbox are each **one shared, mutable target**. Every branch sees and changes it at the same time. Three attempts told to "redesign the hero frame" draw over each other, the picker compares attempts that aren't what they say, and "delete the losers" can delete the winner's work.
+
+Three rules avoid it:
+
+1. **Attempts return values; the pipeline writes.** The agents in the fan-out answer with text or JSON and don't equip the tools that write. Nothing shared changes until there's a choice.
+2. **One target per attempt, made by the pipeline.** When each attempt has to exist somewhere a person can look at it (a frame on a page, a draft document), the pipeline creates them, one per attempt, and keeps the list of ids it got back. Every later write names an id from that list, never a shared one.
+3. **The pipeline cleans up and publishes, after the choice.** It deletes the other attempts by their position in its own list, and writes to the final destination once. If an attempt's agent must equip a tool that can write, deny it the destructive and publishing methods (`DenyTools("Canvas.delete_node", "Canvas.publish")`).
+
+Telling an agent "work only inside frame 12:3" is an instruction, not a fence. Tool rules (`Fixed`, `Match`) take values written in the file, not a different value in each branch, so they can't keep each attempt to its own frame. That is why rule 1 comes first.
+
+[`examples/patterns/best-of-n-frames.halo`](https://github.com/cmjio/halo/blob/main/examples/patterns/best-of-n-frames.halo) follows all three with a design tool reached over MCP. The tool names (`create_frame`, `delete_node`) stand in for your server's:
+
+```halo
+tool Canvas : MCP(url: "https://figma-mcp.example/mcp", apiKey: Env.FIGMA_MCP_KEY)
+
+pipeline BestFrame(brief: String, page: String) -> Result:
+  brief
+    // Designers answer with specs; they equip no tools
+    |* each(direction in ["bold type, no imagery", "product screenshot on the right", "illustration with a short headline"], concurrency: 3) => Designer.design("Brief: {{brief}}\nDirection: {{direction}}") as specs
+    // One frame per attempt, made by the pipeline: frames[n] holds specs[n]
+    |* each(spec in context.data.specs, concurrency: 1) => Canvas.create_frame(page: page, name: "Attempt {{index}}", spec: spec) as frames
+    |> Picker.choose("Brief: {{brief}}. Which design should we keep?", context.data.specs) as best
+    |! yield("The picker suggests Attempt {{best.index}}: {{best.why}}\nThe frames are Attempt 0, 1 and 2 on the page {{page}}. Reply approve to keep it, 0, 1 or 2 to keep another, or no.") as choice
+    |? (context.data.choice.approved != false)
+    |? {
+         (context.data.choice.approved == true) => System.Value(context.data.best.index),
+         else => System.Value(context.data.choice)
+       } as chosen
+    // Checked before anything is deleted
+    |> System.Item(context.data.frames, index: context.data.chosen) as winner
+    |* each(frame in context.data.frames) => Discard(frame: frame, position: index, keep: context.data.chosen)
+    |> System.Value(context.data.winner)
+
+pipeline Discard(frame: Result, position: Number, keep: Number) -> Result:
+  frame
+    |? {
+         (position != keep) => Canvas.delete_node(id: frame.id),
+         else => System.Value(frame)
+       }
+```
+
+- The person looks at the real frames on the page before answering, and nothing is deleted until they have.
+- `System.Item` checks the chosen index *before* the deletes, so a bad answer stops the run with all three frames still there.
+- `Discard` deletes by position (`index` in an `each` is the item's position), so it only ever deletes ids the pipeline itself created.
+- `halo plan` lists `Canvas.create_frame` and `Canvas.delete_node` with effect unknown, under "Acts on the world without asking": an MCP server only says what its tools do at run time. Read that line before running a file like this one against a real file.
+
+### Images
+
+Generated images are attempts like any other: a list of `Image` values. Images in what an agent is given are sent to its model, so a picker on a model that reads images can compare them (see [Types](../reference/types.md)). A text diff of two images means nothing; let the picker or a person compare them, and use `System.Item` to take the one chosen.
+
+### Trying them offline
+
+`halo test` mocks every tool, `Data` included. `Data` runs in-process, so mark it `"live"` to see real diffs:
+
+```json
+{
+  "Rows": "live",
+  "Writer.rewrite": "Ship on Friday, sleep on Friday night.",
+  "Picker.choose": { "index": 1, "why": "Concrete, and keeps the draft's promise." }
+}
+```
+
+```bash
+halo test examples/patterns/best-of-n-writing.halo --arg draft="Our app helps teams ship." --mocks mocks.json
+```
+
+The picker's mock has to be JSON with an `index`. Without it, `Require(JSON)` stops the run at the picker, which is what should happen with a real model too. The frames example's header has its mocks.
 
 ## Next
 
