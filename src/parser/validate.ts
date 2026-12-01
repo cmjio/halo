@@ -47,6 +47,7 @@ import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "./sql.js";
 import { parseCondition, render } from "./index.js";
 import { splitToolPath } from "../linker/names.js";
 import { WALLET_PATTERN, walletItemProblems, walletNames, walletUnsafeTool } from "../runtime/wallet-rules.js";
+import { KEY_ENV_PREFIX, KEY_SETTINGS, keyDeclProblems, keyEnvName } from "../runtime/key-rules.js";
 import { reparseChecks } from "../runtime/shell.js";
 import { HOSTED_PROVIDER } from "../linker/hosted.js";
 import { endpointProblem, MCP_DISCOVER, OAUTH_AS, OAUTH_EMAIL_SERVICES, OAUTH_GRANTS, OAUTH_PRESET_NAMES, OAUTH_PRESETS, OAUTH_SETTINGS, OAUTH_TOOL_PROVIDERS } from "../runtime/oauth-presets.js";
@@ -155,6 +156,8 @@ class Validator {
       if (t.provider === "Bash") this.checkBashEnv(t);
       if (t.provider === "MCP") this.checkMcp(t);
       if (t.provider === "OAuth") this.checkOAuth(t);
+      if (t.provider === "Key") this.checkKey(t);
+      this.checkKeyEnv(t);
       this.checkAuthArg(t);
       this.checkArgRules(t);
     }
@@ -384,6 +387,35 @@ class Validator {
       }
     }
     for (const p of walletItemProblems(t.name, (k) => literal(t.argList.find((a) => a.name === k)?.value))) this.add("error", `Tool "${t.name}" (Vault): ${p}`, t.loc);
+  }
+
+  /** A Key's settings, read from the declaration as written: where its key is, never the key. */
+  private checkKey(t: ParseResult["tools"][number]) {
+    const known: readonly string[] = KEY_SETTINGS;
+    const literal = (v: Value | undefined): unknown =>
+      v === undefined ? undefined : v.kind === "string" || v.kind === "number" || v.kind === "bool" ? v.value : v.kind === "null" ? null : { kind: v.kind };
+    for (const a of t.argList) {
+      const env = a.value.kind === "ref" && a.value.path[0] === "Env" ? a.value.path.slice(1).join(".") : a.value.kind === "string" && /^Env\.\w+$/.test(a.value.value) ? a.value.value.slice(4) : undefined;
+      if (env !== undefined) this.add("error", `Tool "${t.name}": a Key names where its key is, never the key (Env.${env} would be the value). For a key in the environment, write source: "env" and set ${keyEnvName(t.name.slice(t.name.lastIndexOf("#") + 1))}`, t.loc);
+      else if (!a.name) this.add("error", `Tool "${t.name}": Key takes named settings, like Key(source: "keychain", alg: "Ed25519")`, t.loc);
+      else if (!known.includes(a.name)) {
+        const near = didYouMean(a.name, [...known]);
+        this.add("error", `Tool "${t.name}": Key has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${known.join(", ")})`}`, t.loc, a.name);
+      }
+    }
+    for (const p of keyDeclProblems((k) => literal(t.argList.find((a) => a.name === k)?.value))) this.add("error", `Tool "${t.name}" (Key): ${p}`, t.loc);
+  }
+
+  /** HALO_KEY_ variables move into the Key tool when Halo starts: no other tool can name one. */
+  private checkKeyEnv(t: ParseResult["tools"][number]) {
+    for (const a of t.argList) {
+      for (const v of a.value.kind === "list" ? a.value.items : [a.value]) {
+        const env = v.kind === "ref" && v.path[0] === "Env" ? v.path.slice(1).join(".") : v.kind === "string" && /^Env\.\w+$/.test(v.value) ? v.value.slice(4) : undefined;
+        const listed = (a.name === "env" || a.name === "secrets") && v.kind === "string" ? v.value : undefined;
+        const name = env ?? listed;
+        if (name?.startsWith(KEY_ENV_PREFIX)) this.add("error", `Tool "${t.name}": ${env !== undefined ? `Env.${name}` : name} can't be read: ${KEY_ENV_PREFIX} variables move into the Key tool when Halo starts, and only a Key with source: "env" can use them`, t.loc);
+      }
+    }
   }
 
   /** An MCP declaration's settings: the ones the client reads, and one server (a command or a url). */
