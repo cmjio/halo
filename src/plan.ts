@@ -22,7 +22,7 @@ import type { ToolDeclaration, Value } from "./parser/types.js";
 import { backendOf, parseSshTarget } from "./runtime/providers/remote-target.js";
 
 /** A declaration's setting as written: literals as themselves, a list item by item, a name as its text. */
-function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string | number): unknown {
+export function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string | number): unknown {
   const lit = (v: Value): unknown => (v.kind === "string" || v.kind === "number" || v.kind === "bool" ? v.value : v.kind === "list" ? v.items.map(lit) : v.kind === "ref" ? v.path.join(".") : v.kind === "null" ? null : v.kind);
   const v = typeof name === "number" ? tool.argList.filter((x) => !x.name)[name]?.value : tool.argList.find((x) => x.name === name)?.value;
   return v === undefined ? undefined : lit(v);

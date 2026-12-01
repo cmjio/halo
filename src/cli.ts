@@ -9,6 +9,7 @@
  *   halo parse <file.halo>
  *   halo init [name] [--template <blueprint>]
  *   halo serve [files or folders] [--port 8080]
+ *   halo deploy init|check             (deploy on your own infrastructure: src/deploy/)
  *   halo plan <file.halo>              (what a run could do, before it runs)
  *   halo mcp <files or folders>        (serve pipelines as MCP tools over stdio)
  *   halo add | remove | install | outdated | update | search | info | pack | publish | ...   (packages: src/registry/cli.ts)
@@ -50,6 +51,7 @@ import { ThreadStore } from "./runtime/threads.js";
 import { newReplayStats, pruneRecordings, readRecording, Recorder, replayMocks } from "./runtime/replay.js";
 import { annotationsFromEffects, createMcpServer, describePipelineTool, pipelineEffects, serveMcpStdio, type McpToolAnnotations } from "./serve/mcp-server.js";
 import { cmdWallet } from "./wallet-cli.js";
+import { cmdDeploy } from "./deploy/cli.js";
 import { authStatusFor, cmdAuth } from "./auth-cli.js";
 import { Progress, progressWanted, seconds } from "./progress.js";
 import { installedProviderNames, loadPackageInfo, loadPackageProviders, type LoadedProvider } from "./registry/resolver.js";
@@ -103,6 +105,11 @@ USAGE:
                                         folder; default HALO_PROJECT). Servers started with
                                         HALO_PROJECT set to it run that version, with no image
                                         to build (--force: skip the checks; --keep N versions)
+  halo deploy init --target <t>         Write a Dockerfile and the platform's config (docker, fly, render,
+                                        cloudrun) to run this project on your own infrastructure; halo
+                                        deploy check is the offline preflight: pipelines validate, keys
+                                        and the token are set, state outlives a restart, no Docker needed
+                                        where there is none (--env-file, --skip-env, --strict, --json)
   halo serve [files|dirs ...]           Serve pipelines: HTTP API, webhooks, schedules,
                                         approval links, MCP at /mcp, and Halo Studio at /
                                         (--mock or --mocks <file.json>: every run is a dry run
@@ -259,7 +266,7 @@ interface Flags {
   bools: Set<string>;
 }
 
-const BOOL_FLAGS = new Set(["yes", "reset", "mock", "auto-approve", "json", "strict", "help", "version", "no-telemetry", "no-progress", "no-studio", "trust", "no-record", "live-models", "live-tools", "live-changed", "no-builtin", "no-judge", "force", "pr", "package", "write", "check", "dry-run", "stdin", "device", "no-browser", "no-revoke"]);
+const BOOL_FLAGS = new Set(["yes", "reset", "mock", "auto-approve", "json", "strict", "help", "version", "no-telemetry", "no-progress", "no-studio", "trust", "no-record", "live-models", "live-tools", "live-changed", "no-builtin", "no-judge", "force", "pr", "package", "write", "check", "dry-run", "stdin", "device", "no-browser", "no-revoke", "skip-env"]);
 const RECORDINGS = ".halo/recordings";
 const CHECKPOINTS = ".halo/checkpoints";
 const THREADS = ".halo/threads.sqlite";
@@ -1772,6 +1779,8 @@ export async function main(argv: string[]): Promise<number> {
         return await cmdServe(flags);
       case "push":
         return await cmdPush(flags);
+      case "deploy":
+        return await cmdDeploy({ positional: flags.positional, bools: flags.bools, get: (n) => last(flags, n), all: (n) => flags.values.get(n) ?? [] });
       case "migrate":
         return await cmdMigrate(flags);
       case "validate":
