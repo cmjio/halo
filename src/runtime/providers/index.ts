@@ -12,6 +12,7 @@
  *   tool Repo  : Git("./")                         status, log, diff, show, blame, branches, files, grep
  *   tool Web   : WebSearch(engine: "brave")        search
  *   tool Kit   : Skills("./skills")                list, load, read
+ *   tool Art   : Images(openai)                    generate
  *   tool Box   : Remote("deploy@host") / ("e2b")   run, read, write, list, upload, download, info
  */
 
@@ -30,6 +31,7 @@ import { sqlite } from "./sqlite.js";
 import { workspace } from "./workspace.js";
 import { TRANSCRIBE_INFO, transcribeProvider } from "./transcribe.js";
 import { SMS_INFO, smsProvider } from "./sms.js";
+import { IMAGES_INFO, imagesProvider } from "./images.js";
 
 export { closeKvDatabases } from "./kv.js";
 export { closeSqliteDatabases } from "./sqlite.js";
@@ -50,6 +52,7 @@ export const LOCAL_PROVIDERS: Record<string, ToolProvider> = {
   Remote: remote,
   Transcribe: transcribeProvider,
   SMS: smsProvider,
+  Images: imagesProvider,
 };
 
 function object(properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema {
@@ -96,6 +99,7 @@ const REMOTE_METHODS: ToolMethod[] = [
 export const LOCAL_PROVIDER_INFO: Record<string, ProviderInfo> = {
   Transcribe: TRANSCRIBE_INFO,
   SMS: SMS_INFO,
+  Images: IMAGES_INFO,
   Workspace: {
     description: "Files in one folder (the workspace root). Paths are relative to the root; absolute paths, .. and symlinks out of it are refused. Writing needs the tool declared with write: true.",
     methods: [

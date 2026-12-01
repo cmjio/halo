@@ -30,6 +30,43 @@ export function costAt(price: Price, inputTokens: number, outputTokens: number):
   return (inputTokens / 1000) * price.in + (outputTokens / 1000) * price.out;
 }
 
+/**
+ * USD for one generated image, by model, size and quality: OpenAI's published prices when this was
+ * written (check them, and override with `price:` on the `Images` tool when they change). A model,
+ * size or quality not listed has no price, and a call to it is refused until the tool says what it costs.
+ */
+const IMAGE_PRICES: Record<string, Record<string, Record<string, number>>> = {
+  "gpt-image-1": {
+    "1024x1024": { low: 0.011, medium: 0.042, high: 0.167 },
+    "1024x1536": { low: 0.016, medium: 0.063, high: 0.25 },
+    "1536x1024": { low: 0.016, medium: 0.063, high: 0.25 },
+  },
+  "gpt-image-1-mini": {
+    "1024x1024": { low: 0.005, medium: 0.011, high: 0.036 },
+    "1024x1536": { low: 0.006, medium: 0.015, high: 0.052 },
+    "1536x1024": { low: 0.006, medium: 0.015, high: 0.052 },
+  },
+  "dall-e-3": {
+    "1024x1024": { standard: 0.04, hd: 0.08 },
+    "1024x1792": { standard: 0.08, hd: 0.12 },
+    "1792x1024": { standard: 0.08, hd: 0.12 },
+  },
+  // dall-e-2 has one quality.
+  "dall-e-2": {
+    "1024x1024": { "": 0.02 },
+    "512x512": { "": 0.018 },
+    "256x256": { "": 0.016 },
+  },
+};
+
+/** What one image costs in USD, or undefined when Halo doesn't know that model at that size and quality. */
+export function imagePrice(model: string, size: string, quality?: string): number | undefined {
+  const sizes = Object.hasOwn(IMAGE_PRICES, model) ? IMAGE_PRICES[model]! : undefined;
+  const byQuality = sizes && Object.hasOwn(sizes, size) ? sizes[size] : undefined;
+  const key = quality ?? "";
+  return byQuality && Object.hasOwn(byQuality, key) ? byQuality[key] : undefined;
+}
+
 /** What to add to halo.json for a model with no price, for the message that refuses it. */
 export function missingPriceMessage(model: string): string {
   return `MaxSpend can't be enforced: Halo has no price for ${model}. Add it to "prices" in halo.json, in USD per million tokens: {"prices": {"${model}": {"input": ..., "output": ...}}}`;
