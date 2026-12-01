@@ -44,7 +44,7 @@ import { DEFAULT_LOCKED, TOOL_ARG_RULES } from "../runtime/tool-rules.js";
 import { canBacktrackBadly, FALLBACK_MS, regexProblem, type RegexOptions } from "../runtime/safe-regex.js";
 import { sandboxChoice, sandboxProblem } from "../runtime/sandbox-agents.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "./sql.js";
-import { parseCondition } from "./index.js";
+import { parseCondition, render } from "./index.js";
 import { splitToolPath } from "../linker/names.js";
 import { WALLET_PATTERN, walletItemProblems, walletNames, walletUnsafeTool } from "../runtime/wallet-rules.js";
 import { reparseChecks } from "../runtime/shell.js";
@@ -1052,9 +1052,29 @@ class Validator {
     if (call.method === "Pick" && !call.argList.some((a) => a.name === "fields") && positional.length < 2) {
       this.add("error", `${where}: System.Pick needs fields, e.g. System.Pick(context.data.x, fields: ["id", "user.login"])`, call.loc);
     }
+    if (call.method === "Item") this.checkItem(call, positional, where);
     const first = positional[0]?.value;
     if (call.method === "Sleep" && (!first || ((first.kind === "string" || first.kind === "duration") && !(parseDuration(first.kind === "string" ? first.value : first.raw) >= 0)))) {
       this.add("error", `${where}: System.Sleep needs a duration, e.g. System.Sleep(2s)`, call.loc);
+    }
+  }
+
+  /** System.Item(list, index: n): an index is given, and one written out is a whole number inside a written list. */
+  private checkItem(call: CallStage, positional: Arg[], where: string) {
+    const named = call.argList.find((a) => a.name === "index");
+    if (!named && positional.length < 2) {
+      this.add("error", `${where}: System.Item needs an index, e.g. System.Item(context.data.attempts, index: context.data.best.index)`, call.loc);
+      return;
+    }
+    const index = (named ?? positional[1])!.value;
+    const list = named ? positional[0]?.value : positional[0]!.value;
+    if (index.kind === "string" && /^\s*\d+\s*$/.test(index.value)) return;
+    // A ref or a context path is only known at run time, where System.Item checks it.
+    if (index.kind === "ref" || index.kind === "context") return;
+    if (index.kind !== "number" || !Number.isInteger(index.value) || index.value < 0) {
+      this.add("error", `${where}: System.Item's index must be a whole number from 0, got ${render(index)}`, call.loc);
+    } else if (list?.kind === "list" && index.value >= list.items.length) {
+      this.add("error", `${where}: System.Item's index ${index.value} is past the end of the list, which has ${list.items.length} item${list.items.length === 1 ? "" : "s"}`, call.loc);
     }
   }
 
