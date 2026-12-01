@@ -457,7 +457,7 @@ export const LOCAL_PROVIDER_INFO: Record<string, ProviderInfo> = {
   Skills: SKILLS_INFO,
 
   Remote: {
-    description: "A remote computer: a machine reached over SSH, or a fresh sandbox (E2B, Daytona, or a local Docker container) kept for the run and deleted after. Commands run in a shell there; paths there are relative to the home folder.",
+    description: "A remote computer: a machine reached over SSH, or a fresh sandbox (E2B, Daytona, a local Docker container, or Linux in WebAssembly with unkernel) kept for the run and deleted after. Commands run in a shell there; paths there are relative to the home folder.",
     methods: REMOTE_METHODS,
     // A machine over SSH has no baseline to diff against or forks to keep: those always fail there.
     methodsFor: (config) => (backendOf(config(0)) === "ssh" ? REMOTE_METHODS.filter((m) => !SANDBOX_ONLY.has(m.name)) : REMOTE_METHODS),

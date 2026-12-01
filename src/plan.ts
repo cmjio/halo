@@ -62,7 +62,7 @@ export function remoteSummary(tool: Pick<ToolDeclaration, "argList" | "provider"
   const backend = backendOf(spec);
   if (!backend) return undefined;
   const rules = commandNotes(tool);
-  if (backend !== "ssh") return [`Remote: ${backend === "auto" ? "a sandbox (Docker if it's running, else E2B, else Daytona)" : `a ${backend} sandbox`}, made for the run and deleted after`, ...rules].join("; ");
+  if (backend !== "ssh") return [`Remote: ${backend === "auto" ? "a sandbox (Docker if it's running, else E2B, else Daytona, else unkernel if installed)" : backend === "unkernel" ? "an unkernel sandbox (Linux in WebAssembly, inside Halo's process)" : `a ${backend} sandbox`}, made for the run and deleted after`, ...rules].join("; ");
   let t: ReturnType<typeof parseSshTarget>;
   try {
     t = parseSshTarget(spec as string);
