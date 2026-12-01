@@ -57,6 +57,21 @@ export function pick(value: unknown, fields: string[], maxChars = Infinity): unk
   return out;
 }
 
+/**
+ * Item `index` (from 0) of a list, for `System.Item`. The index must be a whole number in range
+ * (a whole number written as text, as a model or a button may send it, counts); anything else
+ * is an error, never `undefined`: carrying on with no winner is worse than stopping.
+ */
+export function itemAt(list: unknown, index: unknown): unknown {
+  const show = (v: unknown) => (v === undefined ? "nothing" : formatValue(v).replace(/\s+/g, " ").slice(0, 80));
+  if (!Array.isArray(list)) throw new HaloError(`System.Item takes an item from a list, but got ${list === undefined || list === null ? "nothing" : `${typeof list} (${show(list)})`}`);
+  const n = typeof index === "number" ? index : typeof index === "string" && /^\s*\d+\s*$/.test(index) ? Number(index) : NaN;
+  if (!list.length) throw new HaloError(`System.Item: the list is empty, so it has no item ${show(index)}`);
+  if (!Number.isInteger(n) || n < 0) throw new HaloError(`System.Item needs a whole-number index from 0 to ${list.length - 1}, got ${show(index)}`);
+  if (n >= list.length) throw new HaloError(`System.Item: index ${n} is past the end of the list, which has ${list.length} item${list.length === 1 ? "" : "s"} (0 to ${list.length - 1})`);
+  return list[n];
+}
+
 /** Render a value for inclusion in a prompt or log line. */
 export function formatValue(v: unknown): string {
   if (v === undefined) return "";

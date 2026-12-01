@@ -76,7 +76,7 @@ import { authName, connectEvent, connectionFrom, defaultBroker, isAuthRequired, 
 import { HttpError, HaloError, LoopLimitError, PolicyViolation, RunStoppedError, SchemaValidationError, SignalError, TimeoutError, isRetryable } from "./errors.js";
 import { validateReturn } from "./schema.js";
 import { placeholderSpots, quoteFor } from "./shell.js";
-import { asNumber, asText, compactJson, declineReason, formatValue, isApproval, getPath, hasOwnKey, humanize, interpolate, isPlainObject, isSafeKey, looseEquals, parseOutput, pick, sleep, truthy } from "./values.js";
+import { asNumber, asText, compactJson, declineReason, formatValue, isApproval, getPath, hasOwnKey, humanize, interpolate, isPlainObject, isSafeKey, itemAt, looseEquals, parseOutput, pick, sleep, truthy } from "./values.js";
 
 export * from "./errors.js";
 export type { Violation } from "./policies.js";
@@ -3228,6 +3228,15 @@ export class HaloRuntime {
           throw new HaloError(`System.Pick keeps fields of objects, but this list holds plain values (${formatValue(source.slice(0, 3)).replace(/\s+/g, " ")}...). To take the first items, use |* each(x in list, limit: 5) or list.0`);
         }
         return pick(source, fields.map(asText), maxChars);
+      }
+      case "Item": {
+        // Item n of a list, e.g. the attempt a picker chose: |> System.Item(context.data.attempts, index: context.data.best.index)
+        // Written, not resolved: an index: that resolves to nothing is a bad index, not a missing one.
+        const hasIndex = stage.argList.some((a) => a.name === "index");
+        const source = hasIndex ? (positional.length ? positional[0] : ctx.current) : positional[0];
+        const raw = hasIndex ? named.index : positional[1];
+        if (!hasIndex && positional.length < 2) throw new HaloError(`System.Item needs an index, e.g. System.Item(context.data.attempts, index: context.data.best.index)`);
+        return itemAt(source, raw);
       }
     }
 

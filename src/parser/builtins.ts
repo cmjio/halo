@@ -29,7 +29,7 @@ export const TYPE_DESCRIPTIONS: Record<(typeof SCHEMA_TYPES)[number], string> = 
 };
 
 /** System methods with built-in behavior. */
-export const SYSTEM_METHODS = ["Print", "Log", "Sleep", "Fail", "Pick", "Value"] as const;
+export const SYSTEM_METHODS = ["Print", "Log", "Sleep", "Fail", "Pick", "Value", "Item"] as const;
 
 /** Methods of the built-in `Thread`, which changes a `@thread` pipeline's thread state. */
 export const THREAD_METHODS = ["set", "append", "clear"] as const;
