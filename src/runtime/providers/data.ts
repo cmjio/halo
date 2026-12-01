@@ -4,7 +4,8 @@
  *   tool Rows : Data()
  *     get(data, path)   pick(data, fields)   filter(data, where)   sort(data, by, desc?)   limit(data, n, offset?)
  *     group(data, by)   count(data, by?)   aggregate(data, field, op, by?)   unique(data, by?)   flatten(data, depth?)
- *     join(left, right, on)   diff(before, after, key?)   from_csv(text, delimiter?)   to_csv(data, fields?)
+ *     join(left, right, on)   diff(before, after, key?)   diff_text(before, after, context_lines?)
+ *     from_csv(text, delimiter?)   to_csv(data, fields?)
  *
  * `data:` defaults to the flowing value. Paths are dotted (`user.address.city`, `items.0.id`).
  * A `where:` is a record of path → value (equal), or path → { op: value } with ops
@@ -18,9 +19,13 @@ import type { ToolCall, ToolProvider } from "../tools.js";
 import { explicitFirst, intArg, str, unknownMethod } from "./common.js";
 import { parseDelimited, rowsToRecords } from "./documents.js";
 import { safeRegex, type SafeRegex } from "../safe-regex.js";
+import { DiffTooLarge, lineDiff } from "../../diff.js";
 
-const METHODS = ["get", "pick", "filter", "sort", "limit", "group", "count", "aggregate", "unique", "flatten", "join", "diff", "from_csv", "to_csv"];
+const METHODS = ["get", "pick", "filter", "sort", "limit", "group", "count", "aggregate", "unique", "flatten", "join", "diff", "diff_text", "from_csv", "to_csv"];
 const MAX_CSV_CHARS = 20_000_000;
+/** diff_text: the most text on either side, and the biggest LCS table (changed lines × changed lines) it builds. */
+const MAX_DIFF_CHARS = 5_000_000;
+const MAX_DIFF_CELLS = 4_000_000;
 
 function argError(call: ToolCall, message: string): HaloError {
   return new HaloError(`${call.tool.name}.${call.method}: ${message}`, { code: "TOOL_ARGUMENT" });
@@ -293,6 +298,16 @@ export function diffValues(before: unknown, after: unknown, keyField?: string, p
   return out;
 }
 
+/** A value as text to diff line by line: text as it is, anything else as JSON with sorted keys, so key order is never a change. */
+export function diffableText(v: unknown): string {
+  if (v === undefined || v === null) return "";
+  if (typeof v === "string") return v;
+  if (typeof v !== "object") return String(v);
+  const sorted = (_k: string, x: unknown) =>
+    x !== null && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x;
+  return `${JSON.stringify(v, sorted, 2)}\n`;
+}
+
 function csvCell(v: unknown, delimiter: string): string {
   const s = v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
   return /["\r\n]/.test(s) || s.includes(delimiter) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -398,6 +413,20 @@ export const data: ToolProvider = async (call) => {
       if (!("before" in n) || !("after" in n)) throw argError(call, "needs before and after");
       const changes = diffValues(n.before, n.after, n.key === undefined ? undefined : String(n.key));
       return { changed: changes.length > 0, count: changes.length, changes };
+    }
+    case "diff_text": {
+      if (!("before" in n) || !("after" in n)) throw argError(call, "needs before and after");
+      const before = diffableText(n.before);
+      const after = diffableText(n.after);
+      if (before.length > MAX_DIFF_CHARS || after.length > MAX_DIFF_CHARS) throw argError(call, `before and after can each be at most ${MAX_DIFF_CHARS} characters`);
+      const context = intArg(call, "context_lines", n.context_lines, 3, 0, 1000);
+      try {
+        const { patch, added, removed } = lineDiff(before, after, { context, maxCells: MAX_DIFF_CELLS });
+        return { changed: patch !== "", added, removed, patch };
+      } catch (e) {
+        if (e instanceof DiffTooLarge) throw argError(call, `${e.message}; compare smaller pieces`);
+        throw e;
+      }
     }
     case "from_csv": {
       const text = n.text ?? explicitFirst(call) ?? (call.implicitInput ? call.positional[0] : undefined);
