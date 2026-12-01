@@ -7,7 +7,7 @@
  *   tool Chat    : Slack(Env.SLACK_BOT_TOKEN)       post(channel:, text:, buttons:)
  *   tool Mail    : Email(Env.RESEND_API_KEY, from: "bot@example.com")  send, list, read, mark (see mail/provider.ts for via:)
  *   tool App     : Handoff(Env.APP_URL, secret: Env.HALO_HANDOFF_SECRET)  send(kind:, ...) → your app
- *   tool Repo    : GitHub(Env.GITHUB_TOKEN)        create_issue, comment, add_labels, create_pr, get_issue, list_issues
+ *   tool Repo    : GitHub(Env.GITHUB_TOKEN)        create_issue, comment, add_labels, create_pr, get_issue, list_issues, list_comments
  *   tool Tickets : Linear(Env.LINEAR_TOKEN)        create_issue(team:, title:, description:)
  *   tool Design  : Figma(Env.FIGMA_TOKEN)          get_file(file:), get_node(file:, node:)
  *
@@ -357,8 +357,13 @@ export const github: ToolProvider = async (call, services) => {
       return api(`/issues/${n()}`, "GET");
     case "list_issues":
       return api(`/issues?state=${encodeURIComponent(str(call.named.state ?? "open"))}&per_page=${Number(call.named.limit ?? 30)}`, "GET");
+    case "list_comments": {
+      // Oldest first, as GitHub returns them; one page, at most 100.
+      const limit = Math.min(100, Math.max(1, Math.trunc(Number(call.named.limit ?? 30)) || 30));
+      return api(`/issues/${encodeURIComponent(n())}/comments?per_page=${limit}`, "GET");
+    }
     default:
-      return unknownMethod(call, ["create_issue", "comment", "add_labels", "create_pr", "get_issue", "list_issues"]);
+      return unknownMethod(call, ["create_issue", "comment", "add_labels", "create_pr", "get_issue", "list_issues", "list_comments"]);
   }
 };
 

@@ -6,6 +6,10 @@
     "html_url": "https://github.com/acme/shop/issues/42",
     "state": "open"
   },
+  "Hub.list_comments": [
+    { "user": { "login": "maria-k" }, "author_association": "MEMBER", "created_at": "2026-11-02T09:14:00Z", "body": "Reproduced on main. Page 2 of a 10-item list with size 5 is missing item 10 as well." },
+    { "user": { "login": "dev-sam" }, "author_association": "CONTRIBUTOR", "created_at": "2026-11-02T11:40:00Z", "body": "Looks like an off-by-one in the slice in src/paginate.js." }
+  ],
   "Shell.sync": { "exitCode": 0, "stdout": "{\"sha\":\"4f2c1aa\",\"base\":\"main\"}", "stderr": "", "json": { "sha": "4f2c1aa", "base": "main" } },
   "Dev.work": "paginate() sliced to `end - 1`, so each page lost its last item. I added a failing test for a 10-item list with a page size of 5, changed the slice to `items.slice(start, start + size)`, and ran `npm test`: 12 passed.",
   "Repo.run": { "command": "npm test", "exitCode": 0, "stdout": "✓ paginate returns a full page\n✓ paginate returns the last page\n\n12 pass\n0 fail", "stderr": "", "timedOut": false },

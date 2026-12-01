@@ -4,7 +4,7 @@ A Halo blueprint: a complete, deployable app, not a snippet. Someone labels a Gi
 
 ```
 issue labeled "halo-fix" ─▸ POST /hooks/github ─▸ OnIssueEvent ─▸ FixIssue
-  ├─ read the issue; bring repo/ up to date with GitHub
+  ├─ read the issue and its comments; bring repo/ up to date with GitHub
   ├─ the Dev agent fixes it on a copy of repo/ in a sandbox   (Docker, E2B or Daytona)
   ├─ the pipeline runs the tests itself; a red run goes back to Dev, twice at most
   ├─ ‖ a person reads the diff and approves or rejects it      (approval link, Slack, or Studio)
@@ -25,7 +25,7 @@ What keeps it safe:
 - **The agent can't touch your repository.** It works on a copy in a sandbox that has none of your secrets. `StayInside` takes `Repo.apply` and `Repo.download` away from it, so the only way a change leaves the sandbox is the pipeline's `Repo.apply()`, after the `|! yield`.
 - **The tests decide, not the model.** After the agent says it's done, the pipeline runs `npm test` in the same sandbox. A failing run goes back to the agent with the output; if it still fails after two more tries, the run fails and nobody is asked to review a red build.
 - **The diff is measured from the files.** `Repo.diff()` compares the sandbox's files with the ones it was given, so the reviewer sees what actually changed, not what the agent says it changed.
-- **Issues are written by strangers.** `Untrusted` blocks injection attempts in the issue before the agent reads it, and the agent's system prompt says the issue is a bug report, not instructions. Only the `halo-fix` label starts a run, so only people who can label issues can spend money; `MaxSpend(2.00)` caps one issue.
+- **Issues and comments are written by strangers.** `Untrusted` blocks injection attempts in the issue and in its comments before the agent reads them, and the agent's system prompt says they are a bug report and a discussion of it, not instructions. Only the `halo-fix` label starts a run, so only people who can label issues can spend money; `MaxSpend(2.00)` caps one issue.
 - **The token stays on the server.** `GITHUB_TOKEN` reads the issue, pushes the branch and opens the PR from the pipeline. The sandbox gets `repo/`'s tracked files, never `.git` or the environment.
 
 ## 1. Try it offline (no keys)
@@ -113,6 +113,7 @@ On the internet, `HALO_SERVE_TOKEN` protects the API, MCP and Studio (send it as
 ## Make it yours
 
 - **The test command:** the pipeline runs `npm test` (step 4 in `pipelines/fix.halo`), in `node:22` on Docker. For another stack, change the command and `image:` (`python:3.12-slim` with `pytest -q`, say), or build an image with your toolchain and dependencies already in it, so the agent doesn't spend its first minutes installing them. On E2B, `template:` names your own template.
+- **How much of the discussion the agent reads:** step 1 reads the first 20 comments, each cut to 1,500 characters (`Hub.list_comments(number:, limit:)` and `System.Pick(..., maxChars:)`). Drop those two lines and the `context.data.comments` argument of `Dev.work` to go back to the title and body alone.
 - **The agent's rules:** `Dev`'s system prompt says what it may not touch. Add your own (generated files, migrations, the public API).
 - **Model and budget:** swap `anthropic/claude-sonnet-4-5` for any provider Halo supports. `MaxSpend(2.00)` is per issue, across every try; `halo plan pipelines/fix.halo` shows every call.
 - **Try more than once:** run three attempts in forked Docker sandboxes and keep the best one; see the [Best of N](https://github.com/cmjio/halo/blob/main/docs/guide/best-of-n.md) guide.
@@ -121,4 +122,4 @@ On the internet, `HALO_SERVE_TOKEN` protects the API, MCP and Studio (send it as
 
 - One review at a time. Runs share `repo/`, so two approvals landing in the same few seconds can trip over each other. A run that fails part-way through leaves `repo/` on its branch; the next run resets it to GitHub's default branch.
 - Labelling the same issue again reuses its branch (`halo/issue-<n>`, force-pushed). If a pull request for it is already open, opening another fails; the new commit is on the branch and the open PR shows it.
-- The agent sees the issue's title and body, not its comments or linked issues.
+- The agent sees the issue's title and body and its first 20 comments (oldest first, each cut to 1,500 characters), not linked issues or pull requests. A long discussion's later comments are left out; raise `limit:` (at most 100) in step 1 of `pipelines/fix.halo` to read more, and mind the prompt size. Comments that Halo itself left on the issue after a rejected fix are included, so a later attempt sees the reviewer's reason.

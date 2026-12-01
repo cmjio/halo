@@ -289,6 +289,7 @@ pipeline FileIssue(title: String) -> Result:
 | `create_pr` | `title`, `head` (or `branch`), `base` (default `main`), `body` |
 | `get_issue` | `number` |
 | `list_issues` | `state` (default `open`), `limit` (default 30) |
+| `list_comments` | `number`, `limit` (default 30, at most 100): the issue's or pull request's comments, oldest first, as GitHub returns them (`user.login`, `author_association`, `created_at`, `body`, ...) |
 
 `repo:` can be set on the declaration or on each call. `Repo.execute(method: "comment", ...)` also works.
 

@@ -162,6 +162,7 @@ const github: ProviderInfo = {
   methods: [
     { name: "get_issue", description: "Get an issue or pull request by number.", params: obj({ number: num("Issue number") }, ["number"]), effect: "read" },
     { name: "list_issues", description: "List issues.", params: obj({ state: { type: "string", enum: ["open", "closed", "all"] }, limit: num("Most to return (default 30)") }), effect: "read" },
+    { name: "list_comments", description: "List an issue's or pull request's comments, oldest first.", params: obj({ number: num("Issue number"), limit: num("Most to return (default 30, at most 100)") }, ["number"]), effect: "read" },
     { name: "create_issue", description: "Open an issue.", params: obj({ title: text("Title"), body: text("Body (Markdown)"), labels: list("Labels") }, ["title"]), effect: "external" },
     { name: "comment", description: "Comment on an issue or pull request.", params: obj({ number: num("Issue number"), body: text("Comment (Markdown)") }, ["number", "body"]), effect: "external" },
     { name: "add_labels", description: "Add labels to an issue.", params: obj({ number: num("Issue number"), labels: list("Labels") }, ["number", "labels"]), effect: "external" },
