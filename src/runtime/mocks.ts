@@ -3,8 +3,15 @@
  * `halo test`, and dry runs in `halo serve`.
  */
 
-import type { ParseResult } from "../parser/types.js";
+import type { ParseResult, ToolDeclaration } from "../parser/types.js";
+import { mockGenerate } from "./providers/images.js";
 import type { HaloRuntime } from "./runtime.js";
+
+/** A setting a tool declares as a string, when it is written as one (not as Env.NAME). */
+const literal = (t: ToolDeclaration, name: string) => {
+  const v = t.argList.find((a) => a.name === name)?.value;
+  return v?.kind === "string" ? v.value : undefined;
+};
 
 /** Every agent answers with a placeholder and every tool with an echo of its call, except tools named in `live`. */
 export function mockEverything(rt: HaloRuntime, ast: ParseResult, live: Set<string> = new Set()): void {
@@ -17,6 +24,11 @@ export function mockEverything(rt: HaloRuntime, ast: ParseResult, live: Set<stri
   };
   for (const t of [...ast.tools, ...ast.stores]) {
     if (live.has(t.name)) continue;
+    // Pictures are made up (small, and different for each prompt), so what flows on is a real file.
+    if (t.provider === "Images") {
+      mocks[t.name] = (req: { target: string; args: unknown[]; named: Record<string, unknown> }) => mockGenerate(req.target, req.args, req.named, { model: literal(t, "model"), size: literal(t, "size"), quality: literal(t, "quality") });
+      continue;
+    }
     mocks[t.name] = (req: { target: string; args: unknown[]; named: Record<string, unknown> }) => ({ mock: true, tool: req.target, named: req.named });
   }
   rt.mockAll(mocks);
