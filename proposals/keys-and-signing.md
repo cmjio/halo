@@ -2,11 +2,29 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Nothing here is built. Masking of `Env` values that a service echoes back (Halo 1.12.0) is the groundwork |
+| Status | Partly built, on `feat/signing`, for the release after 1.12.0: the `Key` tool (`sign`, `verify`, `public_key`; Ed25519, ES256, RS256, HS256), reading keys from the macOS Keychain, 1Password or the environment through the wallet's own readers, and `halo keys`. See [What is built](#what-is-built) and its [threat model](#threat-model-the-key-tool). Everything else here (request signing, webhook presets, rotation, signed releases, encryption) is still a draft. Masking of `Env` values that a service echoes back (Halo 1.12.0) was the groundwork |
 | Date | 27 November 2026 |
 | Builds on | `Env.NAME` in tool declarations, the run's secret masking (`src/runtime/secret-mask.ts`), `Vault` sources (`src/runtime/wallet.ts`), `Halo-Signature` (`src/runtime/signing.ts`), `halo serve` webhooks and approval links (`src/serve/server.ts`), the installer (`docs/public/install.sh`), `halo.lock` |
 
 This lives outside `docs/` because everything under `docs/` is published to halolang.com.
+
+## What is built
+
+The first slice of phases 4 and 5: a key a pipeline or an agent can sign with, that never shows. The docs page is [Keys](../docs/stdlib/keys.md); where it and the design below differ, the docs page is right.
+
+| Design | Built | Why |
+|---|---|---|
+| One `Keys` tool holding several keys, `tool Signer : Keys(deploy: Key(Env.DEPLOY_KEY, alg: "Ed25519"), ...)`, with `key:` on each call | One key per declaration: `tool Deploy : Key(source: "keychain", alg: "Ed25519")`, called as `Deploy.sign(data: ...)` | Halo has no call values in declarations: `Key(...)` inside `Keys(...)` doesn't parse, the same reason the wallet has one `Vault` per item. No grammar change is needed. Equipping a key is choosing it, so `Fixed("key", ...)` isn't needed and `AllowTools("Deploy.sign")` names one key |
+| `Key(Env.DEPLOY_KEY)` | `source: "env"` reads `HALO_KEY_<NAME>` (or `<ITEM>` with `item:`), which Halo moves out of its environment when it starts, exactly as it does `HALO_WALLET_` values. `Env.X` anywhere in a `Key` is an error, and so is `Env.HALO_KEY_...` anywhere | An `Env` variable stays in the environment, where `Env.X` in another tool, `Bash(env: [...])`, `Remote(secrets: [...])` or an installed package can read it. A captured variable can't be read by anything but the `Key` tool |
+| `Key(keychain: "service")` | `source: "keychain"`: service `halo-keys`, account `item:` (default the declaration's name), read with the wallet's Keychain reader. `halo keys add` and `halo keys generate` store a key as one line of base64 PKCS#8 | One reader, one prompt behaviour. `security -w` prints a value with newlines (a PEM) as hex, so the stored form is one line |
+| `Key(op: "op://vault/item/field")` | `source: "1password", op: "op://vault/item/field"`, read with the wallet's `op read` | Same reader, same clean environment for `op` |
+| `Key(file: ...)`, `Key(sshAgent: ...)` | Not built | A file source needs the rule for key files inside the project or a `Workspace` root (open question below); ssh-agent needs its protocol. Both are next |
+| `jwt(key:, claims:, expiresIn:)` | Not built | A token returned to a model is a bearer credential the model can send anywhere. It is only safe when `auth:` on an HTTP tool (phase 3) mints and spends it inside the runtime. It comes with `auth:` |
+| `sign` returns `{ signature, alg, kid }` in base64url | The same, plus `encoding: "hex"` or `"base64"`. `data` is text or a file the run holds; anything else is refused | A webhook partner usually wants hex. Signing an object would mean choosing a serialization that may not be the bytes that are sent |
+| `ApproveTools(Signer.sign)` shows the data's SHA-256 and first 200 characters | The ordinary `ApproveTools` question, with the call's arguments | The question holds no key material either way; a digest view is a follow-up |
+| (not in the design) | An HS256 secret must be at least 32 bytes; an RS256 key at least 2048 bits; ES256 only on P-256. A key of the wrong type for its `alg` is refused | RFC 7518 §3.2 and §3.3. A short HMAC secret can be guessed from any signature or `kid`; a key of another type is algorithm confusion |
+| (not in the design) | Under `halo serve` or `halo mcp`, a `Key` is refused unless it says `serve: true` (the `mock` source excepted) | Anyone who can start a run there could have it sign. Same rule as a `Vault` |
+| (not in the design) | `sign` has the `external` effect; `verify` and `public_key` are `read` | A signature speaks for you: `ApproveEffects(external)` asks first, and `halo plan` lists unapproved signing under "acts on the world without asking" |
 
 ## Summary
 
@@ -184,7 +202,26 @@ tool Box : Keys(team: Key(file: "~/.config/acme/team.age", alg: "X25519"))
 - `halo keys seal` and `halo keys open` on the command line, for setting up.
 - Uses: secrets in a repo that only the server can read, a paused run's sensitive input sealed in the snapshot, a file for a person.
 
-## Threat model
+## Threat model: the `Key` tool
+
+What is built is tested against each of these in `test/keys-redteam.test.ts`, one `describe` per row, numbered as here. Tests that check an output surface look for the key in every form it could take: the value as stored, its PEM body (wrapped and unwrapped), its PKCS#8 DER in base64, base64url and hex, and each private JWK member (`d`, `p`, `q`, `dp`, `dq`, `qi`), or for HS256 the secret and its base64, base64url and hex.
+
+| # | Attack | Stopped by | What's left |
+|---|---|---|---|
+| K1 | **A model asks for the key**: a method like `export`, `private_key` or `read`, `public_key` on an HS256 key (whose "public key" is the secret), or an argument like `reveal: true` | `Key` has three methods and none returns key material. Unknown methods and unknown arguments are refused. `public_key` is refused for HS256 | Nothing through the tool |
+| K2 | **Changing the key from the call**: passing `alg:`, `source:`, `item:` or `op:` to `sign` | A call's arguments are `data`, `signature` and `encoding`; anything else is refused. The key, its source and its algorithm are the declaration's | A program author who declares a key an agent shouldn't have |
+| K3 | **Algorithm confusion**: a key of another type under an `alg` (an RSA key as HS256, an Ed25519 key as ES256), or a weak one | The key's type is checked against `alg` when it is read. RS256 needs 2048 bits, ES256 P-256, HS256 32 bytes | |
+| K4 | **The key in an error**: a malformed or encrypted key, or the wrong type, makes a parser echo its input into the message | The parser's error is dropped (not even kept as `cause`); the message names the declaration, the source and what was wrong, never the value | |
+| K5 | **The key on an output surface**: the model's messages, tool results, run events, the recording, the trace, the run store and its snapshots, `halo plan`, the approval question, Studio's API | The key is read at each call, used inside the provider and dropped. Results hold a signature, a public key or `valid`. Before a result leaves the provider it is checked for the value as read, and the call fails closed (`KEY_INCIDENT`) if it's there | Halo's own memory: a key read as a string can't be wiped, so it can be in swap or a core dump |
+| K6 | **Reading the key from the environment**: `Env.HALO_KEY_X` in another tool, `Bash(env: ["HALO_KEY_X"])`, `$HALO_KEY_X` or `ps eww $PPID` from a shell, or a `.env` file that holds it | `HALO_KEY_` variables move out of Halo's environment when it starts and are wiped from the process's native environment (the wallet's capture). Naming one in a declaration is an error. A `.env` file holding one is refused | Bun keeps the environment it started with for a process started without an explicit one (the wallet's documented limit). Use the Keychain or 1Password on a shared machine |
+| K7 | **Making the runtime sign something harmful** | Tool rules hold for every caller: `Match("data", ...)` and `Fixed("data", ...)`. `ApproveTools("Deploy.sign")` or `ApproveEffects(external)` asks a person first | A program that lets a model sign anything, with no rule |
+| K8 | **Anyone who can start a run uses the key**, under `halo serve` or `halo mcp` | Refused unless the declaration says `serve: true` | With `serve: true`, the server's own access rules are the guard |
+| K9 | **Guessing an HS256 secret** from signatures or the `kid` | At least 32 bytes. `kid` is an HMAC of a fixed label, cut to 64 bits | A secret that is long but not random (a sentence) |
+| K10 | **A verify oracle**: timing, or a malformed signature that throws | HS256 compares with `timingSafeEqual` after a length check; asymmetric checks use `node:crypto`'s `verify`. A signature that doesn't decode is `valid: false` | |
+| K11 | **The source's own program sees Halo's secrets**: `op` or `security` started with Halo's environment | The wallet's readers start them with `PATH`, `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG` (and `OP_*` for `op`) only | Anything running as you can run `security` or `op` too; the Keychain prompt and 1Password's own approval are the guard |
+| K12 | **`halo keys` shows the key**: on screen, in shell history, on a command line | `add` reads at a hidden prompt or from stdin, `generate` makes the key inside Halo; both print only the `kid` and public key. The value goes to `security` on its standard input. Neither overwrites a stored key without `--force` | |
+
+## Threat model: the whole proposal
 
 | Threat | Covered by | Not covered |
 |---|---|---|
@@ -210,8 +247,8 @@ Out of scope: hardware keys (YubiKey, Secure Enclave) beyond what ssh-agent offe
 | 1 | Webhook presets (`stripe`, `svix`, `github`, `slack`, `hmac-sha256`), tolerance, delivery-ID replay store, lists of secrets | small, no new syntax, the most asked for |
 | 2 | Signed releases: minisign in the release workflow, pinned key in both installers and `halo upgrade`, `SECURITY.md` | closes audit finding #15 |
 | 3 | `auth:` on HTTP tools: `Bearer`, `Header`, `Basic`, then `SigV4` | `apiKey:` becomes shorthand |
-| 4 | The `Keys` tool with env and file sources, all four algorithms; `jwt`, `sign`, `verify`, `public_key`; `GitHubApp` auth | needs phase 3 |
-| 5 | Keychain, 1Password and ssh-agent sources | shares the wallet's backends |
+| 4 | The `Keys` tool with env and file sources, all four algorithms; `jwt`, `sign`, `verify`, `public_key`; `GitHubApp` auth | Partly built: the `Key` tool, all four algorithms, `sign`, `verify`, `public_key`, the env source. Left: `file:`, `jwt` and `GitHubApp` (both need phase 3) |
+| 5 | Keychain, 1Password and ssh-agent sources | Partly built: Keychain and 1Password, through the wallet's readers, and `halo keys`. Left: ssh-agent |
 | 6 | `kid` in `Halo-Signature`, approval links with their own keys, `halo keys rotate` | compatible with old receivers |
 | 7 | Publisher signatures in `halo.lock`, `requireSigned` | needs registry changes |
 | 8 | Encryption helpers | last; least asked for |
