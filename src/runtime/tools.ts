@@ -80,6 +80,52 @@ export interface WalletEvent {
   agent?: string;
 }
 
+/**
+ * One call to a machine over SSH, for the run's trace: what ran, on which host, as whom, and what
+ * came back (by hash and size, not content). Never holds a secret: the runtime masks the strings.
+ */
+export interface RemoteAudit {
+  kind: "remote";
+  tool: string;
+  method: string;
+  /** The host as declared (an alias in ~/.ssh/config, or a name or address). */
+  host: string;
+  /** The login the declaration names; absent when ~/.ssh/config decides, which Halo doesn't read. */
+  user?: string;
+  port?: number;
+  /** How the host's key was checked: pinned (hostKey:), against one file (knownHosts:), trusted the first time, or known_hosts. */
+  hostKeyCheck: "pinned" | "knownHosts" | "accept-new" | "known_hosts";
+  /** The keys that were pinned, as declared. These are what ssh was told to demand, not a reading of the key the host showed. */
+  hostKeys?: string[];
+  /** ok: the call finished. error: it failed. refused: a command rule stopped it before anything was sent. */
+  outcome: "ok" | "error" | "refused";
+  /** run: the command that was sent, and its words when a command rule checked them. */
+  command?: string;
+  argv?: string[];
+  /** The names (never values) of env: variables set for the command. */
+  env?: string[];
+  cwd?: string;
+  /** read, write, upload, download, list: the remote path, and for a transfer its size and sha256. */
+  path?: string;
+  /** upload, download: the local file, relative to root. */
+  local?: string;
+  bytes?: number;
+  sha256?: string;
+  exitCode?: number;
+  timedOut?: boolean;
+  stdoutSha256?: string;
+  stdoutBytes?: number;
+  stderrBytes?: number;
+  /** True when the call joined a connection already open (reuse: true). */
+  reused?: boolean;
+  /** Why it failed or was refused. */
+  error?: string;
+  /** The agent that chose the call; absent for a pipeline's own call. Set by the runtime. */
+  agent?: string;
+  startedAt: string;
+  ms: number;
+}
+
 /** JSON Schema for a method's named arguments (the subset providers need). */
 export interface JsonSchema {
   type?: string | string[];
@@ -161,6 +207,8 @@ export interface ToolServices {
   approve?(request: ToolApprovalRequest): Promise<unknown>;
   /** Write a wallet event to the audit log and telemetry. */
   walletEvent?(event: WalletEvent): void;
+  /** Record one call to a machine over SSH in the run's trace (see RemoteAudit). */
+  remoteEvent?(event: RemoteAudit): void;
   /** Whether this runtime serves pipelines to others (halo serve, halo mcp). */
   serving?: boolean;
   /** Report how far a long call has got (an MCP server's progress notifications), as a run event. */

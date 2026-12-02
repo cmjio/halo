@@ -67,7 +67,7 @@ import { appendStep, readSteps, stateAt, stepsPathFor } from "./history.js";
 import { applyOps, threadKey, ThreadStore, type ThreadContext, type ThreadOp } from "./threads.js";
 import { deleteLog, logPathFor, readSnapshot, writeSnapshot } from "./snapshots.js";
 import { constrain, shownParams, ToolRuleViolation } from "./tool-rules.js";
-import { BUILTIN_PROVIDERS, declArgs, type ProviderInfo, type ToolApprovalRequest, type ToolMethod, type ToolProvider, type ToolServices, type WalletEvent } from "./tools.js";
+import { BUILTIN_PROVIDERS, declArgs, type ProviderInfo, type RemoteAudit, type ToolApprovalRequest, type ToolMethod, type ToolProvider, type ToolServices, type WalletEvent } from "./tools.js";
 import { captureWalletEnv, dotenvWithWallet, walletItem, walletLimits, walletNames, walletProgramProblem, type WalletItem, type WalletLimits } from "./wallet.js";
 import { HOSTED_PROVIDER, HOSTED_PROVIDER_INFO, hostedProvider } from "./hosted.js";
 import { MEDIA_INFO, MEDIA_PROVIDER, MEDIA_TOOL, mediaProvider, type Transcriber } from "./providers/media-files.js";
@@ -224,6 +224,12 @@ export interface RunMeta {
   calls: CallRecord[];
   violations: Violation[];
   shadows: ShadowRecord[];
+  /**
+   * Each call to a machine over SSH, in order: what ran on which host, as whom, how it ended, and
+   * the hash and size of what came back. Also in the trace's chain (see TraceEntry.effectsHash).
+   * The first REMOTE_RECORDS_MAX are kept here; later ones are still in the chain and the events.
+   */
+  remote?: RemoteAudit[];
   /** Each time `@cascade` moved a call up to a bigger model. */
   escalations?: EscalationRecord[];
   halted?: { stage: number; condition: string };
@@ -431,6 +437,8 @@ export type RuntimeEvent =
   | { type: "paused"; pipeline: string; runId: string; index: number; waitingFor: string }
   /** A wallet value was typed, refused, declined, or a submission after one was approved (never the value). */
   | ({ type: "wallet"; pipeline: string; runId: string; at: string } & WalletEvent)
+  /** A call to a machine over SSH: what ran on which host, as whom, and how it ended (never output, only its hash). */
+  | ({ type: "remote"; pipeline: string; runId: string } & RemoteAudit)
   | { type: "checkpoint"; runId: string; path: string }
   /** A person added `added` USD to every MaxSpend limit of a running run (`budgetAdded` in all). */
   | { type: "budget"; runId: string; added: number; budgetAdded: number; spent: number }
@@ -711,6 +719,9 @@ function childSignal(parent: AbortSignal): AbortController {
 }
 
 const DONE = new HaloError("Done");
+
+/** How many calls to machines over SSH one run keeps in `meta.remote`. */
+const REMOTE_RECORDS_MAX = 10_000;
 
 function directiveArgs(d: Directive | undefined): string[] {
   return d?.value ? d.value.split(/\s*,\s*/) : [];
@@ -2961,6 +2972,21 @@ export class HaloRuntime {
     }
   }
 
+  /**
+   * Record a call to a machine over SSH: in the run's meta, as an event, and in the chain. The
+   * chain takes the parts that don't change from run to run (not when it started or how long it
+   * took), so `verifyTrace` covers what ran where, as whom, and what came back.
+   */
+  private remoteEvent(ctx: ExecutionContext, chosenBy: string | undefined, e: RemoteAudit): void {
+    // Masked like a tool's result: a command or an error can carry a key the run read from its environment.
+    const entry = this.envSecrets.maskDeep({ ...e, tool: this.displayName(e.tool), ...(chosenBy ? { agent: this.displayName(chosenBy) } : {}) }) as RemoteAudit;
+    const list = (ctx.meta.remote ??= []);
+    if (list.length < REMOTE_RECORDS_MAX) list.push(entry);
+    const { startedAt: _at, ms: _ms, reused: _reused, ...stable } = entry;
+    (ctx.effects ??= []).push(sha256("remote", safeJson(stable)));
+    this.emit({ type: "remote", pipeline: ctx.pipeline.name, runId: ctx.meta.runId, ...entry });
+  }
+
   private toolServices(ctx: ExecutionContext, tool?: ToolDeclaration, chosenBy?: string, method?: string): ToolServices {
     return {
       fetch: this.fetch,
@@ -2974,6 +3000,7 @@ export class HaloRuntime {
         return this.ask(ctx, { target, key: req.key, message: req.message, attachments: [], named: req.named, ...(req.wallet ? { wallet: req.wallet } : {}) }, chosenBy ?? tool.name, `${tool.name} needs a person's approval`);
       },
       walletEvent: (e: WalletEvent) => this.walletEvent(ctx, e),
+      remoteEvent: (e: RemoteAudit) => this.remoteEvent(ctx, chosenBy, e),
       oauth: {
         broker: this.broker,
         project: this.projectRoot,
