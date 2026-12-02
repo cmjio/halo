@@ -40,6 +40,8 @@ import type {
 } from "../parser/types.js";
 import { SYSTEM_EVENTS, includes, parseDuration } from "../parser/builtins.js";
 import { render } from "../parser/index.js";
+import { agentParams, isTemplate, specialize } from "../parser/specialize.js";
+import { isOptionalType, withoutOptional } from "../parser/type-expr.js";
 import { stageLabel } from "../parser/labels.js";
 export { stageLabel };
 import { producedKeys } from "../parser/validate.js";
@@ -894,6 +896,8 @@ export class HaloRuntime {
   /** Load a parsed program into the runtime. */
   load(ast: ParseResult): this {
     if (ast.errors.length > 0) throw new HaloError(`Cannot load a program with parse errors:\n  ${ast.errors.join("\n  ")}`);
+    // A pipeline that takes an agent runs through a copy for each agent it is called with (a linked program already has them).
+    ast = specialize(ast).program;
     if (ast.names && Object.keys(ast.names).length) this.names = { ...this.names, ...ast.names };
     for (const s of ast.pipelines) {
       for (const stage of s.pipeline) {
@@ -1053,6 +1057,7 @@ export class HaloRuntime {
   async run(pipelineName: string, args: Record<string, unknown> = {}, options: { signal?: AbortSignal; runId?: string; idempotencyKey?: string; dryRun?: boolean; media?: MediaTrust; owner?: string; scope?: Record<string, unknown> } = {}): Promise<RunResult> {
     const pipeline = this.pipelines.get(pipelineName);
     if (!pipeline) throw new HaloError(`Pipeline "${pipelineName}" not found`, { code: "PIPELINE_NOT_FOUND" });
+    this.refuseTemplate(pipeline);
     const ctx = this.newContext(pipeline, args, 0, options.signal);
     if (options.scope !== undefined) {
       const scope = scopeFromValue({ label: "run", ...options.scope }, "the run's scope");
@@ -1087,7 +1092,8 @@ export class HaloRuntime {
   }
 
   /** The kind of media a declared type holds (`Image`, `Array<Document>`), unless the program has its own schema of that name. */
-  private mediaKindOf(type: string): MediaKind | undefined {
+  private mediaKindOf(written: string): MediaKind | undefined {
+    const type = withoutOptional(written);
     const base = /^(?:Array|List)<\s*(\w+)\s*>$/.exec(type)?.[1] ?? type;
     return this.schemas.has(base) ? undefined : MEDIA_TYPES[base];
   }
@@ -1098,6 +1104,7 @@ export class HaloRuntime {
       const kind = this.mediaKindOf(p.type);
       if (!kind || !Object.hasOwn(ctx.input, p.name)) continue;
       const given = ctx.input[p.name];
+      if ((given === undefined || given === null) && isOptionalType(p.type)) continue;
       const what = `${this.displayName(ctx.pipeline.name)}: "${p.name}"`;
       const many = /^(?:Array|List)</.test(p.type);
       if (many && given !== undefined && given !== null && !Array.isArray(given)) throw new MediaError(`${what} takes a list of ${kind}s`, "MEDIA_INPUT");
@@ -1274,6 +1281,7 @@ export class HaloRuntime {
   async *stream(pipelineName: string, args: Record<string, unknown> = {}): AsyncGenerator<RuntimeEvent | { type: "done"; result: RunResult } | { type: "error"; error: Error }> {
     const pipeline = this.pipelines.get(pipelineName);
     if (!pipeline) throw new HaloError(`Pipeline "${pipelineName}" not found`, { code: "PIPELINE_NOT_FOUND" });
+    this.refuseTemplate(pipeline);
     const ctx = this.newContext(pipeline, args, 0);
     await this.adoptArgs(ctx);
     const queue: Array<RuntimeEvent | { type: "done"; result: RunResult } | { type: "error"; error: Error }> = [];
@@ -1595,11 +1603,14 @@ export class HaloRuntime {
 
   private newContext(pipeline: PipelineDeclaration, args: Record<string, unknown>, depth: number, signal?: AbortSignal): ExecutionContext {
     const first = pipeline.params[0];
+    // A parameter written `T?` that isn't given is null, so naming it reads null, not the text of its name.
+    const given: Record<string, unknown> = { ...args };
+    for (const p of pipeline.params) if (!Object.hasOwn(given, p.name) && isOptionalType(p.type)) given[p.name] = null;
     return {
       loops: {},
       pipeline,
-      input: { ...args },
-      data: { ...args },
+      input: { ...given },
+      data: { ...given },
       meta: {
         runId: crypto.randomUUID(),
         pipeline: pipeline.name,
@@ -2064,6 +2075,35 @@ export class HaloRuntime {
     if (problem) throw new HaloError(`${tool.name}.${stage.method}: ${problem}`, { code: "TOOL_ARGUMENT" });
   }
 
+  /** A pipeline that takes an agent is a template: it runs through the copy a call with an agent makes, never itself. */
+  private refuseTemplate(p: PipelineDeclaration): void {
+    if (!isTemplate(p) || this.schemas.has("Agent")) return;
+    const first = agentParams(p)[0];
+    throw new HaloError(`Pipeline "${this.displayName(p.name)}" takes an agent (${agentParams(p).join(", ")}), so another pipeline has to call it with one: ${this.displayName(p.name)}(..., ${first}: SomeAgent)`, { code: "AGENT_REQUIRED" });
+  }
+
+  /** Agents as they run under a pipeline's `requires`, by agent and then by the extra policies (see `fenced`). */
+  private fences = new WeakMap<Agent, Map<string, Agent>>();
+
+  /**
+   * An agent as it runs here: its own policies, plus those of every pipeline it is being called
+   * from (`pipeline P(...) requires Untrusted:`). A pipeline can only add policies, so only narrow what
+   * its agents may do. Calls a pipeline makes itself (a tool, System) aren't an agent's, so they aren't covered.
+   */
+  private fenced(agent: Agent, ctx: ExecutionContext): Agent {
+    let extra: string[] | undefined;
+    for (let c: ExecutionContext | undefined = ctx; c; c = c.parent) {
+      for (const name of c.pipeline.requires ?? []) if (!agent.requires?.includes(name) && !extra?.includes(name)) (extra ??= []).push(name);
+    }
+    if (!extra) return agent;
+    const key = extra.join("\0");
+    let byKey = this.fences.get(agent);
+    if (!byKey) this.fences.set(agent, (byKey = new Map()));
+    let out = byKey.get(key);
+    if (!out) byKey.set(key, (out = { ...agent, requires: [...(agent.requires ?? []), ...extra] }));
+    return out;
+  }
+
   private dispatchCall(stage: CallStage, ctx: ExecutionContext): Promise<unknown> {
     if (stage.callee === "System") return this.systemCall(stage, ctx);
     if (this.isThreadCall(stage.callee)) return Promise.resolve().then(() => this.threadCall(stage, ctx));
@@ -2077,7 +2117,7 @@ export class HaloRuntime {
       return this.toolCall(tool, stage.method, positional, named, ctx, false);
     }
     // Inside `within`, the scopes' tool rules join the agent's own: for what it's offered, and each call.
-    if (agent) return this.agentCall(this.guard.scoped(agent, this.scopeChain(ctx)), stage, ctx);
+    if (agent) return this.agentCall(this.guard.scoped(this.fenced(agent, ctx), this.scopeChain(ctx)), stage, ctx);
     return Promise.reject(new HaloError(`Unknown callee "${stage.callee}": not an agent, tool, store, or pipeline`));
   }
 
@@ -2560,12 +2600,21 @@ export class HaloRuntime {
           this.checkScopeBudgets(ctx, true);
           try {
             const checked = this.guard.checkOutput(agent, value, hooks, { completionTokens: tokens?.completion });
-            if (last && tier < tiers.length - 1) this.checkSchema(ctx.pipeline, checked);
+            // The last stage's answer is the pipeline's output: held to its `-> Type` here when a bigger model or a correction can still try.
+            if (last && (tier < tiers.length - 1 || corrections > 0)) this.checkSchema(ctx.pipeline, checked);
             await memory.remember?.(checked);
             (ctx.answers ??= {})[ctx.stageIndex] = checked;
             return checked;
           } catch (err) {
-            // @correct(n): show the model what the policy rejected and let it try again.
+            // @correct(n): show the model what the policy rejected, or how its answer missed the declared type, and let it try again.
+            if (err instanceof SchemaValidationError && attempt < corrections) {
+              this.emit({ type: "correction", pipeline: ctx.pipeline.name, runId: ctx.meta.runId, target, attempt: attempt + 1, error: err.message });
+              const previous = formatValue(this.guard.forLog(agent, value));
+              const problem = `Your previous answer doesn't match the type this pipeline returns (${ctx.pipeline.returnType}): ${err.detail}\nAnswer again, fixing that problem.`;
+              ask = `${user}\n\n${problem}\n\nPrevious answer:\n${previous}`;
+              conversation?.push({ role: "user", content: problem });
+              continue;
+            }
             if (!(err instanceof PolicyViolation) || attempt >= corrections) throw err;
             // The audit trail keeps the violation, marked as one the agent was asked to fix.
             const v = ctx.meta.violations.findLast((x) => x.policy === err.policy && x.rule === err.rule && !x.corrected);
@@ -3693,6 +3742,7 @@ export class HaloRuntime {
   private async pipelineCall(stage: CallStage, ctx: ExecutionContext): Promise<unknown> {
     const target = this.pipelines.get(stage.callee);
     if (!target) throw new HaloError(`Pipeline "${stage.callee}" not found`);
+    this.refuseTemplate(target);
     if (ctx.depth + 1 >= MAX_STREAM_DEPTH) throw new HaloError(`Pipeline calls are nested more than ${MAX_STREAM_DEPTH} deep (calling "${stage.callee}"); a pipeline that calls itself needs a way to stop`);
     // Recursion inside a fan-out or each multiplies at every level (3 branches, 16 deep, is 43 million runs).
     const top = this.topMeta(ctx);

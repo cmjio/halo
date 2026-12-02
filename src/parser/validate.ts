@@ -50,6 +50,9 @@ import { scopeFromPolicy } from "../runtime/scopes.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "./sql.js";
 import { parseCondition, render } from "./index.js";
 import { pausePath } from "./pauses.js";
+import { formatTypeExpr, isOptionalType, parseTypeExpr, typeNames, type TypeExpr } from "./type-expr.js";
+import { AGENT_TYPE, agentParams, isTemplate, specialize, type SpecializeProblem } from "./specialize.js";
+import { unionTag } from "../runtime/schema.js";
 import { splitToolPath } from "../linker/names.js";
 import { WALLET_PATTERN, walletItemProblems, walletNames, walletUnsafeTool } from "../runtime/wallet-rules.js";
 import { KEY_ENV_PREFIX, KEY_SETTINGS, keyDeclProblems, keyEnvName } from "../runtime/key-rules.js";
@@ -109,8 +112,19 @@ class Validator {
   private policies: Map<string, ParseResult["policies"][number]>;
   private pipelines: Map<string, PipelineDeclaration>;
   private schemas: Map<string, SchemaDeclaration>;
+  private ast: ParseResult;
+  /** Why a call to a pipeline that takes an agent couldn't be given one. */
+  private specializeProblems: SpecializeProblem[];
+  /** Pipelines some other pipeline calls (not entry points only). */
+  private called = new Set<string>();
 
-  constructor(private ast: ParseResult, private options: ValidateOptions) {
+  constructor(ast: ParseResult, private options: ValidateOptions) {
+    // A pipeline that takes an agent is checked through its copies, one per agent it is called with.
+    const specialized = specialize(ast);
+    ast = specialized.program;
+    this.ast = ast;
+    this.specializeProblems = specialized.problems;
+    this.called = new Set(ast.pipelines.flatMap((p) => p.pipeline.flatMap(stageCalls)).filter((c) => !c.method).map((c) => c.callee));
     this.agents = new Map(ast.agents.map((m) => [m.name, m]));
     this.tools = new Map([...ast.tools, ...ast.stores].map((t) => [t.name, t]));
     this.policies = new Map(ast.policies.map((g) => [g.name, g]));
@@ -150,6 +164,7 @@ class Validator {
 
   run(): Diagnostic[] {
     this.checkDuplicates();
+    for (const p of this.specializeProblems) this.add("error", p.message, p.loc);
     for (const g of this.ast.policies) this.checkPolicy(g);
     for (const t of this.tools.values()) {
       const known = includes(TOOL_PROVIDERS, t.provider) || this.options.toolProviders?.includes(t.provider);
@@ -888,6 +903,24 @@ class Validator {
       names.add(f.name);
       this.checkTypeName(f.type, `Schema "${sc.name}": field "${f.name}"`, sc.loc);
     }
+    if (sc.alias !== undefined) {
+      this.checkTypeName(sc.alias, `Schema "${sc.name}"`, sc.loc);
+      const loop = this.aliasLoop(sc.name);
+      if (loop) this.add("error", `Schema "${sc.name}" is defined in terms of itself (${loop.join(" -> ")})`, sc.loc, sc.name);
+    }
+  }
+
+  /** The chain of names a `schema A = B | ...` comes back to itself through, if it does. */
+  private aliasLoop(name: string, path: string[] = []): string[] | undefined {
+    if (path.includes(name)) return [...path.slice(path.indexOf(name)), name];
+    const alias = this.schemas.get(name)?.alias;
+    if (alias === undefined) return undefined;
+    for (const term of parseTypeExpr(alias).terms) {
+      if (term.kind !== "named") continue;
+      const loop = this.aliasLoop(term.name, [...path, name]);
+      if (loop) return loop;
+    }
+    return undefined;
   }
 
   /**
@@ -895,18 +928,60 @@ class Validator {
    * A near miss of one (`Numbr`, `Profil`) is an error. Any other name is a warning: it documents
    * the value but isn't checked, as `Report` or `GitHub.PullRequest` often do.
    */
-  private checkTypeName(type: string, what: string, loc?: Loc) {
+  private checkTypeName(type: string, what: string, loc?: Loc, options: { agent?: boolean } = {}) {
     const known = [...SCHEMA_TYPES, ...this.schemas.keys()];
+    const expr = parseTypeExpr(type);
     // `Result<T>` is a pipeline's output checked as T: one type inside, or none (`Result` is unchecked).
-    for (const m of type.matchAll(/\bResult\s*<([^<>]*(?:<[^<>]*>[^<>]*)*)>/g)) {
-      if (splitTypeArgs(m[1]!).length !== 1) this.add("error", `${what}: Result<...> takes one type, the output's (Result<Reply>); it has no error type, because a failed run is an error, not a value`, loc, "Result");
-    }
-    for (const t of type.split(/[<>,\s]+/).filter(Boolean)) {
+    this.eachTerm(expr, (term) => {
+      if (term.name === "Result" && term.args.length > 1) this.add("error", `${what}: Result<...> takes one type, the output's (Result<Reply>); it has no error type, because a failed run is an error, not a value`, loc, "Result");
+    });
+    this.checkUnions(expr, what, loc);
+    for (const t of typeNames(type)) {
       if (known.includes(t)) continue;
+      // `Agent` is not a type of value: a parameter of that type takes the name of an agent (see specialize.ts).
+      if (t === AGENT_TYPE) {
+        if (!options.agent) this.add("error", `${what}: Agent is only the type of a pipeline's parameter that takes an agent`, loc, t);
+        continue;
+      }
       const near = known.find((k) => nearMiss(t, k));
       if (near) this.add("error", `${what}: "${t}" is not a type; did you mean "${near}"?`, loc, t);
       else this.add("warning", `${what}: "${t}" is not a declared schema, so it isn't checked (declare \`schema ${t} { ... }\`, or use ${SCHEMA_TYPES.join(", ")})`, loc, t);
     }
+  }
+
+  /** Calls `fn` on every named term of a type, at any depth. */
+  private eachTerm(expr: TypeExpr, fn: (term: { name: string; args: TypeExpr[] }) => void) {
+    for (const term of expr.terms) {
+      if (term.kind !== "named") continue;
+      fn(term);
+      for (const arg of term.args) this.eachTerm(arg, fn);
+    }
+  }
+
+  /** A union of schemas needs a field that says which one a value is: the same name in each, holding a different fixed string. */
+  private checkUnions(expr: TypeExpr, what: string, loc?: Loc) {
+    const members = expr.terms.flatMap((t) => (t.kind === "named" && !t.args.length && this.schemas.get(t.name)?.alias === undefined && this.schemas.has(t.name) ? [t.name] : []));
+    if (members.length > 1 && !unionTag(expr.terms, (n) => this.schemas.get(n))) {
+      const example = members.slice(0, 2).map((m) => `kind: "${m.replace(/^./, (c) => c.toLowerCase())}" in ${m}`).join(" and ");
+      this.add("error", `${what}: ${members.join(" | ")} can't be told apart. Give each a field of the same name that holds a different fixed string, e.g. ${example}`, loc, members[0]);
+    }
+    this.eachTerm(expr, (term) => term.args.forEach((a) => this.checkUnions(a, what, loc)));
+  }
+
+  /** The strings a type allows, when it is a set of fixed strings (`"low" | "high"`, or a name for one). */
+  private enumValues(type: string, depth = 0): string[] | undefined {
+    if (depth > 8) return undefined;
+    const out: string[] = [];
+    for (const term of parseTypeExpr(type).terms) {
+      if (term.kind === "literal") out.push(term.value);
+      else {
+        const alias = !term.args.length ? this.schemas.get(term.name)?.alias : undefined;
+        const inner = alias === undefined ? undefined : this.enumValues(alias, depth + 1);
+        if (!inner) return undefined;
+        out.push(...inner);
+      }
+    }
+    return out;
   }
 
   // ── Types of values in a pipeline ──
@@ -929,7 +1004,7 @@ class Validator {
         type = known;
         continue;
       }
-      if (!schema) return ""; // not a schema (Object, Any, ...): fields aren't known
+      if (!schema || schema.alias !== undefined) return ""; // not a schema (Object, Any, a union, ...): fields aren't known
       const f = schema.fields.find((x) => x.name === field);
       if (!f) {
         if (!report) return "";
@@ -969,6 +1044,13 @@ class Validator {
       const param = arg.name ? callee.params.find((p) => p.name === arg.name) : callee.params[positional.indexOf(arg)];
       if (!param) continue;
       const given = this.valueType(arg.value, s);
+      // A string written out where the parameter takes one of a set of strings must be one of them.
+      const written = arg.value.kind === "string" && !arg.value.value.includes("{{") ? arg.value.value : undefined;
+      const allowed = written === undefined ? undefined : this.enumValues(param.type);
+      if (allowed && !allowed.includes(written!)) {
+        this.add("error", `Pipeline "${s.name}": ${callee.name}(...) passes ${JSON.stringify(written)} to "${param.name}", which takes one of ${allowed.map((a) => JSON.stringify(a)).join(", ")}`, call.loc, arg.name ? `${arg.name}:` : undefined);
+        continue;
+      }
       const fraction = arg.value.kind === "number" && !Number.isInteger(arg.value.value) && baseType(param.type) === "Integer";
       if (fraction || !this.assignable(given, param.type)) {
         this.add("error", `Pipeline "${s.name}": ${callee.name}(...) passes ${article(baseType(given))} to "${param.name}", which is ${article(baseType(param.type))}`, call.loc, arg.name ? `${arg.name}:` : undefined);
@@ -999,8 +1081,25 @@ class Validator {
       this.add("error", `Pipeline "${s.name}": @thread(${keyParam}) keys the thread by an input, but "${keyParam}" is not a parameter`, s.loc);
     }
 
-    for (const p of s.params) if (p.type) this.checkTypeName(p.type, `Pipeline "${s.name}": parameter "${p.name}"`, s.loc);
+    for (const p of s.params) {
+      if (!p.type) continue;
+      this.checkTypeName(p.type, `Pipeline "${s.name}": parameter "${p.name}"`, s.loc, { agent: true });
+      // A parameter takes an agent as a whole (Agent), not inside another type.
+      if (p.type.trim() !== AGENT_TYPE && typeNames(p.type).includes(AGENT_TYPE) && !this.schemas.has(AGENT_TYPE)) {
+        this.add("error", `Pipeline "${s.name}": parameter "${p.name}": Agent can only be a parameter's whole type, not part of ${p.type}`, s.loc, p.type);
+      }
+    }
     if (s.returnType) this.checkTypeName(s.returnType, `Pipeline "${s.name}": return type`, s.loc);
+    this.checkFence(s);
+
+    // A pipeline that takes an agent is a template: its steps are checked in each copy made for a call.
+    if (isTemplate(s) && !this.schemas.has(AGENT_TYPE)) {
+      const copies = this.ast.pipelines.some((p) => p.name.startsWith(`${s.name}[`));
+      if (!copies && !s.name.includes("#")) {
+        this.add("warning", `Pipeline "${s.name}" takes an agent (${agentParams(s).join(", ")}) and nothing calls it with one, so its steps aren't checked and it can't run`, s.loc);
+      }
+      return;
+    }
 
     const params = new Set(s.params.map((p) => p.name));
     // Names available under context.data as the pipeline progresses.
@@ -1031,6 +1130,29 @@ class Validator {
       }
       this.checkStage(stage, s, params, data);
       for (const key of producedKeys(stage)) data.add(key);
+    });
+  }
+
+  /**
+   * `requires` on a pipeline: each policy exists. What a pipeline with `requires` returns is the only thing
+   * that leaves it, so when another pipeline calls it, that has to be something the runtime checks.
+   */
+  private checkFence(s: PipelineDeclaration) {
+    for (const r of s.requires ?? []) {
+      if (!this.policies.has(r)) this.add("error", `Pipeline "${s.name}" requires undefined policy "${r}"`, s.loc, r);
+    }
+    if (s.requires?.length && this.called.has(s.name) && !this.checkable(s.returnType)) {
+      this.add("error", `Pipeline "${s.name}" requires ${s.requires.join(", ")} and is called by another pipeline, so its return type must be one the runtime checks (a declared schema or a built-in type; it has ${s.returnType ? `"${s.returnType}"` : "none"}): what it returns is the only thing that leaves it`, s.loc, s.returnType || undefined);
+    }
+  }
+
+  /** Whether the runtime holds a value to this type: not a missing type, Any, an unchecked Result, or a name that isn't declared. */
+  private checkable(type: string): boolean {
+    if (!type.trim()) return false;
+    return parseTypeExpr(type).terms.every((t) => {
+      if (t.kind === "literal") return true;
+      if (t.name === "Result") return t.args.length > 0 && t.args.every((a) => this.checkable(formatTypeExpr(a)));
+      return t.name !== "Any" && (includes(SCHEMA_TYPES, t.name) || this.schemas.has(t.name));
     });
   }
 
@@ -1122,7 +1244,8 @@ class Validator {
         if (call.callee === s.name) this.add("warning", `${where}: calls itself recursively`, call.loc);
         // With no arguments, the flowing value fills the first parameter.
         const positional = call.argList.filter((a) => !a.name).length;
-        const missing = callee.params.filter((p, i) => (call.argList.length ? i >= positional : i > 0) && !call.argList.some((a) => a.name === p.name));
+        // A parameter written `T?` may be left out.
+        const missing = callee.params.filter((p, i) => (call.argList.length ? i >= positional : i > 0) && !call.argList.some((a) => a.name === p.name) && !isOptionalType(p.type));
         if (missing.length) this.add("warning", `${where}: ${call.callee}(...) is called without ${missing.map((p) => `"${p.name}"`).join(", ")}`, call.loc);
         this.checkCallTypes(call, callee, s);
       }
@@ -1381,13 +1504,15 @@ function callKeys(call: CallStage): string[] {
 
 const UNSAFE_NAMES = new Set(["__proto__", "prototype", "constructor"]);
 
-/** `Array<String>` → `Array` */
+/** `Array<String>` → `Array`, `Image?` → `Image`. A union is "", which nothing here checks. */
 function baseType(type: string): string {
-  const lt = type.indexOf("<");
-  const base = (lt < 0 ? type : type.slice(0, lt)).trim();
+  const expr = parseTypeExpr(type);
+  if (expr.terms.length !== 1) return "";
+  const term = expr.terms[0]!;
+  if (term.kind === "literal") return "String";
   // `Result<T>` is T, checked.
-  if (base === "Result" && lt >= 0) return baseType(type.slice(lt + 1, type.lastIndexOf(">")));
-  return base;
+  if (term.name === "Result" && term.args.length) return baseType(formatTypeExpr(term.args[0]!));
+  return term.name;
 }
 
 type Kind = "string" | "number" | "integer" | "boolean" | "list" | "object" | "schema" | "media" | "any";
@@ -1411,25 +1536,11 @@ function kindOf(base: string, schemas: Map<string, SchemaDeclaration>): Kind {
     case "Map":
       return "object";
   }
-  if (schemas.has(base)) return "schema";
+  // A name for a union or a set of strings (`schema Severity = ...`) isn't one shape: not checked here.
+  if (schemas.has(base)) return schemas.get(base)!.alias !== undefined ? "any" : "schema";
   return includes(MEDIA_TYPE_NAMES, base) ? "media" : "any";
 }
 
-/** A likely typo: the same name in another case, or within an edit or two (one for short names). */
-/** `A, Map<B, C>` → ["A", "Map<B, C>"]: the top-level arguments of a type. */
-function splitTypeArgs(s: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let cur = "";
-  for (const ch of s) {
-    if (ch === "<") depth++;
-    if (ch === ">") depth--;
-    if (ch === "," && depth === 0) (out.push(cur.trim()), (cur = ""));
-    else cur += ch;
-  }
-  if (cur.trim()) out.push(cur.trim());
-  return out;
-}
 
 /** The known name `written` is most likely a misspelling of (any case, a letter or two off), if any. */
 function didYouMean(written: string, known: readonly string[]): string | undefined {

@@ -17,6 +17,7 @@
  */
 
 import { parse, render } from "../parser/index.js";
+import { isTemplate, specialize } from "../parser/specialize.js";
 import { validate, type Diagnostic, type ValidateOptions } from "../parser/validate.js";
 import { COMMAND_RULES, TOOL_PROVIDERS, TOOL_RULES, includes } from "../parser/builtins.js";
 import type { Agent, Arg, CallStage, Loc, ParseResult, PipelineDeclaration, PipelineStage, PolicyDeclaration, SchemaDeclaration, ToolDeclaration, UseDeclaration, Value } from "../parser/types.js";
@@ -156,7 +157,8 @@ export const isPrivate = (p: PipelineDeclaration) => !!p.directives?.some((d) =>
  * adds those back, for halo test and halo plan.
  */
 export function entryPipelines(program: ParseResult, options: { includePrivate?: boolean } = {}): PipelineDeclaration[] {
-  return program.pipelines.filter((p) => !isQualified(p.name) && (options.includePrivate || !isPrivate(p)));
+  // A pipeline that takes an agent is a template, run through its copies (see parser/specialize.ts).
+  return program.pipelines.filter((p) => !isQualified(p.name) && !isTemplate(p) && (options.includePrivate || !isPrivate(p)));
 }
 
 /**
@@ -503,7 +505,8 @@ class Linker {
   }
 
   private resolveType(unit: Unit, type: string): string {
-    return type.replace(/[A-Za-z_][\w.]*/g, (t) => (this.known(unit, t) ? this.resolve(unit, t) : t));
+    // A quoted string in a type (`"low" | "high"`) is a value, not a name.
+    return type.replace(/"(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*/g, (t) => (t.startsWith('"') ? t : this.known(unit, t) ? this.resolve(unit, t) : t));
   }
 
   /** A ref value whose first part is a declared name (`tools: [Desk]`, `yield(Slack)`) names that declaration. */
@@ -582,7 +585,8 @@ class Linker {
       program.pipelines.push(...h.pipelines);
     }
     program.names = this.displayNames();
-    return program;
+    // A pipeline that takes an agent gets a copy for each agent it is called with (what's wrong with a call is the validator's to say).
+    return specialize(program).program;
   }
 
   private policy(unit: Unit, p: PolicyDeclaration): PolicyDeclaration {
@@ -607,7 +611,12 @@ class Linker {
   }
 
   private schema(unit: Unit, s: SchemaDeclaration): SchemaDeclaration {
-    return { ...s, name: this.resolve(unit, s.name), fields: s.fields.map((f) => ({ ...f, type: this.resolveType(unit, f.type) })) };
+    return {
+      ...s,
+      name: this.resolve(unit, s.name),
+      fields: s.fields.map((f) => ({ ...f, type: this.resolveType(unit, f.type) })),
+      ...(s.alias !== undefined ? { alias: this.resolveType(unit, s.alias) } : {}),
+    };
   }
 
   private agent(unit: Unit, a: Agent): Agent {
@@ -631,6 +640,7 @@ class Linker {
       name: this.resolve(unit, p.name),
       params: p.params.map((x) => ({ ...x, type: this.resolveType(unit, x.type) })),
       returnType: this.resolveType(unit, p.returnType),
+      ...(p.requires ? { requires: p.requires.map((n) => this.resolve(unit, n)) } : {}),
       pipeline: p.pipeline.map((s) => this.stage(unit, s)),
     };
   }

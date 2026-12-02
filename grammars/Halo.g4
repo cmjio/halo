@@ -43,9 +43,10 @@ toolDecl: 'tool' IDENTIFIER ':' IDENTIFIER '(' callArgs? ')' ('&' policyRule)*;
 storeDecl: 'store' IDENTIFIER ':' IDENTIFIER '(' callArgs? ')';
 
 // ── Schemas ──
-schemaDecl: 'schema' IDENTIFIER '{' (schemaField ','?)* '}';
+// `schema Profile { name: String, nick: String? }`, or a name for a type: `schema Severity = "low" | "high"`, `schema Verdict = Approved | Rejected`.
+schemaDecl: 'schema' IDENTIFIER ('{' (schemaField ','?)* '}' | '=' typeExpr);
 
-schemaField: name ':' typeRef;
+schemaField: name ':' typeExpr;
 
 // ── Agents ──
 agentDecl: directive* 'agent' IDENTIFIER '[' modelRef (',' modelParam)* ','? ']' agentModifier*;
@@ -66,14 +67,23 @@ directive: '@' name ('(' (directiveArg (',' directiveArg)*)? ')')?;
 directiveArg: literal | MODEL_REF | dottedId;
 
 // ── Pipelines ──
-pipelineDecl: directive* 'pipeline' IDENTIFIER '(' paramList? ')' ('->' typeRef)? ':' pipeline;
+// `requires` names policies that apply to every agent call made in the pipeline (and in the pipelines it calls).
+pipelineDecl: directive* 'pipeline' IDENTIFIER '(' paramList? ')' ('->' typeExpr)? pipelineRequires? ':' pipeline;
+
+pipelineRequires: 'requires' IDENTIFIER (',' IDENTIFIER)*;
 
 paramList: param (',' param)* ','?;
 
-param: IDENTIFIER ':' typeRef;
+param: IDENTIFIER ':' typeExpr;
 
-// `String`, `UserProfile`, `Array<String>`, `Map<String, Number>`
-typeRef: dottedId ('<' typeRef (',' typeRef)* '>')?;
+// A type: `String`, `Array<String>`, `Map<String, Number>`, `String?` (may be missing or null),
+// `"low" | "high"` (one of these strings), `Approved | Rejected` (one of these schemas).
+// A `?` ends the whole type. Write a space after each `|` (`|"` and `|B` read as a mistyped operator).
+typeExpr: typeTerm ('|' typeTerm)* '?'?;
+
+typeTerm: typeRef | STRING;
+
+typeRef: dottedId ('<' typeExpr (',' typeExpr)* '>')?;
 
 // ── Pipeline ──
 pipeline

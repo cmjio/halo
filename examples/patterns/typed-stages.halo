@@ -1,0 +1,71 @@
+// Typed stages: the agent that reads untrusted pages has no way to write, the agent that writes has
+// never seen a page, and the only thing that moves between them is a checked value.
+//
+//   halo test examples/patterns/typed-stages.halo --arg topic="tide pools"
+//   halo plan examples/patterns/typed-stages.halo     (Research shows reads only; Publish shows the one write)
+//
+// What this shows:
+//   - `schema Severity = "low" | "high"`        a set of strings, checked on every answer
+//   - `file: String?`                           a field that may be missing
+//   - `schema Verdict = Approved | Rejected`    one of two shapes, told apart by `kind`
+//   - `pipeline Review(..., who: Agent)`        one set of steps, run with different agents
+//   - `requires Untrusted`                      policies added to every agent call in a pipeline
+
+schema Severity = "low" | "medium" | "high"
+
+schema Finding {
+  id: String
+  severity: Severity
+  file: String?
+  summary: String
+}
+
+schema Findings { items: Array<Finding> }
+
+schema Approved { kind: "approved", notes: String? }
+schema Rejected { kind: "rejected", reason: String }
+schema Verdict = Approved | Rejected
+
+schema Receipt { issues: Array<String> }
+
+// Reading is all the research stage may do. A fence only ever adds to what an agent already requires.
+policy Untrusted : AllowEffects(read) & MaxSpend(0.25)
+policy Publisher : AllowTools("Tracker.post") & MaxSpend(0.05)
+
+tool Web     : Browser()
+tool Tracker : POST("api.example.com/v1/issues", apiKey: Env.TRACKER_KEY)
+
+agent Analyst [anthropic/claude-sonnet-4-5, temp: 0.2]
+  system "You research a topic and report findings as JSON matching the Findings schema."
+  equips Web
+
+agent Skeptic [openai/gpt-4o-mini]
+  system "You look for weak evidence. Reply with JSON: {\"kind\": \"approved\"} or {\"kind\": \"rejected\", \"reason\": \"...\"}."
+
+agent Lawyer [anthropic/claude-haiku-4-5]
+  system "You look for claims that could cause trouble. Reply with JSON: {\"kind\": \"approved\"} or {\"kind\": \"rejected\", \"reason\": \"...\"}."
+
+agent Clerk [anthropic/claude-haiku-4-5]
+  equips Tracker
+
+// Stage 1: reads pages. @correct sends a wrong answer back with the reason, so "urgent" becomes "high".
+@correct(2)
+pipeline Research(topic: String) -> Findings requires Untrusted:
+  topic |> Analyst.investigate("List what you find about {{topic}}.", tools: [Web])
+
+// Stage 2: the same steps with whichever reviewer the caller names. `who` is filled in before anything runs,
+// so `halo plan` and the policies see an ordinary agent.
+pipeline Review(findings: Findings, who: Agent) -> Verdict requires Untrusted:
+  findings |> who.review("Approve these findings or say what is wrong with them.")
+
+// Stage 3: writes, from a Findings value that has already been checked. It never sees a web page.
+pipeline Publish(findings: Findings) -> Receipt requires Publisher:
+  findings |> Clerk.file("File one issue per finding.", tools: [Tracker])
+
+pipeline Weekly(topic: String) -> Receipt:
+  topic
+    |> Research(topic) as found
+    |* { Review(found, who: Skeptic) as skeptic, Review(found, who: Lawyer) as lawyer } as verdicts
+    |! yield(msg: "File these findings?", [context.data.found, context.data.verdicts]) as ok
+    |? (context.data.ok.approved == true)
+    |> Publish(context.data.found)

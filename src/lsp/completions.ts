@@ -89,6 +89,7 @@ export function getCompletions(sourceText: string, position: Position, path?: st
     const schemas = [...new Set([...sourceText.matchAll(/^\s*schema\s+(\w+)/gm)].map((m) => m[1]!))];
     return [
       ...SCHEMA_TYPES.map((t) => ({ label: t, kind: CompletionItemKind.TypeParameter, detail: TYPE_DESCRIPTIONS[t] })),
+      { label: "Agent", kind: CompletionItemKind.TypeParameter, detail: "a pipeline parameter that takes an agent's name (the pipeline is copied for each agent it is called with)" },
       ...schemas.map((s) => ({ label: s, kind: CompletionItemKind.Struct, detail: "schema" })),
     ];
   }

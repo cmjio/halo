@@ -35,6 +35,9 @@ const hostedSchemaName = (pkg: string, schema: string) => `${pkg}/hosted#${schem
 
 const BUILTIN = new Set<string>([...SCHEMA_TYPES, "Integer", "Float", "Bool", "Date"]);
 
+/** In a hosted interface's schemas: the key that holds the type a schema stands for. Never a field name. */
+export const ALIAS_KEY = "=";
+
 export interface HostedDeclarations {
   pipelines: PipelineDeclaration[];
   tools: ToolDeclaration[];
@@ -65,12 +68,20 @@ export function hostedDeclarations(pkg: ResolvedPackage, exportedSchemas: Map<st
   const fields = new Map<string, Record<string, string>>();
   for (const i of Object.values(interfaces)) for (const [name, f] of Object.entries(i.schemas ?? {})) if (!fields.has(name)) fields.set(name, f);
   const schemaRef = (name: string) => exportedSchemas.get(name) ?? (fields.has(name) ? hostedSchemaName(pkg.name, name) : undefined);
-  const type = (t: string) => t.replace(/[A-Za-z_]\w*/g, (n) => (BUILTIN.has(n) ? n : (schemaRef(n) ?? n)));
+  // A quoted string in a type (`"low" | "high"`) is a value, not a name.
+  const type = (t: string) => t.replace(/"(?:[^"\\]|\\.)*"|[A-Za-z_]\w*/g, (n) => (n.startsWith('"') || BUILTIN.has(n) ? n : (schemaRef(n) ?? n)));
   for (const [name, f] of fields) {
     if (exportedSchemas.has(name)) continue;
     const q = hostedSchemaName(pkg.name, name);
     out.schemaNames.set(name, q);
-    out.schemas.push({ name: q, fields: Object.entries(f).map(([n, t]) => ({ name: n, type: type(t) })), ...(loc ? { loc } : {}) });
+    // `"="` is how an interface says a schema stands for a type (`schema Severity = "low" | "high"`) rather than having fields.
+    const alias = f[ALIAS_KEY];
+    out.schemas.push({
+      name: q,
+      fields: alias !== undefined ? [] : Object.entries(f).map(([n, t]) => ({ name: n, type: type(t) })),
+      ...(alias !== undefined ? { alias: type(alias) } : {}),
+      ...(loc ? { loc } : {}),
+    });
   }
 
   const auth = hosted.auth;

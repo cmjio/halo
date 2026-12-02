@@ -107,7 +107,10 @@ export function checkFence(original: ParseResult, variant: ParseResult, pipeline
   if (!pb) {
     check("signature", false, `the variant has no pipeline ${pipeline}`);
   } else {
-    const sig = (p: PipelineDeclaration, ast: ParseResult) => shape({ params: p.params, returns: p.returnType, schema: ast.schemas.find((s) => s.name === p.returnType)?.fields });
+    const sig = (p: PipelineDeclaration, ast: ParseResult) => {
+      const schema = ast.schemas.find((s) => s.name === p.returnType);
+      return shape({ params: p.params, returns: p.returnType, schema: schema?.fields, ...(schema?.alias !== undefined ? { alias: schema.alias } : {}) });
+    };
     check("signature", sig(pa, original) === sig(pb, variant), sig(pa, original) === sig(pb, variant) ? `${pipeline}(${pa.params.map((p) => `${p.name}: ${p.type}`).join(", ")}) -> ${pa.returnType}, unchanged` : `changes ${pipeline}'s arguments or return type`);
   }
 
@@ -167,7 +170,10 @@ export function checkFence(original: ParseResult, variant: ParseResult, pipeline
     const has = new Set(x.requires ?? []);
     return need.filter((n) => !has.has(n)).map((n) => `${x.name} no longer requires ${n}`);
   });
-  const polIssues = [...polChanged.map((n) => `changes or removes policy ${n}`), ...dropped];
+  // A pipeline's own `requires` (the policies it puts on every agent call in it) are kept too.
+  const fencesA = new Map(reachable(original, pipeline).map((p) => [p.name, p.requires ?? []]));
+  const droppedFence = reachable(variant, pipeline).flatMap((p) => (fencesA.get(p.name) ?? []).filter((n) => !(p.requires ?? []).includes(n)).map((n) => `pipeline ${p.name} no longer requires ${n}`));
+  const polIssues = [...polChanged.map((n) => `changes or removes policy ${n}`), ...dropped, ...droppedFence];
   check("policies", !polIssues.length, polIssues.length ? polIssues.join("; ") : `${polA.size} polic${polA.size === 1 ? "y" : "ies"} unchanged and still required${polAdded.length ? ` (adds ${list(polAdded)})` : ""}`);
 
   // ── Equipped tools and stores: an agent sees no store it couldn't before ──

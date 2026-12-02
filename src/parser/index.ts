@@ -34,6 +34,7 @@ import {
   type StoreDeclContext,
   type SchemaDeclContext,
   type TypeRefContext,
+  type TypeExprContext,
   type UseDeclContext,
   type ValueContext,
   type BindingContext,
@@ -84,10 +85,11 @@ import { parseDuration } from "./builtins.js";
 /** What to say about `|x`, an operator Halo doesn't have. */
 function badOperator(op: string): string {
   const STAGES = "|> call, |? gate or branch, |* fan-out or each, |! yield, |<> loop, ~> listen";
-  if (op === "|") return `"|" on its own isn't an operator. A stage starts with one of: ${STAGES}. (Types can't be combined with | yet; use a schema.)`;
+  if (op === "|") return `"|" on its own isn't an operator. A stage starts with one of: ${STAGES}. (In a type, | joins alternatives: "low" | "high".)`;
   const guess: Record<string, string> = { "|<": "|<> loop(...)", "|-": "|>", "|=": "|>", "|)": "|>", "|]": "|>", "|.": "|>", "|~": "~> listen(...)", "|^": "|<> loop(...)", "|&": "|* { ... }", "|+": "|* { ... }" };
   const near = guess[op] ?? (/^\|[a-z]/i.test(op) ? `|> ${op.slice(1)}(...)` : undefined);
-  return `"${op}" is not a stage operator${near ? `; did you mean ${near}?` : ""} A stage starts with one of: ${STAGES}`;
+  const types = /^\|[A-Za-z_"']/.test(op) ? ' (To join types, put a space after the |: "low" | "high".)' : "";
+  return `"${op}" is not a stage operator${near ? `; did you mean ${near}?` : ""} A stage starts with one of: ${STAGES}${types}`;
 }
 
 class CollectingErrorListener extends BaseErrorListener {
@@ -107,7 +109,8 @@ class CollectingErrorListener extends BaseErrorListener {
     _e: RecognitionException | null,
   ): void {
     const near = offendingSymbol?.text;
-    if (offendingSymbol?.type === HaloLexer.BAD_OP) {
+    // A `|` the grammar has no place for: a bare one is its own token now (it joins types), so it is explained like a BAD_OP.
+    if (offendingSymbol?.type === HaloLexer.BAD_OP || near === "|") {
       // One clear message per mistyped operator; the errors that follow from it are noise.
       if (!this.errors.some((e) => e.startsWith(`[${line}:${charPositionInLine}]`))) {
         // The whole word as written (`|map`), not just the two characters the token holds.
@@ -256,9 +259,11 @@ class Walker {
   }
 
   schema(ctx: SchemaDeclContext): SchemaDeclaration {
+    const alias = ctx.typeExpr();
     return {
       name: ctx.IDENTIFIER().getText(),
-      fields: ctx.schemaField().map((f) => ({ name: f.name().getText(), type: typeText(f.typeRef()) })),
+      fields: ctx.schemaField().map((f) => ({ name: f.name().getText(), type: typeText(f.typeExpr()) })),
+      ...(alias ? { alias: typeText(alias) } : {}),
       loc: this.loc(ctx),
     };
   }
@@ -324,10 +329,12 @@ class Walker {
     }
     for (const op of pipelineCtx.pipelineOp()) pipeline.push(this.pipelineOp(op));
 
+    const requires = ctx.pipelineRequires()?.IDENTIFIER().map((i) => i.getText());
     return {
       name: ctx.IDENTIFIER().getText(),
-      params: (ctx.paramList()?.param() ?? []).map((p) => ({ name: p.IDENTIFIER().getText(), type: typeText(p.typeRef()) })),
-      returnType: ctx.typeRef() ? typeText(ctx.typeRef()!) : "",
+      params: (ctx.paramList()?.param() ?? []).map((p) => ({ name: p.IDENTIFIER().getText(), type: typeText(p.typeExpr()) })),
+      returnType: ctx.typeExpr() ? typeText(ctx.typeExpr()!) : "",
+      ...(requires?.length ? { requires } : {}),
       pipeline,
       directives: this.directives(ctx.directive()),
       loc: this.loc(ctx),
@@ -564,10 +571,18 @@ function dedent(s: string): string {
   return lines.map((l) => l.slice(Number.isFinite(indent) ? indent : 0)).join("\n");
 }
 
-/** Type text with normalized spacing: `Array<String>`, `Map<String, Number>`. */
-function typeText(ctx: TypeRefContext): string {
+/** Type text with normalized spacing: `Array<String>`, `Map<String, Number>`, `"low" | "high"`, `String?`. */
+function typeText(ctx: TypeExprContext): string {
+  const terms = ctx.typeTerm().map((t) => {
+    const str = t.STRING();
+    return str ? JSON.stringify(unquote(str.getText())) : typeRefText(t.typeRef()!);
+  });
+  return terms.join(" | ") + (ctx.getChild(ctx.getChildCount() - 1)?.getText() === "?" ? "?" : "");
+}
+
+function typeRefText(ctx: TypeRefContext): string {
   const base = ctx.dottedId().getText();
-  const args = ctx.typeRef();
+  const args = ctx.typeExpr();
   return args.length ? `${base}<${args.map(typeText).join(", ")}>` : base;
 }
 

@@ -26,8 +26,11 @@ import { SystemModifierContext } from "./HaloParser.js";
 import { DirectiveContext } from "./HaloParser.js";
 import { DirectiveArgContext } from "./HaloParser.js";
 import { PipelineDeclContext } from "./HaloParser.js";
+import { PipelineRequiresContext } from "./HaloParser.js";
 import { ParamListContext } from "./HaloParser.js";
 import { ParamContext } from "./HaloParser.js";
+import { TypeExprContext } from "./HaloParser.js";
+import { TypeTermContext } from "./HaloParser.js";
 import { TypeRefContext } from "./HaloParser.js";
 import { PipelineContext } from "./HaloParser.js";
 import { PipeOpContext } from "./HaloParser.js";
@@ -217,6 +220,12 @@ export class HaloVisitor<Result> extends AbstractParseTreeVisitor<Result> {
      */
     visitPipelineDecl?: (ctx: PipelineDeclContext) => Result;
     /**
+     * Visit a parse tree produced by `HaloParser.pipelineRequires`.
+     * @param ctx the parse tree
+     * @return the visitor result
+     */
+    visitPipelineRequires?: (ctx: PipelineRequiresContext) => Result;
+    /**
      * Visit a parse tree produced by `HaloParser.paramList`.
      * @param ctx the parse tree
      * @return the visitor result
@@ -228,6 +237,18 @@ export class HaloVisitor<Result> extends AbstractParseTreeVisitor<Result> {
      * @return the visitor result
      */
     visitParam?: (ctx: ParamContext) => Result;
+    /**
+     * Visit a parse tree produced by `HaloParser.typeExpr`.
+     * @param ctx the parse tree
+     * @return the visitor result
+     */
+    visitTypeExpr?: (ctx: TypeExprContext) => Result;
+    /**
+     * Visit a parse tree produced by `HaloParser.typeTerm`.
+     * @param ctx the parse tree
+     * @return the visitor result
+     */
+    visitTypeTerm?: (ctx: TypeTermContext) => Result;
     /**
      * Visit a parse tree produced by `HaloParser.typeRef`.
      * @param ctx the parse tree

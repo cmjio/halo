@@ -53,20 +53,24 @@ See [Policies](../stdlib/policies.md) for each rule and which ones are enforced.
 ## `schema`
 
 ```
-schema Name { field: Type, other: Array<Type> }
+schema Name { field: Type, other: Array<Type>, maybe: Type? }
+schema Severity = "low" | "high"
+schema Verdict = Approved | Rejected
 ```
 
-Field types: `String`, `Number`, `Integer`, `Boolean`, `Array`/`List` (optionally `Array<T>`), `Object`/`JSON`/`Any`, or another schema. When a pipeline declares `-> SchemaName` (or `-> Result<SchemaName>`), its output is checked against that schema. See [Types & Schemas](../reference/types.md).
+Field types: `String`, `Number`, `Integer`, `Boolean`, `Array`/`List` (optionally `Array<T>`), `Object`/`JSON`/`Any`, or another schema. `Type?` may be missing or null, `"a" | "b"` is one of those strings, and `A | B` is one of several schemas. When a pipeline declares `-> SchemaName` (or `-> Result<SchemaName>`), its output is checked against that schema. See [Types & Schemas](../reference/types.md).
 
 ## `pipeline`
 
 ```
 @directive(...)*
-pipeline Name(param: Type, ...) -> ReturnType:
+pipeline Name(param: Type, ...) -> ReturnType requires Policy, ...:
   start-value
     |> Stage() as name
     ...
 ```
+
+`requires` names policies that apply to every agent call in the pipeline, and in the pipelines it calls, on top of what each agent requires itself. They can only narrow what an agent may do: `pipeline Research(...) -> Findings requires ReadOnly:` makes every agent in it read-only. What a pipeline returns is the only thing that leaves it, so a pipeline with `requires` that another pipeline calls must return a checked type. A parameter of type `Agent` takes an agent's name (see [Multi-Agent Pipelines](./architecture/multi-agent-swarms.md#one-pipeline-different-agents)). A parameter written `Type?` may be left out.
 
 Directives on a pipeline: `@timeout`, `@retry`, `@correct`, `@expect("cond", ...)` (hard checks on the output; see [Directives](../reference/compiler-directives.md#expect)), `@checkpoint` (a snapshot after every stage, for `halo history` and `halo rewind`), and `@thread(input)` (state kept between runs, read as `context.thread` and changed with `Thread.set`, `Thread.append` and `Thread.clear`; see [Thread State](./thread-state.md)).
 
