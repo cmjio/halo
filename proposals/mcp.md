@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. The 1.12.0 fixes in [What exists today](#what-exists-today) are built; the rest isn't |
+| Status | Partly built. The 1.12.0 fixes in [What exists today](#what-exists-today) shipped. Rollout steps 2 (effects and lifetime) and 3 (pinning) are built on `feat/mcp-trust`, unreleased, with the gaps listed in [Built, and not yet](#built-and-not-yet). Steps 4 to 7 (sections 3 to 9) are not built |
 | Date | 27 November 2026 |
 | Builds on | The MCP client (`src/runtime/mcp.ts`), the MCP server (`src/serve/mcp-server.ts`, `halo mcp`, `halo serve` `/mcp`), tool policies (`AllowEffects`, `ApproveTools`, `DenyTools`), `halo plan` and the fence, `halo.lock`, approvals and paused runs, Docker sandboxes |
 
@@ -14,7 +14,7 @@ Halo speaks MCP both ways. As a client, `tool Git : MCP("npx -y @modelcontextpro
 
 Two things are weak today. First, Halo believes what a server says about itself. A tool's effect comes from its annotations, and its description goes straight to the model. A server can change both after you've read them. Second, Halo implements the tools part of the protocol and little else: no sampling, no elicitation, no prompts, no streaming from its own server, and only a simple process lifetime.
 
-This proposal fixes the first by letting the author say what a server's tools do (`effects:`), and by pinning what the server said in `halo.lock`. It fills in the second with sampling routed to a declared agent, elicitation mapped to `|! yield`, prompts, per-run and sandboxed servers, server-side streaming, OAuth, and a proper process lifetime.
+This proposal fixes the first by letting the author say what a server's tools do (`read:`, `write:`, `external:`), and by pinning what the server said in `halo.lock`. It fills in the second with sampling routed to a declared agent, elicitation mapped to `|! yield`, prompts, per-run and sandboxed servers, server-side streaming, OAuth, and a proper process lifetime.
 
 ## What exists today
 
@@ -28,6 +28,26 @@ As of 1.12.0:
 - `halo plan` can't start servers, so it shows `Git.*: unknown`. It counts that as "maybe acts on the world", not as nothing.
 - On the server side, each pipeline's tool gets a description and annotations from its plan. A paused run returns `{ status, runId, waitingFor, approveUrl }` as `structuredContent`.
 - A `notifications/cancelled` stops only the caller's own call.
+
+## Built, and not yet
+
+On `feat/mcp-trust` (for the release after 1.12.0; the migration is filed under 1.13.0):
+
+- **Effects (section 1).** `read:`, `write:`, `external:` and `other:` on the declaration, validated (did-you-mean, pattern syntax, overlaps the validator can see without the server, `other: "hide"` with no patterns). The runtime gives each tool its declared effect, so `AllowEffects`, `ApproveEffects`, `DenyTools` and `AllowTools` act on it; `other: "unknown"` is external to policies; `other: "hide"` tools aren't offered and a pipeline's call is `TOOL_METHOD`. `halo plan` lists the patterns, or the locked tools, without starting the server.
+- **Pinning (section 2).** `halo mcp lock [Tool ...] [--yes]` and `halo mcp diff [Tool ...]`; the `mcp` section of `halo.lock` (kept when packages are written); the run-time check on every tool list read, with `drift: "refuse" | "warn" | "off"` and `MCP_DRIFT`; `halo serve` and `halo mcp` refuse to start on drift unless `--allow-drift`; `halo plan` from the lock.
+- **Lifetime (section 10).** Process groups with `SIGTERM` then `SIGKILL` after `kill_grace_ms`, also when a server exits by itself; signal and exit hooks; `idle_ms` (10 minutes under `halo serve` and `halo mcp`); restart backoff and `MCP_CRASHING`; `start_ms`.
+- Tests: `test/mcp-trust.test.ts`, offline, against the fake server in `test/fixtures/mcp-echo-server.ts`.
+
+Not yet:
+
+- **Visible state** (section 10): Studio doesn't show a run's servers, pids, uptime or restarts. The client knows its pid; nothing reports it.
+- **Windows** (section 10): a server is one process there, as before; no `taskkill /T`.
+- **Annotations as a floor** (open question): declaring `read` for a tool the server marks destructive isn't warned about.
+- **Asking only about new commands** (section 2): `halo mcp lock` lists every local command and asks once. A per-machine record of commands already agreed to (like the package trust file) would let it ask less.
+- **The fence** (`halo compare`, `halo evolve`) uses declared patterns but not `halo.lock`.
+- **Per-user lock overrides** (open question), and instructions in the lock (they wait on section 6).
+- **Editors**: the LSP reports the new settings through the validator; the bundled VS Code server (`editors/vscode/server.js`) is generated and picks them up when it is rebuilt.
+- Sections 3 to 9: schema validation, sampling, elicitation, prompts and instructions, per-run and sandboxed servers, server-side streaming, OAuth beyond what 1.12.0 shipped.
 
 ## Goals
 
@@ -323,7 +343,7 @@ A stdio server starts on first use and stays until `closeMcpClients()`. If it ex
 
 ## Validation and `halo plan`
 
-- `effects:`, `drift:`, `validate:`, `sampling:`, `max_sampling:`, `elicitation:`, `instructions:`, `per_run:`, `sandbox:`, `idle_ms:`, `start_ms:` and `kill_grace_ms:` join the settings `halo validate` knows.
+- `read:`, `write:`, `external:`, `other:`, `drift:`, `validate:`, `sampling:`, `max_sampling:`, `elicitation:`, `instructions:`, `per_run:`, `sandbox:`, `idle_ms:`, `start_ms:` and `kill_grace_ms:` join the settings `halo validate` knows.
 - `sampling:` must name a declared agent. `sandbox:` takes `docker` for now.
 - `halo plan` uses declared effects and the lock, shows sampling agents and their cost, and marks tools that can elicit as "may ask a person".
 
@@ -331,7 +351,7 @@ A stdio server starts on first use and stays until `closeMcpClients()`. If it ex
 
 | Threat | Today | With this proposal |
 |---|---|---|
-| A server lies in its annotations | `AllowEffects` trusts them | Declared `effects:` win; `other: "unknown"` or `"hide"` for the rest |
+| A server lies in its annotations | `AllowEffects` trusts them | Declared `read:`/`write:`/`external:` win; `other: "unknown"` or `"hide"` for the rest |
 | A server changes a description after review (rug pull) | Not noticed | `MCP_DRIFT`: the changed tool is refused |
 | A server reads the project's `.env` | Fixed in 1.12.0 for runtimes that read the working folder | Also covered by `sandbox: docker` |
 | A server reads your files or network | It runs as you | `sandbox: docker` with `hosts:` and `files:` |
@@ -344,8 +364,8 @@ A stdio server starts on first use and stays until `closeMcpClients()`. If it ex
 ## Rollout
 
 1. **1.12.0 (built).** Private working folder, settings validation, progress and `max_ms`, plan wording, server annotations and paused results, cancellation per caller.
-2. **Effects and lifetime.** `effects:`, unknown as external in `AllowEffects`/`ApproveEffects`, process groups, idle shutdown, restart backoff, `start_ms`.
-3. **Pinning.** `halo mcp lock` and `diff`, drift checks at run time and at `halo serve` start, `halo plan` from the lock.
+2. **Effects and lifetime (built, unreleased).** `read:`/`write:`/`external:`/`other:`, unknown as external in `AllowEffects`/`ApproveEffects`, process groups, idle shutdown, restart backoff, `start_ms`.
+3. **Pinning (built, unreleased).** `halo mcp lock` and `diff`, drift checks at run time and at `halo serve` start, `halo plan` from the lock.
 4. **Schemas, prompts and instructions.** Input and output validation, `prompt()` and `list_prompts()`, `instructions: true`.
 5. **Halo's own server.** Streaming progress and results over SSE, keep-alive, the same progress over stdio.
 6. **Sampling and elicitation.** Both opt-in, with plan, trace and approval support.
@@ -359,4 +379,4 @@ Each step is useful alone, and each adds its settings to `halo validate` when it
 - **Lock per project or per machine?** Tool definitions belong in `halo.lock`, so a team reviews the same thing. But an HTTP server might show different tools to different users. A per-user override file may be needed.
 - **Who approves an elicitation under `halo serve --package`?** The consumer, the publisher, or nobody (refuse)? Refusing is the safe default until the hosted approval story exists.
 - **How much of the Docker sandbox to reuse.** The existing sandbox is built for agents running commands. A long-lived stdio server inside it may need a different lifecycle (no `ttl_minutes`, health checks).
-- **Should `effects:` accept a server's annotation as a floor?** If the server says `destructiveHint: true` but the author wrote `read`, should Halo warn? It probably should, since one of them is wrong.
+- **Should declared effects accept a server's annotation as a floor?** If the server says `destructiveHint: true` but the author wrote `read`, should Halo warn? It probably should, since one of them is wrong.
