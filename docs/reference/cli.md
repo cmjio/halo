@@ -55,3 +55,13 @@ Every package command takes `--registry <https URL or folder>`. Without it: `HAL
 A client credentials connection needs no login: `halo auth login` checks that its client works. Tokens are kept in the macOS Keychain or `~/.config/halo/credentials.json` (`HALO_CREDENTIALS_FILE` moves it; `HALO_CREDENTIALS_STORE=file` keeps them in the file on macOS too), never in the project. That file is not `halo login`'s registry tokens, which stay in `~/.halo/credentials.json`.
 
 A run paused for a connection (`waitingFor: connect:Google`) continues with `halo resume <file.halo> <runId>` once it is connected.
+
+## MCP
+
+| Command | Does |
+|---|---|
+| `halo mcp [files\|dirs ...] [--allow-drift]` | Serves pipelines as MCP tools over stdio (see [MCP](/guide/integrations/mcp#exposing-pipelines-as-mcp-tools)). Refuses to start when a server pinned in `halo.lock` has changed tools, unless `--allow-drift` |
+| `halo mcp lock [Tool ...] [--yes]` | Connects to each `MCP` tool's server (or just the ones named) and pins what it offers in `halo.lock`. Starting a local server is asked about first; without a terminal it needs `--yes`. Locking every tool also drops entries for tools that are gone |
+| `halo mcp diff [Tool ...]` | Shows each server's tools that changed, are new or are gone since `halo.lock`, with the new definitions to read. Exits 1 when any changed or are new |
+
+`halo serve --allow-drift` starts in the same way. Either way, changed tools stay refused until they are locked (see [Pinning tool definitions](/guide/integrations/mcp#pinning-tool-definitions)).

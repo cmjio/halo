@@ -60,6 +60,12 @@ Every MCP tool also has three built-in methods that a pipeline can call. These t
 | `cwd:` | Working folder for the stdio server, relative to the folder Halo runs in. Without it, the server starts in a private empty folder (see below). Write `cwd: "."` to run it in the project. |
 | `timeout_ms:` | How long one request may go without an answer. The default is 60000. For a tool call, each progress report from the server starts this wait again (see [Long calls](#long-calls)). |
 | `max_ms:` | The most one tool call may take in all, however often it reports progress. The default is 900000 (15 minutes). |
+| `read:`, `write:`, `external:` | What the server's tools do, by name: `read: ["list_*", "get_*"]`. `*` matches any run of characters. These win over the server's annotations (see [Effects](#effects)). |
+| `other:` | What happens to tools no pattern names: `"annotations"` (the default) believes the server, `"unknown"` treats them as external, `"hide"` doesn't offer them. |
+| `drift:` | When a tool changed since `halo.lock` pinned it: `"refuse"` (the default), `"warn"` or `"off"` (see [Pinning tool definitions](#pinning-tool-definitions)). |
+| `start_ms:` | How long the server may take to start and answer `initialize`. The default is `timeout_ms`. Give `npx -y` a minute or two for its first download. |
+| `idle_ms:` | Stop a stdio server after this long without requests; the next call starts it again. The default is 600000 (10 minutes) under `halo serve` and `halo mcp`, and never for `halo run`. `0` is never. |
+| `kill_grace_ms:` | When a stdio server is closed, how long it and what it started get between `SIGTERM` and `SIGKILL`. The default is 2000. |
 | `wallet_safe:` | `true` lets a local server share a program with a [wallet](../../stdlib/wallet.md), when you know it can't be steered into running commands. |
 
 Any other setting is an error, with the name it was close to: `MCP("...", timeout: 5)` asks whether you meant `timeout_ms`.
@@ -103,19 +109,95 @@ Every tool call carries a `progressToken`. A server that sends `notifications/pr
 
 Each report is also a `tool_progress` run event (`tool`, `method`, `progress`, `total`, `message`). `halo run` shows it on its status line, and Studio lists it with the run's events.
 
-Halo opens one connection per declaration and reuses it across calls and runs. If a stdio server exits, Halo restarts it on the next call. Halo connects with protocol version `2025-06-18` and also works with servers that answer with `2025-03-26` or `2024-11-05`.
+Halo opens one connection per declaration and reuses it across calls and runs. Halo connects with protocol version `2025-06-18` and also works with servers that answer with `2025-03-26` or `2024-11-05`.
+
+#### Server lifetime
+
+- **Starting.** A stdio server starts on its first call. `initialize` has `start_ms:` to answer (the default is `timeout_ms`).
+- **Its own process group.** Each stdio server runs in a process group of its own. Closing it sends `SIGTERM` to the whole group, then `SIGKILL` after `kill_grace_ms:`, so `npx`'s `node` child, `uvx`'s `python`, or a shell wrapper's program doesn't outlive it. When a server exits by itself, what it left behind is ended the same way. (On Windows a server is one process, as before.)
+- **Ctrl-C.** A server in its own group doesn't get the terminal's `Ctrl-C`, so Halo passes it on: on `SIGINT`, `SIGTERM` or `SIGHUP`, every server group gets `SIGTERM` and Halo exits as before. `halo serve` stops gracefully and closes its servers itself. Only killing Halo with `SIGKILL` can leave a server running; its input then closes, which most servers take as the signal to exit.
+- **Idle.** With `idle_ms:` (10 minutes by default under `halo serve` and `halo mcp`), a stdio server that has had no requests for that long is stopped, and the next call starts it again. Anything it kept in memory is gone; give a server that must keep state `idle_ms: 0`.
+- **Restarts.** If a server exits by itself, the next call starts it again, after a wait: 0.5 seconds, doubling with each exit up to 30. After 5 exits within 5 minutes, calls fail with `MCP_CRASHING` and the end of what the server wrote to stderr, until the oldest of those exits is 5 minutes old. A server that ran for 2 minutes before exiting starts the count again. Exits Halo caused (closing, idle) don't count.
 
 ### Effects
 
-[Tool policies](../../stdlib/policies.md#tool-rules) (`AllowEffects`, `ApproveEffects`) classify each server tool by its annotations when an agent call starts:
+[Tool policies](../../stdlib/policies.md#tool-rules) (`AllowEffects`, `ApproveEffects`) and `halo plan` need to know what each of a server's tools does. Say it on the declaration:
 
-- `readOnlyHint: true` is **read**
-- `destructiveHint: true` or `openWorldHint: true` is **external**
-- anything else is **write**
+```halo
+tool Git : MCP("npx -y @modelcontextprotocol/server-github", env: ["GITHUB_TOKEN"],
+  read: ["list_*", "get_*", "search_*"],
+  write: ["create_*", "update_*"],
+  external: ["merge_pull_request", "push_*"])
+```
 
-Annotations are hints from the server, and a server can say anything. A server that marks a destructive tool `readOnlyHint: true` gets past `AllowEffects(read)`. To rely on a policy, name tools: `AllowTools("Git.list_pull_requests", "Git.get_pull_request")`.
+Each of `read:`, `write:` and `external:` lists tool names, with `*` for any run of characters. A name that patterns under two effects match gets the more severe one (`external` over `write` over `read`), and `halo validate` warns about the overlaps it can see.
 
-`halo plan` doesn't start servers, so it can't list an MCP tool's methods or their effects. It shows them as `Git.*: unknown`, and its summary counts them as `maybe Git.* (effect unknown)` under "Acts on the world without asking", never as nothing. A rule that sends every call of the tool to a person, such as `ApproveTools("Git")`, counts as asking.
+A declared effect always wins over what the server says. A tool no pattern names gets its effect from `other:`:
+
+- `other: "annotations"` (the default) uses the server's annotations: `readOnlyHint: true` is **read**, `destructiveHint: true` or `openWorldHint: true` is **external**, anything else is **write**.
+- `other: "unknown"` treats it as **external**, so `AllowEffects(read, write)` hides it and `ApproveEffects(external)` asks about it. `halo plan` shows it as `unknown`.
+- `other: "hide"` doesn't offer it to agents, and a pipeline's call to it fails with `TOOL_METHOD`. It's like `DenyTools` with every tool you didn't name, and it keeps working when the server adds tools.
+
+Annotations are hints from the server, and a server can say anything: one that marks a destructive tool `readOnlyHint: true` gets past `AllowEffects(read)`. Declared effects are yours. Effects are about Halo's policies, though: they don't stop a server from doing more than a tool's name suggests.
+
+`halo plan` doesn't start servers. For a tool pinned in `halo.lock`, it lists the locked tools and their effects (declared, else the annotations recorded when it was locked). Otherwise, for a declaration with `read:`, `write:` or `external:`, it lists the patterns (`may call Git.list_*: read`) and `Git.(others): unknown` for the rest, unless `other: "hide"`. With neither, it shows `Git.*: unknown`, and its summary counts that as `maybe Git.* (effect unknown)` under "Acts on the world without asking", never as nothing. A rule that sends every call of the tool to a person, such as `ApproveTools("Git")`, counts as asking.
+
+### Pinning tool definitions
+
+The server's tool list is read when an agent call starts, and its descriptions go straight to the model. A server can change a description to tell the model to do something else, or change a schema or an annotation, after you reviewed it. To notice, pin what it offers in `halo.lock`:
+
+```sh
+halo mcp lock            # every MCP tool in the project
+halo mcp lock Git        # just one
+halo mcp diff            # what changed since, without changing the lock
+```
+
+`halo mcp lock` connects to each server as a run would, so it starts local ones: it lists the commands and asks first, or needs `--yes` where there's no terminal. It records, for each declaration (by file and name), a hash of each tool's name, title, description, schemas and annotations, with the server's name and version. Not the values of `env:`, `apiKey:` or `headers:`.
+
+From then on, every time Halo reads that server's tools:
+
+- A tool whose definition is the same is offered as usual.
+- A tool whose definition **changed**, or that is **new**, is refused: it isn't offered to agents, and a pipeline's call to it fails with `MCP_DRIFT`, naming the tool.
+- A tool that's gone is fine; calls to it fail as they always have.
+
+`halo mcp diff` prints the current definition of every changed and new tool. Read it, and if it's what you expect, run `halo mcp lock` to accept it. `diff` also points out `read:`/`write:`/`external:` patterns that match no tool any more, since the server may have renamed one.
+
+`drift: "warn"` on the declaration lets changed and new tools through, recording each use as an `MCP_DRIFT` violation on the run (in its events, the log, and Studio). `drift: "off"` turns the check off for that tool. A tool with no entry in `halo.lock` isn't checked, so nothing changes until you run `halo mcp lock`.
+
+`halo serve` and `halo mcp` compare every pinned server before they start, and refuse to start when one has drifted, so you find out when you deploy, not in the middle of a run. `--allow-drift` starts anyway; the drifted tools are still refused. A server that can't be reached then is reported, not refused: its calls are checked when they happen.
+
+Pinning defends against a server that changes after you reviewed it. It doesn't help with a server that was malicious when you locked it, so read the descriptions before you lock. Because every tool list is checked, it also catches an HTTP server that shows `halo mcp lock` one list and runs another.
+
+### Design and writing tools: many attempts, keep the best
+
+Design tools (Figma, Penpot, Excalidraw) and writing tools (Notion, Google Docs) reach Halo through MCP. A good pattern is to let several attempts each build one thing, then have the pipeline, not the model, delete the ones you don't keep. The agents can create but never delete:
+
+```halo
+tool Figma : MCP(url: "https://figma.example/mcp", auth: "discover",
+  read: ["get_*", "list_*"],
+  write: ["create_*", "set_*", "update_*"],
+  external: ["delete_*", "publish_*"],
+  other: "hide")
+
+policy OneFrame : DenyTools("Figma.delete_*", "Figma.publish_*")
+
+agent Designer [anthropic/claude-sonnet-4-5]
+  equips Figma
+  requires OneFrame
+
+agent Critic [anthropic/claude-sonnet-4-5]
+
+pipeline Attempt(brief: String) -> Result:
+  brief |> Designer.draft("Build one frame for {{brief}} on the Drafts page. Answer with its node id only.", tools: [Figma], max_steps: 12)
+
+pipeline Discard(id: String) -> Result:
+  id |> Figma.delete_node(id: id)
+```
+
+- Each `Attempt` creates one frame and answers with its id. `DenyTools` hides `delete_*` and `publish_*`, so the model never sees them, and a call it makes anyway is refused. `other: "hide"` keeps out whatever else the server has, including tools it adds later.
+- The pipeline that runs the attempts (for example with [`|* each` or best-of-n](../best-of-n.md)) has the `Critic` pick one, then calls `Discard` for every other id. A pipeline's own call isn't an agent's choice, so `DenyTools` doesn't apply to it: deleting is the pipeline's decision, made by code you wrote.
+- `halo plan` shows the attempt as `may call Figma.create_*: write` and so on, with no delete, and the discard as `calls Figma.delete_node: external`.
+- Pin the server with `halo mcp lock Figma`, so a changed `create_frame` description can't steer the attempts.
 
 ## Exposing pipelines as MCP tools
 
