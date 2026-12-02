@@ -97,6 +97,18 @@ export function inFiles(path: string, files: string[]): boolean {
   return files.some((f) => f === "." || path === f || path.startsWith(f + "/"));
 }
 
+/**
+ * Files that hold credentials (.env, keys, registry and git logins), never copied into a sandbox
+ * unless files: names them exactly. Templates such as .env.example are fine.
+ */
+export function credentialFile(path: string): boolean {
+  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+  if (/^\.env(\..+)?$/.test(name)) return !/\.(example|sample|template|dist|defaults?)$/.test(name);
+  if (/\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|gpg)$/.test(name)) return true;
+  if (/^id_(rsa|dsa|ecdsa|ed25519)(_sk)?$/.test(name)) return true;
+  return [".npmrc", ".yarnrc.yml", ".pypirc", ".netrc", ".git-credentials", ".dockercfg", "credentials", "credentials.json", "service-account.json", ".htpasswd"].includes(name);
+}
+
 /** What `Require(...)` can check. Anything else (e.g. Require(Approver)) needs a judge and is not enforced. */
 export const REQUIRE_CHECKS = ["JSON", "XML", "Citation"] as const;
 
