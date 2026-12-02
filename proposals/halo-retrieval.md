@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Nothing here is built. |
+| Status | Draft proposal, partly built. Rollout step 1 is built, and the parts of steps 2 and 4 listed under [What is built](#what-is-built). Everything else here is still a proposal. |
 | Date | 17 November 2026 |
 | Builds on | `VectorStore`, `Documents`, embeddings and pgvector, `equips` context, pipelines calling pipelines, policies, `halo plan` / `replay` / `compare` / `evolve`, the scopes proposal |
 
@@ -385,12 +385,42 @@ After a few weeks of normal use, the team has a test set they never wrote, a rec
 
 The grammar doesn't change: `Index(...)` is a `storeDecl`, `equips` already takes identifiers, `about:` and `edited:` are named arguments, and every new call is a `callExpr`.
 
+## What is built
+
+This is what exists on the branch that implements the first rollout steps, how it differs from the design above, and what does not exist yet. User-facing documentation is [`docs/stdlib/retrieval.md`](../docs/stdlib/retrieval.md); the example is [`examples/patterns/hybrid-retrieval.halo`](../examples/patterns/hybrid-retrieval.halo).
+
+**Built**
+
+- **Step 1.** `Passage` as a built-in type (checked as an object with `id` and `text`; outside objects with `text` or a string `content` are coerced). `Documents.chunk` with `by:` `"tokens"`, `"sentences"`, `"headings"` and `"lines"`, `size:`, `overlap:` and `unit:`. Every passage's text is exactly `text.slice(span.start, span.end)`, which is what makes citations by span possible (fuzz-tested). `System.Fuse` (`rrf`, `max`), `System.Pack`. `VectorStore.upsert` with `key:` replaces on the local store.
+- **Step 2, in part.** `store X : Index(...)` on SQLite: `ingest` (incremental by content hash, replaced in one transaction after embedding), `search` in `dense`, `lexical` (BM25) and `hybrid` (RRF) modes with tag filters applied inside both retrievers, `forget`, `docs`, `count`, recipe versions with `versions` and `prune`. Hashed vectors by default; `embeddings:` as for `VectorStore`.
+- **Step 4, in part.** `Rerank` for Cohere, Voyage, Jina and any server with a `/rerank` endpoint. `Index.expand` (`neighbors:`, `to: "section"`, `to: "doc"`), merging overlapping windows.
+- **Plan and test.** `halo plan` says what an `Index` call embeds and where, and that `Rerank` sends text to a host. Both tools are mockable like any tool, and `"live"` mocks run the index for real, offline. A retrieval-quality fixture shows hybrid beating vector-only and lexical-only on a crafted corpus.
+
+**Where it differs from the design**
+
+- **BM25 is in memory, not FTS5.** The lexical index is built from the stored passages on the first search after a change (the same way the dense matrix is) and is rebuilt when another process writes. That keeps ranking deterministic and independent of how SQLite was compiled, at the cost of building it again after each write. It is fine to roughly 100,000 passages; past that, the Postgres backend (not built) is the plan.
+- **Its own file.** Indexes live in `.halo/index.sqlite` (`indexPath` in `RuntimeConfig`), in `idx_versions`, `idx_docs` and `idx_passages`, with `PRAGMA user_version = 1`; a file from a newer Halo is refused. `.halo/vectors.sqlite` and the pgvector table are untouched, so there is nothing to migrate.
+- **Recipe versions are by hash and kept side by side**, as designed, but the declaration alone decides which is searched; there is no `halo index` command yet, only the `versions` and `prune` methods.
+- **`System.Rescore` is new.** The proposal's `Rerank(agent: Grader)` is replaced for now by a smaller primitive: any agent or pipeline produces scores, and `System.Rescore(passages, scores: ..., keep: n)` applies them and sets `scores.rerank`. `Rerank(agent:)` can be built on it.
+- **`unit: "chars"`** exists (an open question below asked for it), and `size:` defaults to 256 estimated tokens.
+- **`min_score` on a hybrid search compares against the RRF score**, which is at most about 2/(k+1). Gate on a re-ranker's score instead.
+- **`ingest` takes text, not paths.** `Documents.extract` reads the file; `Index.ingest` takes its result.
+- **Migration.** `upsert` with `key:` changes what an existing call does, so it ships with a migration tagged 1.13.0 (`vectorstore-upsert-key`). It does nothing until the version is bumped to 1.13.0, since migrations from a newer Halo are skipped.
+
+**Not built yet**
+
+- Chunking by PDF page or CSV/JSON record (`Documents.extract` doesn't keep page boundaries); `sync` over a folder; `represent` and several representations per passage; `parents:`.
+- Rollout step 3 in full: `equips` of a retriever pipeline or an `Index` (equipping an `Index` adds no context yet), numbered passages, citations, per-passage policy checks, `redact:` at ingest, abstention on a halted retriever.
+- Embedding and re-ranking costs in `context.meta`, `MaxSpend` and plan's totals (plan notes say they aren't counted).
+- `Rerank(agent:)`; `halo index`; `Index` on Postgres; `registerIndexBackend`; `VectorStore.upsert` with `key:` on Postgres (it adds there).
+- Steps 5 to 7: recorded passages in `replay`, `compare` and `evolve` knobs, `--golden`, scopes' `tags`, and the whole feedback loop.
+
 ## Rollout
 
-1. **`Passage`, `Documents.chunk`, `System.Fuse`, `System.Pack`.** Pure and offline. Useful with `VectorStore` straight away. Fix `upsert`.
-2. **`Index` on SQLite.** `ingest`, `sync`, `forget`, `search` (dense, FTS5 lexical, hybrid), recipe versions, `halo index`. Count embedding costs.
+1. **`Passage`, `Documents.chunk`, `System.Fuse`, `System.Pack`.** Pure and offline. Useful with `VectorStore` straight away. Fix `upsert`. *(Built; see above.)*
+2. **`Index` on SQLite.** `ingest`, `sync`, `forget`, `search` (dense, FTS5 lexical, hybrid), recipe versions, `halo index`. Count embedding costs. *(Partly built: no `sync`, `halo index` or cost counting; lexical is in-memory BM25.)*
 3. **Retrievers in `equips`.** Numbered passages, citations, per-passage policies, abstention on a halted retriever.
-4. **`Rerank`, `represent`, `expand`.** Cohere, Voyage, Jina, any `/rerank` server, and `agent:`.
+4. **`Rerank`, `represent`, `expand`.** Cohere, Voyage, Jina, any `/rerank` server, and `agent:`. *(Partly built: `Rerank` over HTTP and `expand`; `System.Rescore` stands in for `agent:`; no `represent`.)*
 5. **The loop.** Retrieval in `plan`, recorded passages in `replay`, recipe builds in `compare`, recipe knobs and `ingestBudget` in `evolve`, `--golden` in `halo test`, `tags` in scopes.
 6. **The feedback loop.** Passages recorded per agent call, `about:` and `edited:` on `yield`, the label store, `halo labels` (`review`, `gaps`, `export`), `--golden labels`. Migrate the support-inbox blueprint to use it.
 7. **Postgres parity, `registerIndexBackend`,** and a worked example of a LlamaIndex graph retriever over MCP, plus a docs page, "Halo and RAG frameworks", saying plainly what to use each for.

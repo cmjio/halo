@@ -50,6 +50,10 @@ store Memory : VectorStore(url: Env.DATABASE_URL, embeddings: "openai/text-embed
 
 On first use Halo runs `CREATE EXTENSION IF NOT EXISTS vector`, so the role needs that permission, or the extension must already be installed. It then creates the table, and an HNSW cosine index for each vector size it sees. Sizes up to 2,000 dims are indexed as `vector`, sizes up to 4,000 as `halfvec` (pgvector 0.7 or later). Larger vectors are searched without an index. Many stores and namespaces can share one table. Hashed vectors work here too: leave out `embeddings:`. HNSW search is approximate. With narrow `tags:` filters, it can return fewer than `limit` hits.
 
+## Index
+
+`Index` stores (see [Retrieval](./retrieval.md)) take the same `embeddings:`, `dimensions:`, `apiKey:` and `embeddingsUrl:`. They don't fail with `VECTOR_MODEL_MISMATCH` when the model changes: the model is part of the index's recipe, so a new model builds a new version beside the old one.
+
 ## Cost
 
 Each `log` embeds one text, and each `search` embeds its query unless it's cached. That includes the automatic search when an agent `equips` the store, which runs on every call to that agent. Embedding models are cheap: `text-embedding-3-small` costs about $0.02 per million tokens. But a busy agent still makes a network round trip per call. Ollama runs locally, with no cost and no key. Embedding costs are not counted in Halo's cost tracking.

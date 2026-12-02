@@ -219,6 +219,7 @@ Register an `onInterrupt` / `onListen` handler to answer humans and events in-pr
 | `REST(url)` / `GET` | `Tool.method(...)` sends a GET to `url/method` (or `path:`; `Tool.get()` calls `url` itself), named args as query params |
 | `POST(url)` | Named args as a JSON body. Only what you pass is sent |
 | `VectorStore(namespace: "x")` | Local vector store in `.halo/vectors.sqlite`: `log`, `search` (filter with `tags:` and `exclude_tags:`, `order: "recent"` for newest first), `delete`, `count`. Lexical (hashed) embeddings, no network |
+| `Index(chunk: "headings", size: 800)` | Documents cut into passages with source positions, kept with BM25 and vectors in `.halo/index.sqlite`: `ingest`, `search` (`mode: "hybrid"`, `"dense"` or `"lexical"`), `expand`, `forget`. With `Documents.chunk`, `Rerank(...)` and `System.Fuse`/`Pack`/`Rescore` (see [Retrieval](docs/stdlib/retrieval.md)) |
 | `File(path, keep: 10)` | Text entries in a JSON file: `read`, `append`, `clear`. Equipped by an agent, it's that agent's chat history |
 | `PostgreSQL(url)` / `SQL` | `query(sql: "...", params: [...])` via `Bun.SQL`; read-only unless `readOnly: false` |
 | `Bash()` | `run(command: "...")` → `{stdout, stderr, exitCode}`. Values inserted with `{{...}}` are shell-quoted |

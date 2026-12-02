@@ -14,6 +14,8 @@ Declare a tool with `tool Name : Provider(args)`. A pipeline can call it directl
 | `Chrome` | A headless browser tab that runs JavaScript, clicks and types (see [Chrome](./chrome.md)) |
 | `File` | JSON-file history or notes (see [Stores](./stores.md)) |
 | `VectorStore` | Searchable memory, with hashed or model embeddings, in SQLite or Postgres (see [Stores](./stores.md) and [Embeddings](./embeddings.md)) |
+| `Index` | Documents cut into passages with positions, searched by BM25, by meaning, or both fused (see [Retrieval](./retrieval.md)) |
+| `Rerank` | Re-scores passages against a query with Cohere, Voyage, Jina or any `/rerank` server (see [Retrieval](./retrieval.md#re-ranking)) |
 | `Workspace` | Read, search and edit files in one folder (see [Local Tools](./local-tools.md)) |
 | `KV` | A key-value store in a local SQLite file (see [Local Tools](./local-tools.md)) |
 | `SQLite` | A SQLite database file in the project: parameterised reads and writes, read-only by default (see [SQLite](./sqlite.md)) |
@@ -345,6 +347,9 @@ pipeline Sync(note: String) -> Result:
 | `System.Sleep(2s)` | Waits. |
 | `System.Fail("msg")` | Fails the run with a `HaloError`. |
 | `System.Pick(value?, fields: [...], maxChars: n)` | Keeps only these dotted fields of an object or of each list item, and clips long strings. |
+| `System.Fuse(lists?, method: "rrf", k: 60, limit: n)` | Merges ranked lists of passages into one, de-duplicated. See [Retrieval](./retrieval.md#system-fuse-system-pack-system-rescore). |
+| `System.Pack(passages?, budget: n)` | Keeps passages while they fit a token budget. |
+| `System.Rescore(passages?, scores: [...], keep: n)` | Applies a re-ranker's scores to passages and keeps the best. |
 | `System.Value(x)` | Makes `x` the flowing value, e.g. to end a pipeline with a result bound earlier: `\|> System.Value(context.data.review)`. |
 | `System.Item(list?, index: n)` | Item `n` (from 0) of a list, or of the flowing value, e.g. the attempt a picker chose: `\|> System.Item(context.data.attempts, index: context.data.best.index)`. A whole number written as text counts; a missing, negative or out-of-range index fails the run. See [Best of N](../guide/best-of-n.md#beyond-code). |
 | `System.Publish/Distribute/ResolveIncident/TriggerWebhook/Notify(...)` | Sends the call to `onSystemEvent`, or logs it when no handler is set. |
