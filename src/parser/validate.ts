@@ -48,6 +48,7 @@ import { patternProblem, patternWarning } from "../runtime/command-rules.js";
 import { backendOf } from "../runtime/providers/remote-target.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "./sql.js";
 import { parseCondition, render } from "./index.js";
+import { pausePath } from "./pauses.js";
 import { splitToolPath } from "../linker/names.js";
 import { WALLET_PATTERN, walletItemProblems, walletNames, walletUnsafeTool } from "../runtime/wallet-rules.js";
 import { KEY_ENV_PREFIX, KEY_SETTINGS, keyDeclProblems, keyEnvName } from "../runtime/key-rules.js";
@@ -171,6 +172,7 @@ class Validator {
     for (const s of this.ast.pipelines) this.checkPipeline(s);
     this.checkPrivate();
     this.checkWallet();
+    this.checkPauses();
     this.checkInvokerStarts();
     const seen = new Set<string>();
     this.diags = this.diags.filter((d) => {
@@ -188,6 +190,34 @@ class Validator {
       // An imported file's pipelines are named by the linker (pkg#File/Name): only a local one is checked.
       if (p.name.includes("#")) continue;
       this.add("warning", `Pipeline "${p.name}" is @private and nothing in this file calls it, so it can never run`, p.loc);
+    }
+  }
+
+  /**
+   * A pipeline called from another can't pause. An approval an agent's policy wants in there can only
+   * be answered at once (runtime.onInterrupt, halo run in a terminal); elsewhere (halo serve, halo mcp,
+   * halo run without a terminal) it fails the run with APPROVAL_NEEDED. An approval in a top-level
+   * stage, or a fan-out, each or branch arm whose branch is the agent, can pause: no warning.
+   * (A `|! yield` or `~> listen` in a called pipeline has the same limit; it isn't flagged here.)
+   */
+  private checkPauses() {
+    for (const s of this.ast.pipelines) {
+      const warned = new Set<string>();
+      for (const st of s.pipeline) {
+        for (const c of stageCalls(st)) {
+          const isPipeline = !c.method || (c.implicit && !this.agents.has(c.callee) && this.pipelines.has(c.callee));
+          if (!isPipeline || warned.has(c.callee) || !this.pipelines.has(c.callee)) continue;
+          const path = pausePath(this.ast, c.callee, { approvalsOnly: true });
+          if (!path) continue;
+          warned.add(c.callee);
+          this.add(
+            "warning",
+            `Pipeline "${s.name}" calls ${c.callee}, which can stop for a person's approval (${path}), but a called pipeline can't pause: it works only where Halo can ask at once (halo run in a terminal, or runtime.onInterrupt), and fails with APPROVAL_NEEDED under halo serve, halo mcp, or halo run without a terminal. Call the agent from this pipeline instead (a top-level stage, a fan-out or each branch, or a branch arm can pause)`,
+            c.loc ?? st.loc,
+            c.callee,
+          );
+        }
+      }
     }
   }
 

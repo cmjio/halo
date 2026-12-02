@@ -666,6 +666,31 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "branch-approvals-pause",
+    since: "1.13.0",
+    title: "An approval in a fan-out, each or branch arm pauses the run instead of failing it",
+    detail:
+      "An agent called as a branch of a top-level |* { ... } or |* each, or as a top-level branch arm, whose policy asks for approval (ApproveTools, ApproveEffects) used to fail with APPROVAL_NEEDED when nothing could ask at once (halo serve, halo mcp, halo run without a terminal). Now the run pauses until a person answers; the other branches finish first, and only the waiting branch continues. A run that failed before now waits. With onInterrupt or halo run in a terminal, nothing changes. A pipeline called from another still can't pause: halo validate now warns where a called pipeline's agent asks for approval, so halo validate --strict fails there until the agent is called from the calling pipeline instead.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const policies = new Map(file.ast.policies.map((p) => [p.name, p]));
+        const asks = new Set(file.ast.agents.filter((a) => (a.requires ?? []).some((p) => (policies.get(p)?.rules ?? []).some((r) => r.name === "ApproveTools" || r.name === "ApproveEffects"))).map((a) => a.name));
+        for (const p of file.ast.pipelines) {
+          for (const st of p.pipeline) {
+            const calls = st.kind === "fanout" ? st.stages : st.kind === "each" ? [st.call] : st.kind === "branch" ? st.arms.map((a) => a.call) : [];
+            const hit = calls.find((c) => c.method && asks.has(c.callee));
+            if (hit) out.push({ file: file.path, line: hit.loc?.line ?? st.loc?.line, message: `${p.name}: ${hit.callee}.${hit.method} in a ${st.kind === "fanout" ? "fan-out" : st.kind === "each" ? "|* each" : "branch arm"} now pauses for approval instead of failing when nothing can ask at once` });
+          }
+        }
+        for (const d of validate(file.ast)) {
+          if (d.severity === "warning" && d.message.includes("can stop for a person's approval")) out.push({ file: file.path, line: d.line, message: d.message });
+        }
+      }
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {
