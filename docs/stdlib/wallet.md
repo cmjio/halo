@@ -44,6 +44,8 @@ What happens after typing depends on the item:
 
 The red-team reviews behind this design, and every attack tried, are in `proposals/halo-wallet.md`.
 
+For a key that signs but is never shown, see [Keys](./keys.md); it reads the same sources.
+
 ## `Vault`
 
 Each `Vault` declaration is one item.

@@ -98,6 +98,7 @@ export default defineConfig({
           { text: 'Built-in Tools', link: '/stdlib/tools' },
           { text: 'Chrome', link: '/stdlib/chrome' },
           { text: 'The Wallet', link: '/stdlib/wallet' },
+          { text: 'Keys', link: '/stdlib/keys' },
           { text: 'Local Tools', link: '/stdlib/local-tools' },
           { text: 'SQLite', link: '/stdlib/sqlite' },
           { text: 'Utility Tools', link: '/stdlib/utility-tools' },
