@@ -298,7 +298,7 @@ One JSON line per decision, in `~/.local/state/halo/guard/<config-id>/audit-<dat
 
 ### 9. The hook for `halo tighten`
 
-`mode: "observe"` (or `halo guard --learn`) runs every check and records what it *would* have done, `decision: "observed"` with `would: "refused" | "approve" | …`, and blocks nothing. That's the input [proposals/learn-policy.md](learn-policy.md) (being written in parallel) consumes. The fields it may rely on, frozen at `v: 1`:
+`mode: "observe"` (or `halo guard --learn`) runs every check and records what it *would* have done (`decision: "would_refuse"`, or `allowed` with `wouldAsk`, §8), and blocks nothing. That's the input [proposals/learn-policy.md](learn-policy.md) (being written in parallel) consumes. The fields it may rely on, frozen at `v: 1`:
 
 | Field | Why a suggester needs it |
 |---|---|
@@ -306,7 +306,7 @@ One JSON line per decision, in `~/.local/state/halo/guard/<config-id>/audit-<dat
 | `target`, `method`, `effect`, `effectFrom` (`declared` / `annotations` / `unknown`), `annotations` (on the first call per tool) | Propose `read:`/`write:`/`external:` and `other: "hide"` |
 | `args.shape` (name → JSON type, nested two levels), `args.bytes`, `args.sha256` | Propose `Locked` for arguments never used, size limits |
 | `args.hints` (learn mode only): URL hosts, first two path segments, enum candidates (strings ≤ 32 characters, no detector hit, field name not secret-like), at most 20 per field | Propose `Match`, `Fixed`, `DenyArgs`, `elicit_hosts:` |
-| `decision`, `would`, `rule`, `approval.via`, `approval.waitedMs` | Find rules that never fire or always do |
+| `decision` (including `would_refuse`), `wouldAsk`, `rule`, `approval.via`, `approval.waitedMs` | Find rules that never fire or always do |
 | `result.bytes`, `result.redacted`, `result.withheld`, `result.media`, `result.isError` | Propose `Redact`, `AllowMedia`, size caps |
 | `at`, `session`, `client.name`, `ms` | Rates for `MaxCalls`; per-client differences |
 
