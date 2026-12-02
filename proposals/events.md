@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Nothing here is built. |
+| Status | Draft proposal, reviewed (security and distributed systems, 2 December 2026; see [Review: claims checked](#review-claims-checked)). Nothing here is built. |
 | Date | 2 December 2026 |
 | Builds on | `RuntimeEvent`, `HaloRuntime.emit` / `displayEvent` / `stream()` / `stop()` / `extendBudget()` / `resumePaused()` (`src/runtime/runtime.ts`), `SecretRegistry` and `maskDeep` (`src/runtime/secret-mask.ts`), `Guard.forLog` (`src/runtime/policies.ts`), `SqliteTelemetry` (`src/runtime/telemetry.ts`), `signBody` / `SIGNATURE_HEADER` (`src/runtime/signing.ts`), `halo serve`'s `onEvent`, `identify`, `mayAct`, `foreign`, `sign`, `resume`, `callback` and `RunCallback` (`src/serve/server.ts`), Studio's `RunView` polling (`studio/src/RunView.tsx`), [fan-out approvals](fanout-approvals.md) |
 
@@ -514,7 +514,10 @@ Each step adds its `halo.json` keys (`stream.keep`, `stream.origins`, `stream.si
 - **Should `summary` include the pause's `current` value for everyone who may see the run?** The approval page shows it to whoever holds the link. Recommendation: only to those who may answer (full detail, or a ticket with `answer`); watchers get the message and request.
 - **`run.failed` with a `reason`, or `run.stopped` and `run.cancelled` as their own types?** Separate types are easier to filter. Recommendation: keep `run.failed` + `reason`, because `notify.webhook` already sends `run.failed` for stopped runs and receivers handle it.
 - **Reverse-DNS types.** CloudEvents says `type` should be prefixed with a reverse-DNS name. Recommendation: `com.halolang.` in CloudEvents form, short names everywhere else, as designed. The alternative, short names in CloudEvents too, saves bytes but breaks the convention brokers expect.
-- **Should tickets be single-use across servers?** It needs shared state (the spent list in the state folder, like `connect/used.json`). Recommendation: per process now; move it to the folder if several servers on one folder becomes common.
+- **Who sees a pause they may answer but don't own?** cards.md's `cards.approvers` lets bob answer `Deploy` pauses in alice's runs and in `service` runs; this proposal's owner filter shows him none of them, so the PWA inbox (E4) would be empty. Recommendation: one hook, `mayAnswer(caller, run)` (owner, admin, or an approver of the pipeline), used by every answer path; an approver who isn't the owner or an admin sees only `run.paused` and `pause.answered` at `summary` for those runs, on `/api/events` and a per-run stream limited to those two types, and nothing else of the run.
+- **How long may a ticket's answer right last?** A minute is too short for a person; links have no expiry at all today. Recommendation: `answerUntil` 24 h by default, at most 7 days, always ended by the pause ending.
+- **Ship `binary` mode in step 8?** It needs the `v2` signature and header encoding to be safe. Recommendation: `structured` only in step 8; `binary` when a consumer asks, with both.
+- Settled in review: tickets are single-use across servers on one folder from the start (a spent list in the folder, the store cards.md builds), because a restart within the minute would otherwise let a ticket be replayed.
 - **Should the log keep `full` or `summary`?** Keeping `full` lets a token holder replay prompts and outputs, and means `events.db` holds what telemetry holds today. Recommendation: `full`, masked, `0600`, with `stream.keep.detail: "summary"` (proposed) for operators who want the log to hold less.
 - **Should an API caller be able to register a sink?** Useful for SaaS integrations, but it is SSRF and per-owner filtering on the egress path. Recommendation: no, until sinks have owners and use `discoveryGuard`'s private-address checks.
 
@@ -525,6 +528,47 @@ Each step adds its `halo.json` keys (`stream.keep`, `stream.origins`, `stream.si
 - **NATS, Redis, MQTT transports, and ingress triggers.** Only the interface and the bounds are here.
 - **A shared log across machines.** Several servers on separate folders see only their own runs.
 - **Cloud sandboxes of a cancelled paused run.** `suspendRemoteSessions` leaves E2B and Daytona sandboxes up during a pause; a cancel from another process can't reach them, and they run until their own timeout.
-- **Revoking a ticket** before its minute is up. Short expiry is the only revocation.
+- **Revoking a ticket** before `streamUntil` or `answerUntil`. Expiry is the only limit; the blunt revocation is changing the signing key (the serve token, or `serve-secret`), which also ends every approval link.
 - **The `/mcp` endpoint's own streaming** ([mcp.md section 8](mcp.md#8-server-side-streaming-of-long-runs-and-pauses)) could reuse the log's `seq` for its `Last-Event-ID`; left to that proposal.
 - **`halo chat`**, which needs only `input` from this proposal and a pipeline shape for chats.
+
+## Review: claims checked
+
+A security and distributed-systems review (2 December 2026) re-read every statement about current behaviour against `origin/main` (1.13.0-next.1) and ran throwaway scripts in `/tmp` (Bun 1.4.5, port 7711, nothing committed). Corrections are already in the text above.
+
+| Claim | Checked in | Verdict |
+|---|---|---|
+| `RuntimeEvent` has the 21 variants listed | `runtime.ts`, the union after `FileRunStore` | Correct |
+| `emit` applies display names, then `onEvent`, then listeners, synchronously | `HaloRuntime.emit`, `displayEvent` | Correct (names only when the program has any). Added: no `try`, so an `onEvent` exception reaches the run |
+| `stream()` is the only streaming API, ends with `done` or `error` | `HaloRuntime.stream` | Correct |
+| `token` is emitted once, after the call, and duplicates `llm.output`; adapters don't stream | the agent call path (`emit` of `token` / `llm`), `adapter.ts` `stream` | Correct |
+| `run start` on every `runTop` entry, nothing marks a resume | `runTop` and its seven callers | Correct. Added: a resumed yield's `stage` `end` comes before it |
+| `paused` emitted after the snapshot is saved, without id, message or branches | `executePipeline` | Correct |
+| Approval message `forLog`'d and clipped to 2000; `named.args` raw to `onInterrupt`; `Pause` keeps three fields | `approval`, `class Pause` | Correct |
+| `envSecrets` masks tool results and errors, LLM HTTP errors, `RemoteAudit` | `unechoed`, the LLM error path, `remote` audit | Correct for those cells; the "not applied to" cells were sampled, not traced one by one |
+| `forLog` covers `llm.output`, `token`, `agent_tool.args`, `shadow.output` | the agent call path | Correct for `llm` and `token`; others not traced |
+| `RecordedCall`s unredacted, never events; `WalletEvent` holds no value | `RuntimeConfig.recorder` doc, `tools.ts` `WalletEvent` | Correct (`chain` URLs may carry query strings: `full` only, as designed) |
+| One runtime per served file, plus dry-run runtimes; one `SecretRegistry` each | `startServer` file loop, `runtimeFor`, `envSecrets` | Correct |
+| Telemetry keeps 7 of 21 variants, cuts at 32,000, masks nothing, keeps 100 runs, global ids | `telemetry.ts` | Correct (the cut applies once a row's payload passes 64,000) |
+| No SSE or WebSocket in serve; only the MCP client parses SSE | grep | Correct |
+| `onEvent`: telemetry, forward, `announcePause`, mirror | `startServer` | Correct |
+| `identify`: header only; no token and no users means operator, on loopback | `identify`, the start-up refusal | Correct (loopback is enforced at start; package mode gates `/api` first) |
+| Owners, `runOwner` + `mayAct` (404 / 403), `listRuns` by owner | `startOnce`, the run-route guard | Correct |
+| `foreign`: Host allowlist, loopback or `publicUrl` origins, no CORS | `foreign` | Correct but incomplete: any loopback **port** passes (checked live); amended |
+| Link HMAC and labels; connect links with expiry and spent list | `sign`, `signConnect`, `usedFile` | Correct |
+| A wallet pause can't be answered by a Slack button | `slackAction`, `announcePause` | **Wrong**: no `walletPause` check on the Slack path (read, not run); corrected |
+| `/stop` only for running runs (409 for paused); `/budget` running or paused; `/signal` has no `pauseId` | control and signal routes | Correct. Added: an empty `/signal` approves; paused `/budget` is outside `take` (race reproduced) |
+| `RunCallback`: headers, random `Halo-Delivery`, 2 s / 10 s / 60 s from memory, no dead letter | `callback`, `serving.md` | Correct. Added: `approveUrl` and unmasked `output` in the body; redirects followed |
+| `scheduler.lock`, `take` by rename, `resume` pulls from the store, mirror for one server, Fly `--ha=false` | `startServer`, `FileRunStore.take`, `resume`, `state-mirror.ts`, `deploy/cli.ts` | Correct. Added: the mirror copies every `*.db` |
+| Studio's polling intervals and token storage | `RunView.tsx`, `App.tsx`, `api.ts` | Correct |
+| No `halo attach`, `--follow`, `halo chat`, or HTTP client export | `package.json` exports, `cli.ts` | Correct |
+| `discardSnapshots` doesn't exist | grep | Correct |
+| Cloud sandboxes stay up through a pause | `suspendRemoteSessions` comment | Not traced; unverified |
+| Spike: a quiet SSE stream survives the 10 s `idleTimeout` without `server.timeout(req, 0)` | re-run, three stream kinds | **Wrong**: cut when it is the only request; corrected |
+| Spike: WebSocket origin refusal, ticket subprotocol, 1009 on 70 KB, silent drops under backpressure | not re-run | Unverified here; consistent with Bun's documented `send()` results |
+| Catalogue: `policy.violation` carries `corrected` / `escalated` | `meta.violations` updates | **Wrong**: set after the event; corrected |
+| Every event type carries a pipeline | the union | **Wrong** for 5 variants; amended |
+| `maskDeep`: event values are plain JSON | `maskDeep`, a script | Unverifiable in general, and instances pass unmasked (checked); design changed to normalise first |
+| Serve adds its tokens to the registry | `SecretRegistry.add` | Would silently skip short ones (checked); amended |
+| Sinks: "no SSRF through them" | a script | **Wrong** in part: redirects are followed with body and signature; corrected |
+| `seq` by `MAX(seq) + 1` per insert is correct across processes | a two-process script | Correct numbering, but 83 % `SQLITE_BUSY` without `busy_timeout`, 438 ms stalls with it; design changed |
