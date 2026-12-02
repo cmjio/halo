@@ -336,3 +336,29 @@ pipeline P(x: String) -> Result:
     expect(mail.automatic).toBe(false);
   });
 });
+
+describe("1.13.0", () => {
+  test("VectorStore.upsert calls that pass key: are listed: they replace now", async () => {
+    const dir = project({
+      "kb.halo": `store Notes : VectorStore(namespace: "n")
+store Other : File(".halo/chat.json")
+pipeline A(x: String) -> Result:
+  x |> Notes.upsert(key: "a", source: "t")
+pipeline B(x: String) -> Result:
+  x |> Notes.upsert(source: "key: nothing here", tags: ["key: x"])
+pipeline C(x: String) -> Result:
+  x |> Notes.upsert(content: x, tags: ["a", "b"], key: "b")
+pipeline D(x: String) -> Result:
+  x |> Notes.log(key: "c")
+`,
+      "halo.json": JSON.stringify({ halo: "^1.12.0" }),
+    });
+    const report = await migrateProject(dir, { haloVersion: "1.13.0" });
+    const r = report.results.find((x) => x.id === "vectorstore-upsert-key")!;
+    expect(r.automatic).toBe(false);
+    expect(r.findings.map((f) => f.line)).toEqual([4, 8]);
+    expect(r.findings[0]!.message).toContain("Notes.upsert passes key:");
+    // A Halo that hasn't made the change yet doesn't report it.
+    expect((await migrateProject(dir, { from: "1.0.0", haloVersion: "1.12.0" })).results.map((x) => x.id)).not.toContain("vectorstore-upsert-key");
+  });
+});
