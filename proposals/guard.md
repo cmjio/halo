@@ -23,7 +23,7 @@ graph TD
     G -.->|approval| P[person: elicitation in the IDE, or halo guard approve]
 ```
 
-You replace one line in the IDE's MCP config. From then on every tool the IDE sees has been filtered and pinned, every call has been checked and recorded, every result has been masked and screened, and the upstream's OAuth tokens stay with Halo.
+You replace one line in the IDE's MCP config. From then on every tool the IDE sees has been pinned and screened (and filtered, if you wrote a policy), every call has been checked and recorded, every result has been masked, and the upstream's OAuth tokens stay with Halo.
 
 The claim it makes is deliberately narrow: **guard controls the MCP channel between one client and the servers behind it.** It does not control the agent's built-in shell, file and web tools, or what an upstream server process does on your machine. `halo guard doctor` says which is which, per IDE.
 
@@ -103,7 +103,7 @@ tool Git : MCP("npx -y @modelcontextprotocol/server-github", env: ["GITHUB_TOKEN
   & Fixed("owner", "acme")                 // every call is about acme's repos; the model isn't shown owner
 
 policy Guard   : AllowEffects(read, write, external) & ApproveEffects(external)
-               & DenyArgs("Git.*", "body", "(?i)curl\\s+http")
+               & DenyArgs("Git.*", "body", "curl\\s+http")   // DenyArgs already ignores case
 policy Hygiene : Redact(APIKey) & Block(PromptInjection) & MaxCalls("Git.create_*", 20, "1h")
 ```
 
@@ -200,8 +200,8 @@ Two changes to `mcp.ts` make this possible, both small: an `onServerRequest` hoo
 
 A stdio guard is a child of the IDE, with no terminal. The IDE's call simply waits on guard, so there is no run to pause: guard holds the call and asks. In order:
 
-1. **Elicitation**, if the IDE declared `elicitation` in `initialize`. Guard sends `elicitation/create` (form mode) to the IDE: message `Halo guard: allow github.merge_pull_request? Policy Guard (ApproveEffects external).` plus the arguments as `forLog` shows them (redacted, clipped to 2000 characters), and a schema with one enum field, `decision: ["Allow once", "Deny"]`. `accept` with "Allow once" forwards the call; anything else refuses it. Verified: Claude Code declares `elicitation: { form, url }` for configured stdio and HTTP servers, and doesn't move a call to the background while its elicitation dialog is open. Cursor's docs list elicitation as supported. Zed's docs say it supports tools and prompts only.
-2. **Out of band**, opt-in (`approve: "terminal"` on the guard file's `tool`, or `--approve terminal`). The request goes to a queue in the user's state folder (0600). A person runs `halo guard pending` / `halo guard approve <id>` in a terminal; `approve` reads its answer from `/dev/tty` and refuses to run without one. Guard also writes one line to stderr, which IDEs show in their MCP logs. Later, a [decision card](cards.md) or a `halo serve` approval link (`linkFor`) can render the same request.
+1. **Elicitation**, if the IDE declared `elicitation` in `initialize`. Guard sends `elicitation/create` (form mode) to the IDE: message `Halo guard: allow github.merge_pull_request? Policy Guard (ApproveEffects external).` plus the arguments as `forLog` shows them (redacted, clipped to 2000 characters), and a schema with one enum field, `decision: ["Allow once", "Deny"]`. `accept` with "Allow once" forwards the call; anything else refuses it. Verified: Claude Code (v2.1.287+) declares `elicitation: { form, url }` to the stdio and HTTP servers in a user's configuration, and doesn't move a call to the background while its elicitation dialog is open. Cursor's docs list elicitation as supported. Zed's docs say it supports tools and prompts only.
+2. **Out of band**, opt-in (`approve: "terminal"` on the guard file's `tool`, or `--approve terminal`). The request goes to a queue in the user's state folder (0600). A person runs `halo guard pending` / `halo guard approve <id>` in a terminal; `approve` reads its answer from `/dev/tty` and refuses to run without one. Guard also writes one line to stderr, which IDEs show in their MCP logs. Later, a decision card ([cards.md](cards.md), being written in parallel) or a `halo serve` approval link (`linkFor`) can render the same request.
 3. **Otherwise refuse** (fail closed), with `isError` text that says a person must approve and that this client can't ask. The text sent to the model never names the approve command: an agent with a shell would run it.
 
 Every request has a key, `tool:<target>:<sha256(args)[0:16]>` as in `HaloRuntime.approval`, and an answer releases only that exact call. `approve_ms` (5 minutes) then refuses. A cancel from the IDE withdraws it. "Allow for this session" is not offered in v1: one click that approves every later merge is what approval fatigue turns into.
@@ -234,7 +234,7 @@ In this order, per result (also `resources/read` contents and `prompts/get` mess
 - **One guard per server is the default** for stdio. IDEs already namespace per server (Claude Code: `mcp__<server>__<tool>`), approvals and logs read naturally, and one crash takes down one server.
 - **Aggregation** (`halo guard guard.halo` with several tools, or `guard serve`) prefixes names: `Git__list_issues`. Guard refuses to start if two prefixed names collide or one exceeds 64 characters, because clients cut or drop long names (Claude Code drops a full name over 128).
 - **Lifetime** comes from `McpClient` unchanged: process groups, backoff and `MCP_CRASHING`, `start_ms`. Defaults differ under guard: `idle_ms: 0` in stdio mode (the IDE owns the lifetime; an idle restart would lose server state), 10 minutes under `guard serve`; `timeout_ms` 10 minutes and `max_ms` 2 hours, because the IDE has its own limits and its own cancel (Claude Code: 30-minute idle window for stdio servers).
-- **Shutdown inside the IDE's grace.** Claude Code stops a stdio server with `SIGINT`, `SIGTERM` 100 ms later, `SIGKILL` 400 ms after that. `installExitHooks` sends the upstream group `SIGTERM` and then dies of the signal, so an upstream that ignores `SIGTERM` outlives guard (its stdin closing is the only backstop). Under guard: on the first signal, `SIGTERM` the groups, wait up to 300 ms, `SIGKILL` what's left, then exit. A test proves the group is gone within 500 ms.
+- **Shutdown inside the IDE's grace.** Claude Code stops a stdio server with `SIGINT`, `SIGTERM` 100 ms later, `SIGKILL` 400 ms after that. `installExitHooks` sends the upstream group `SIGTERM` and then dies of the signal, so (inferred from the code, not yet tested) an upstream that ignores `SIGTERM` outlives guard, with its stdin closing as the only backstop. Under guard: on the first signal, `SIGTERM` the groups, wait up to 300 ms, `SIGKILL` what's left, then exit. A test proves the group is gone within 500 ms.
 - After an upstream restart, guard re-sends `initialize` with the same capabilities and re-vets the tools before answering anything.
 
 ### 7. OAuth and HTTP upstreams: guard holds the connection
@@ -271,7 +271,7 @@ One JSON line per decision, in `~/.local/state/halo/guard/<config-id>/audit-<dat
 
 ### 9. The hook for `halo suggest-policy`
 
-`mode: "observe"` (or `halo guard --learn`) runs every check and records what it *would* have done, `decision: "observed"` with `would: "refused" | "approve" | …`, and blocks nothing. That's the input [proposals/learn-policy.md](learn-policy.md) consumes. The fields it may rely on, frozen at `v: 1`:
+`mode: "observe"` (or `halo guard --learn`) runs every check and records what it *would* have done, `decision: "observed"` with `would: "refused" | "approve" | …`, and blocks nothing. That's the input [proposals/learn-policy.md](learn-policy.md) (being written in parallel) consumes. The fields it may rely on, frozen at `v: 1`:
 
 | Field | Why a suggester needs it |
 |---|---|
@@ -308,6 +308,14 @@ What a person should believe after installing guard:
 - **Latency budget**: under 1 ms p50 and 5 ms p99 added to a small call (measured 0.4 ms / 4.3 ms); scanning is linear at ~0.3 ms per KB per rule, bounded by `max_scan_bytes`; start-up under 0.6 s on top of the upstream's. `halo guard` imports only the parser, linker, policies and MCP client.
 - <a id="protocol-versions"></a>**Protocol versions.** Each side is negotiated separately from `MCP_SUPPORTED_VERSIONS`. Guard translates down where shapes differ (`structuredContent` and `outputSchema` don't go to a `2025-03-26` client; JSON-RPC batches only on a `2025-03-26` session). `2025-11-25` joins the list when URL elicitation is needed. `2026-07-28` (no `initialize`, `server/discover`, multi-round-trip requests instead of server-initiated requests, tasks as an extension) is a later step; Claude Code's docs say it connects to servers that don't support that revision "as v1 does". Other clients' fallback is unverified.
 - **Rate and flood limits**: at most 64 calls in flight per session, 20 log notifications per second, 100 progress notifications per call per second; over that, dropped and counted.
+
+### 12. Interfaces shared with other proposals
+
+Written while events, cards and learn-policy are being designed in parallel; none of them is committed yet, so these are guard's side of the contract.
+
+- **Events.** Guard has no runs. It emits the existing `RuntimeEvent` shapes with a session standing in for a run: `{ type: "agent_tool", pipeline: "guard:<config-id>", runId: <session>, agent: <client name>, target, args: forLog(args), decision, detail }` per call, and `{ type: "violation", runId: <session>, policy, rule, message, phase: "tool" }` per refusal, so anything that reads Halo's events reads guard's with no change. Two new kinds (proposed): `guard_drift` `{ server, tool, change: "changed" | "added", oldSha256, newSha256 }` and `guard_approval` (below). An events bus must not require values beyond what `forLog` returns.
+- **Cards.** A guard approval request is `{ kind: "guard.approval", id, key: "tool:<target>:<sha256 prefix>", server, target, effect, policy, rule, argsPreview (forLog, ≤ 2000 chars), argsSha256, client, createdAt, expiresAt }`; an answer is `{ id, key, decision: "allow" | "deny", by, at, via: "elicitation" | "terminal" | "card" | "link", note? }`. An answer whose `key` doesn't match is ignored. A card may show the request; it must not offer "allow for session" until §3 does.
+- **Learn-policy.** The audit record of §8 and the fields of §9 at `v: 1`. A suggester emits `.halo` text (§1) that `halo validate` accepts; guard never applies a suggestion by itself.
 
 ## Threat model
 
