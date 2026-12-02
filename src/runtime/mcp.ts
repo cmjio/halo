@@ -146,7 +146,7 @@ function concatBytes(parts: Uint8Array[], size: number): Uint8Array {
  * unfinished line is kept as pieces and joined once. A line over `maxBytes` (finished or not) throws
  * `tooLong()`, so a server can't make Halo hold, or re-scan, an endless line.
  */
-class LineSplitter {
+export class LineSplitter {
   private pieces: Uint8Array[] = [];
   private size = 0;
 
@@ -333,7 +333,7 @@ class StdioTransport implements Transport {
   /** The private empty folder the server runs in, when the declaration has no cwd: (removed when it exits). */
   private scratch?: string;
 
-  constructor(private label: string, argv: string[], env: Record<string, string>, cwd?: string, private killGraceMs = DEFAULT_KILL_GRACE_MS) {
+  constructor(private label: string, argv: string[], env: Record<string, string>, cwd?: string, private killGraceMs = DEFAULT_KILL_GRACE_MS, private maxLineBytes = DEFAULT_LIMITS.maxResponseBytes) {
     try {
       // mkdtemp makes the folder 0700: only this user can look in it.
       if (cwd === undefined) this.scratch = mkdtempSync(join(tmpdir(), "halo-mcp-"));
@@ -366,7 +366,7 @@ class StdioTransport implements Transport {
   }
 
   get alive(): boolean {
-    return !this.exited;
+    return !this.exited && !this.closing;
   }
 
   get pid(): number {
@@ -404,16 +404,20 @@ class StdioTransport implements Transport {
   }
 
   private async readStdout(): Promise<void> {
-    const decoder = new TextDecoder();
-    let buf = "";
-    for await (const chunk of this.proc.stdout) {
-      buf += decoder.decode(chunk, { stream: true });
-      let nl: number;
-      while ((nl = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (line) this.receive(line);
-      }
+    let tooLong: HaloError | undefined;
+    const lines = new LineSplitter(this.maxLineBytes, () => (tooLong = new HaloError(`${this.label}: the MCP server wrote a line longer than ${this.maxLineBytes} bytes, so Halo stopped it; raise the limit with max_response_bytes: on the declaration (now max_response_bytes: ${this.maxLineBytes})`, { code: "MCP_LIMIT" })));
+    const onLine = (text: string) => {
+      const line = text.trim();
+      if (line) this.receive(line);
+    };
+    try {
+      for await (const chunk of this.proc.stdout) lines.push(chunk, onLine);
+    } catch (err) {
+      if (!tooLong || err !== tooLong) throw err;
+      // What it is sending can't be held, and framing can't resume mid-line: answer what waits, and stop it with its group.
+      for (const p of this.pending.values()) p.reject(tooLong);
+      this.pending.clear();
+      void this.close();
     }
   }
 
@@ -683,7 +687,7 @@ export class McpClient {
   private open(): Transport {
     const t = this.target;
     if (t.kind === "http") return new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection, this.limits.maxResponseBytes);
-    const transport = new StdioTransport(this.label, t.argv, t.env, t.cwd, this.life.killGraceMs);
+    const transport = new StdioTransport(this.label, t.argv, t.env, t.cwd, this.life.killGraceMs, this.limits.maxResponseBytes);
     transport.onExit = (e) => {
       // A server that ran a good while before exiting starts the count again.
       if (e.ranMs >= this.life.cleanRunMs) this.exits = [];
