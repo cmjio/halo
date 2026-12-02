@@ -131,6 +131,7 @@ export default defineConfig({
           { text: 'Human-in-the-Loop', link: '/guide/architecture/human-in-the-loop' },
           { text: 'Multi-Agent Pipelines', link: '/guide/architecture/multi-agent-swarms' },
           { text: 'Guardrails & Safety', link: '/guide/architecture/guardrails-and-safety' },
+          { text: 'Scopes', link: '/guide/architecture/scopes' },
         ]
       },
       {

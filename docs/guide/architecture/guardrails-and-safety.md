@@ -55,6 +55,16 @@ A real machine has no sandbox around it, so its limits are the ones you write. `
 
 See [Coding Agents That Run Their Code](../coding-agents.md) and [Remote Computers](../../stdlib/remote.md).
 
+## Scopes: narrower limits for one task
+
+An agent's policies and its sandbox's declaration are fixed in the source. When an orchestrator hands one task to a subagent, it can narrow them further for that call with `within`:
+
+```halo
+|* each(t in context.data.plan) => Task(task: t.task) within t.scope
+```
+
+A scope (`tools`, `files`, `hosts`, `secrets`, `budget`, `isolation`) can only narrow what the code allows: a planner that asks for another host, a path outside the sandbox's files, or a secret the tool doesn't take is refused before the task starts. Each scoped task gets a fresh sandbox of its own, a budget of its own, and an entry in the trace recording the limits it ran under. See [Scopes](./scopes.md).
+
 ## What is not enforced
 
 `Tone(...)`, `Anonymize(...)` and `MaxDensity(...)` would each need a model to judge the content. The runtime **ignores** them, and `halo validate` warns about every one; run `halo validate --strict` in CI to make those warnings fail the build. A rule that can never be checked, such as `Require(Approver)`, a topic block like `Block(Competitors)`, or a misspelling like `maxspend(...)`, is an error, so the file doesn't load. See [Not enforced](../../stdlib/policies.md#not-enforced).
@@ -65,7 +75,7 @@ See [Coding Agents That Run Their Code](../coding-agents.md) and [Remote Compute
 - **Shell quoting.** Values inserted into `Bash` commands are shell-quoted.
 - **Read-only SQL.** `PostgreSQL` refuses writes unless the tool is declared with `readOnly: false`. A [`SQLite`](../../stdlib/sqlite.md) tool opens its file read-only unless it's declared with `write: true`. Its reads run with SQLite's `query_only` setting on, and SQL with `{{placeholders}}` in it is refused, so values have to go in `params:`.
 - **Gates and approvals.** `|? (cond)` stops a run, and `|! yield` waits for a human (see [Human-in-the-Loop](./human-in-the-loop.md)).
-- **Audit trail.** `context.trace` is a SHA-256 hash chain of every stage, and of what each stage's tool calls did (their targets, arguments and results). `verifyTrace(trace)` checks the chain, which catches an edited entry unless every later hash was recomputed too.
+- **Audit trail.** `context.trace` is a SHA-256 hash chain of every stage, of what each stage's tool calls did (their targets, arguments and results), and of the [scope](./scopes.md) each scoped call ran in. `verifyTrace(trace)` checks the chain, which catches an edited entry unless every later hash was recomputed too.
 
 ## Custom checks
 
