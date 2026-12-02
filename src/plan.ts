@@ -21,6 +21,8 @@ import { walletNames } from "./runtime/wallet-rules.js";
 import type { ToolDeclaration, Value } from "./parser/types.js";
 import { backendOf, parseSshTarget } from "./runtime/providers/remote-target.js";
 import { declaredEffectOf, declaredEffects, type McpLockEntry } from "./runtime/mcp-effects.js";
+import { retrievalNotes } from "./runtime/retrieval/plan-notes.js";
+import { CONTAINED_PROVIDERS, confines, describeScope, mayUseTool, narrowSandbox, reachableTools, sandboxView, scopeFromPolicy, type SandboxView } from "./runtime/scopes.js";
 
 /** Methods every MCP tool has besides its server's tools: they only read. */
 const MCP_BUILTINS = new Set(["list_tools", "list_resources", "read_resource"]);
@@ -31,7 +33,6 @@ interface KnownMethod {
   effect: ToolEffect | "unknown";
   policy: ToolEffect | "unknown";
 }
-import { retrievalNotes } from "./runtime/retrieval/plan-notes.js";
 
 /** A declaration's setting as written: literals as themselves, a list item by item, a name as its text. */
 export function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string | number): unknown {
@@ -108,6 +109,11 @@ export interface PlanStep {
   /** Tool calls this step can make: directly, or chosen by the agent. */
   effects: Array<{ target: string; effect: ToolEffect | "unknown"; approval?: string; via?: string }>;
   notes: string[];
+  /**
+   * `within`: the scope the step runs in, line by line. A fixed scope shows its limits and what
+   * each sandbox it can reach is narrowed to; one set at run time shows the ceiling it narrows.
+   */
+  scope?: string[];
 }
 
 /** What this machine has stored for a connection (never a token), as `halo plan` shows it. */
@@ -475,6 +481,52 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
     steps.push({ at, label: target, kind: "control", times, effects: [], notes: ["unknown callee"] });
   };
 
+  /** What `within` on a call allows, as `halo plan` shows it. */
+  const scopeLines = (stage: CallStage): string[] | undefined => {
+    const w = stage.within;
+    if (!w || (w.kind !== "ref" && w.kind !== "context")) return undefined;
+    const reach = [...reachableTools(stage, { agents, tools, pipelines, policies })];
+    const sandboxes = reach.filter((n) => tools.get(n)!.provider === "Remote");
+    const others = reach.filter((n) => tools.get(n)!.provider !== "Remote" && !CONTAINED_PROVIDERS.has(tools.get(n)!.provider));
+    const view = (n: string) => sandboxView((k) => literalArg(tools.get(n)!, k));
+    const limits = (n: string, v: SandboxView) =>
+      `${n}: hosts ${v.hosts ? v.hosts.join(", ") || "none" : v.network ? "any" : "none (network: false)"}; files ${v.files ? v.files.join(", ") || "none" : v.from !== undefined ? `all of ${v.from}` : "none copied in"}; secrets ${v.secrets.join(", ") || "none"}${v.isolation === "vm" ? "; isolation vm" : ""}`;
+    const named = w.kind === "ref" && w.path.length === 1 ? policies.get(w.path[0]!) : undefined;
+    if (named) {
+      let scope;
+      try {
+        scope = scopeFromPolicy(named);
+      } catch (e) {
+        return [`within ${named.name}: ${(e as Error).message}`];
+      }
+      const lines = [`within ${scope.label}: ${describeScope(scope)}`];
+      for (const n of sandboxes.filter((x) => mayUseTool(scope.rules, x))) {
+        try {
+          lines.push(`  ${limits(n, narrowSandbox(n, view(n), [scope]))}`);
+        } catch (e) {
+          lines.push(`  ${n}: refused: ${(e as Error).message}`);
+        }
+      }
+      if (confines(scope)) for (const n of others.filter((x) => mayUseTool(scope.rules, x))) lines.push(`  ${n} (${tools.get(n)!.provider}): refused: a scope with files, hosts or isolation keeps the work in sandboxes`);
+      return lines;
+    }
+    const source = w.kind === "context" ? ["context", ...w.path].join(".") : w.path.join(".");
+    return [
+      `within ${source}: set at run time, and can only narrow this ceiling (more is refused):`,
+      ...sandboxes.map((n) => `  ${limits(n, view(n))}`),
+      ...others.map((n) => `  ${n} (${tools.get(n)!.provider}): refused if the scope sets files, hosts or isolation`),
+      `  budget: counted for the stage alone, on top of each agent's MaxSpend; secrets: none unless the scope names them`,
+    ];
+  };
+
+  /** A call step, with its `within` scope on the step it made. */
+  const scopedCallStep = (stage: CallStage, at: string, times: string | undefined, depth: number, seen: Set<string>) => {
+    const first = steps.length;
+    callStep(stage, at, times, depth, seen);
+    const scope = scopeLines(stage);
+    if (scope && steps[first]) steps[first]!.scope = scope;
+  };
+
   const walk = (p: PipelineDeclaration, prefix: string, times: string | undefined, depth: number, seen: Set<string>) => {
     if (depth > 8) return;
     // A loop sends the run back to its agent's stage: everything from there to the loop can run `max` times.
@@ -492,14 +544,14 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         case "expression":
           return;
         case "call":
-          return callStep(stage, at, t, depth, seen);
+          return scopedCallStep(stage, at, t, depth, seen);
         case "fanout":
           return stage.stages.forEach((s, k) => callStep(s, `${at}.${k + 1}`, t, depth, seen));
         case "branch":
           return stage.arms.forEach((arm, k) => callStep(arm.call, `${at}.${k + 1}`, [t, arm.condition ? `if ${arm.condition}` : "else"].filter(Boolean).join(" "), depth, seen));
         case "each":
           unbounded = true;
-          return callStep(stage.call, at, [t, `× each ${stage.item}`].filter(Boolean).join(" "), depth, seen);
+          return scopedCallStep(stage.call, at, [t, `× each ${stage.item}`].filter(Boolean).join(" "), depth, seen);
         case "interrupt":
           return void steps.push({ at, label: stageLabel(stage), kind: "human", times: t, effects: [], notes: ["waits for a person"] });
         case "listen":
@@ -534,6 +586,7 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
       ...(s.agent ? { agent: show(s.agent) } : {}),
       effects: s.effects.map((e) => ({ ...e, target: show(e.target), ...(e.via ? { via: show(e.via) } : {}), ...(e.approval ? { approval: show(e.approval) } : {}) })),
       notes: s.notes.map(show),
+      ...(s.scope ? { scope: s.scope.map(show) } : {}),
     })),
     auth: [...auths.values()].map((a) => ({ ...a, connection: show(a.connection), tools: a.tools.map(show) })),
     maxCost,
@@ -585,6 +638,7 @@ export function formatPlan(p: Plan, color: { bold(s: string): string; dim(s: str
     lines.push(`  ${s.at.padEnd(6)} ${s.label}${s.model ? color.dim(` [${s.model}]`) : ""}${s.times ? color.dim(` (${s.times})`) : ""}${cost}`);
     for (const e of s.effects) lines.push(`         ${e.via ? "may call" : "calls"} ${e.target}: ${tag(e.effect)}${e.approval ? color.yellow(` · needs approval (${e.approval})`) : ""}`);
     for (const n of s.notes) lines.push(color.dim(`         ${n}`));
+    for (const n of s.scope ?? []) lines.push(`         ${n.startsWith("within") ? color.yellow(n) : color.dim(n)}`);
   }
   const all = p.steps.flatMap((s) => s.effects);
   const ext = [...new Set(all.filter((e) => (e.effect === "external" || e.effect === "wallet") && !e.approval).map((e) => e.target))];

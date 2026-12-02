@@ -44,3 +44,8 @@ export function backendOf(spec: unknown): "ssh" | "e2b" | "daytona" | "docker" |
   const s = spec.trim().toLowerCase();
   return s === "e2b" || s === "daytona" || s === "docker" || s === "auto" ? s : "ssh";
 }
+
+/** Of Docker's registered runtimes, one that gives each container its own kernel (gVisor) or VM (Kata, Firecracker). */
+export function pickVmRuntime(names: string[]): string | undefined {
+  return names.find((n) => /runsc|gvisor/i.test(n)) ?? names.find((n) => /kata|firecracker/i.test(n));
+}

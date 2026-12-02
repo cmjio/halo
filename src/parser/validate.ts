@@ -46,6 +46,7 @@ import { canBacktrackBadly, FALLBACK_MS, regexProblem, type RegexOptions } from 
 import { sandboxChoice, sandboxProblem } from "../runtime/sandbox-agents.js";
 import { patternProblem, patternWarning } from "../runtime/command-rules.js";
 import { backendOf } from "../runtime/providers/remote-target.js";
+import { scopeFromPolicy } from "../runtime/scopes.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "./sql.js";
 import { parseCondition, render } from "./index.js";
 import { pausePath } from "./pauses.js";
@@ -1097,6 +1098,7 @@ class Validator {
     // An agent's `tools: [A, B]` names tools, not values.
     const isAgent = this.agents.has(call.callee);
     this.checkArgs(isAgent ? call.argList.filter((a) => a.name !== "tools") : call.argList, s, params, data, call.loc);
+    if (call.within) this.checkWithin(call, call.within, s, params, data);
 
     if (call.callee === "System") {
       const known = includes(SYSTEM_METHODS, call.method) || includes(SYSTEM_EVENTS, call.method) || this.options.systemMethods?.includes(call.method);
@@ -1152,6 +1154,29 @@ class Validator {
     }
     if (call.implicit && this.pipelines.has(call.callee)) return;
     this.add("error", `${where}: unknown callee "${call.callee}" in ${target}(...)`, call.loc);
+  }
+
+  /**
+   * `within X`: a declared policy whose rules a scope can carry, or a value the pipeline has (a
+   * parameter, an `as` name, an each item, a context path). A dynamic scope is checked when it runs.
+   */
+  private checkWithin(call: CallStage, v: Value, s: PipelineDeclaration, params: Set<string>, data: Set<string>) {
+    const where = `Pipeline "${s.name}": ${call.callee}${call.method ? "." + call.method : ""}(...) within`;
+    if (v.kind === "context") return this.checkContextRef(v.path, s, data, call.loc);
+    if (v.kind !== "ref") return;
+    const root = v.path[0]!;
+    const policy = this.policies.get(root);
+    if (policy && v.path.length === 1) {
+      try {
+        scopeFromPolicy(policy);
+      } catch (err) {
+        this.add("error", `${where} ${root}: ${(err as Error).message.replace(/^within \w+: /, "")}`, call.loc, root);
+      }
+      return;
+    }
+    if (!params.has(root) && !data.has(root)) {
+      this.add("error", `${where} ${v.path.join(".")}: "${root}" is not a declared policy, a parameter, or a value the pipeline has made by then (a policy, or a value like t.scope from each(t in ...))`, call.loc, root);
+    }
   }
 
   /** `tools: [A, B]` on an agent call (or `tools: auto` on the agent): each must be a declared tool the agent equips. */

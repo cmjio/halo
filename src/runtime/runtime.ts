@@ -55,7 +55,8 @@ import { findLockEntry, type McpLock, type McpLockEntry } from "./mcp-effects.js
 import { readMcpLock } from "./mcp-lock.js";
 import { discoveredConnection, type DiscoverSettings } from "./mcp-auth.js";
 import { closeChromeSessions } from "./providers/chrome.js";
-import { closeRemoteSessions, endRemoteBranches, remoteBranchesOpen, seedRemoteSessions, snapshotRemoteSessions, suspendRemoteSessions } from "./providers/remote.js";
+import { closeRemoteSessions, endRemoteBranches, endRemoteScope, remoteBranchesOpen, seedRemoteSessions, snapshotRemoteSessions, suspendRemoteSessions } from "./providers/remote.js";
+import { CONTAINED_PROVIDERS, confines, effectiveScope, exceeds, mayUseTool, narrowSandbox, reachableTools, refusesTool, sandboxOverrides, sandboxView, scopeFromPolicy, scopeFromValue, ScopeError, type EffectiveScope, type Scope, type SandboxView } from "./scopes.js";
 import { closeKvDatabases, closeSqliteDatabases } from "./providers/index.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "../parser/sql.js";
 import { LocalVectorStore } from "./vectors.js";
@@ -248,6 +249,15 @@ export interface RunMeta {
   /** USD a person added to every MaxSpend limit for this run (`extendBudget`). Kept through checkpoints, resumes and rewinds. */
   budgetAdded?: number;
   /**
+   * The scope the whole run is inside (`run(..., { scope })`): the outer layer every `within`
+   * must fit in, such as a tenant's. Kept with the run, so a resume or rewind stays inside it.
+   */
+  scope?: Scope;
+  /** Every `within` scope the run entered, nested ones included, as it held (for audit). */
+  scopes?: Array<EffectiveScope & { pipeline: string; stage: number; branch: string }>;
+  /** What each `within` stage still running (or paused) has spent, by its branch, so a resume doesn't reset it. */
+  scopeSpend?: Record<string, number>;
+  /**
    * Who started the run, when the host says: `halo serve` sets "user:<name>" (one of halo.json's
    * users), "operator" (the HALO_SERVE_TOKEN holder), "service" (a webhook, schedule or watch) or
    * "consumer:<name>" (a package's consumer). A connection declared `as: "invoker"` uses the tokens
@@ -266,7 +276,11 @@ export interface TraceEntry {
   outputHash: string;
   /** SHA-256 over what the stage's tool calls did (each call's target, arguments and result), when it made any. */
   effectsHash?: string;
-  /** SHA-256 over (prev, index, stage, label, at, outputHash). */
+  /** The `within` scopes the stage's calls ran in, as they held (one per call: one per item of an `each`). */
+  scopes?: EffectiveScope[];
+  /** SHA-256 of `scopes`; part of `hash`, so a verified trace vouches for the limits too. */
+  scopeHash?: string;
+  /** SHA-256 over (prev, index, stage, label, at, outputHash, effectsHash?, scopeHash?). */
   hash: string;
   prev: string;
 }
@@ -471,6 +485,8 @@ export type RuntimeEvent =
   | { type: "checkpoint"; runId: string; path: string }
   /** A person added `added` USD to every MaxSpend limit of a running run (`budgetAdded` in all). */
   | { type: "budget"; runId: string; added: number; budgetAdded: number; spent: number }
+  /** A call entered a `within` scope: what it may do, every layer combined. */
+  | { type: "scope"; runId: string; pipeline: string; index: number; branch: string; scope: EffectiveScope }
   | ({ type: "violation"; runId: string } & Violation);
 
 export interface RuntimeConfig {
@@ -584,7 +600,24 @@ interface ExecutionContext {
   branchAnswer?: { value: unknown };
   /** In a branch (or branch arm) that can pause for approval: the agent it calls. */
   pauseAs?: string;
+  /** The `within` scopes this code runs in, outermost first (the run's own is in meta.scope). */
+  scopes?: ActiveScope[];
+  /** The scopes the current stage's calls entered, for its trace entry. */
+  stageScopes?: Array<{ branch: string; scope: EffectiveScope }>;
 }
+
+/** A `within` scope being run in: its limits, and what it has spent (each layer counts its own). */
+interface ActiveScope {
+  scope: Scope;
+  /** The branch it began ("@3", "3.1/@3"...), which keys its sandboxes and its spend. */
+  key: string;
+  spent: number;
+  /** Estimates of its model calls in flight. */
+  reserved: number;
+}
+
+/** Whether a branch is inside a fan-out (`|*`, each), not just inside `within` scopes ("@3"). */
+const inFanout = (branch: string | undefined) => !!branch && branch.split("/").some((part) => !part.startsWith("@"));
 
 /** Thrown inside a run to pause it at a yield/listen with no handler. */
 class Pause {
@@ -774,7 +807,9 @@ function findDirective(list: Directive[] | undefined, name: string): Directive |
 export function verifyTrace(trace: TraceEntry[]): boolean {
   let prev = GENESIS;
   for (const t of trace) {
-    if (t.prev !== prev || t.hash !== sha256(t.prev, String(t.index), t.stage, t.label, t.at, t.outputHash, ...(t.effectsHash ? [t.effectsHash] : []))) return false;
+    // A scopes list must match its hash, and the hash is in the chain (entries without scopes hash as before).
+    if ((t.scopes !== undefined || t.scopeHash !== undefined) && t.scopeHash !== sha256(safeJson(t.scopes))) return false;
+    if (t.prev !== prev || t.hash !== sha256(t.prev, String(t.index), t.stage, t.label, t.at, t.outputHash, ...(t.effectsHash ? [t.effectsHash] : []), ...(t.scopeHash ? [t.scopeHash] : []))) return false;
     prev = t.hash;
   }
   return true;
@@ -1010,10 +1045,21 @@ export class HaloRuntime {
    * accepts references a run made before (a replay of recorded arguments); "files" allows all
    * of that and a path on this machine (the CLI: the person's own machine).
    */
-  async run(pipelineName: string, args: Record<string, unknown> = {}, options: { signal?: AbortSignal; runId?: string; idempotencyKey?: string; dryRun?: boolean; media?: MediaTrust; owner?: string } = {}): Promise<RunResult> {
+  /**
+   * `scope` puts the whole run inside a scope (the same fields as `within`: label, tools, files,
+   * hosts, secrets, budget, isolation), e.g. a tenant's. Every `within` in the run must fit in it.
+   * It's checked against what the pipeline can reach before anything runs, and kept with the run.
+   */
+  async run(pipelineName: string, args: Record<string, unknown> = {}, options: { signal?: AbortSignal; runId?: string; idempotencyKey?: string; dryRun?: boolean; media?: MediaTrust; owner?: string; scope?: Record<string, unknown> } = {}): Promise<RunResult> {
     const pipeline = this.pipelines.get(pipelineName);
     if (!pipeline) throw new HaloError(`Pipeline "${pipelineName}" not found`, { code: "PIPELINE_NOT_FOUND" });
     const ctx = this.newContext(pipeline, args, 0, options.signal);
+    if (options.scope !== undefined) {
+      const scope = scopeFromValue({ label: "run", ...options.scope }, "the run's scope");
+      // Before anything runs: everything the pipeline can reach must be able to keep to it.
+      this.checkReach({ kind: "call", callee: pipeline.name, method: "", args: [], namedArgs: {}, argList: [] }, [scope], ctx);
+      ctx.meta.scope = scope;
+    }
     if (options.runId) ctx.meta.runId = options.runId;
     if (options.idempotencyKey) ctx.meta.idempotencyKey = options.idempotencyKey;
     if (options.dryRun) ctx.meta.dryRun = true;
@@ -1320,6 +1366,8 @@ export class HaloRuntime {
         violations: [],
         shadows: [],
         rewoundFrom: { runId: cp.meta.runId, step: s.step },
+        // A rewound run stays inside the scope the run was given (a tenant's): never wider.
+        ...(cp.meta.scope ? { scope: cp.meta.scope } : {}),
         // It carries the old run's spend, so it carries what a person added to its budget too.
         ...(cp.meta.budgetAdded || options.addBudget ? { budgetAdded: (cp.meta.budgetAdded ?? 0) + (options.addBudget ? checkedBudget(options.addBudget) : 0) } : {}),
         // The same key as the run it came from, so a call it already made isn't made a second time.
@@ -1709,6 +1757,7 @@ export class HaloRuntime {
       if (ctx.branchesPaused && ctx.branchesPaused.stage !== i) ctx.branchesPaused = undefined;
       // One list per stage, made before any branch copies the context, so every branch adds to it.
       ctx.effects = [];
+      ctx.stageScopes = [];
       this.emit({ type: "stage", pipeline: name, runId: ctx.meta.runId, index: i, kind: stage.kind, label, status: "start" });
 
       switch (stage.kind) {
@@ -1768,8 +1817,12 @@ export class HaloRuntime {
     // What the stage's tool calls did is in the chain too, so a trace vouches for actions, not just answers.
     const effects = ctx.effects?.length ? sha256(...[...ctx.effects].sort()) : undefined;
     ctx.effects = [];
-    const hash = sha256(prev, String(index), stage.kind, label, at, outputHash, ...(effects ? [effects] : []));
-    ctx.trace.push({ index, stage: stage.kind, label, at, outputHash, ...(effects ? { effectsHash: effects } : {}), prev, hash });
+    // So are the limits its calls ran under, in item order (an each's branches finish in any order).
+    const scopes = ctx.stageScopes?.length ? [...ctx.stageScopes].sort((a, b) => a.branch.localeCompare(b.branch, undefined, { numeric: true })).map((s) => s.scope) : undefined;
+    ctx.stageScopes = [];
+    const scopeHash = scopes ? sha256(safeJson(scopes)) : undefined;
+    const hash = sha256(prev, String(index), stage.kind, label, at, outputHash, ...(effects ? [effects] : []), ...(scopeHash ? [scopeHash] : []));
+    ctx.trace.push({ index, stage: stage.kind, label, at, outputHash, ...(effects ? { effectsHash: effects } : {}), ...(scopes ? { scopes, scopeHash } : {}), prev, hash });
   }
 
   /** Where a run's @checkpoint goes; undefined when it doesn't keep one. */
@@ -1972,7 +2025,7 @@ export class HaloRuntime {
   // ── Calls ──
 
   private async callStage(stage: CallStage, ctx: ExecutionContext): Promise<unknown> {
-    const value = await this.dispatchCall(stage, ctx);
+    const value = stage.within ? await this.withinScope(stage, ctx) : await this.dispatchCall(stage, ctx);
     // Stored under the name the pipeline wrote (a linked program's callee may be an internal name).
     if (stage.callee !== "System" && !this.isThreadCall(stage.callee)) this.store(ctx, stage.alias ?? stage.callee, stage.method, value);
     if (stage.bind) ctx.data[stage.bind] = value;
@@ -2014,8 +2067,195 @@ export class HaloRuntime {
       const { positional, named } = this.resolveArgs(stage, ctx, { shell: shellArgs(tool.provider) });
       return this.toolCall(tool, stage.method, positional, named, ctx, false);
     }
-    if (agent) return this.agentCall(agent, stage, ctx);
+    // Inside `within`, the scopes' tool rules join the agent's own: for what it's offered, and each call.
+    if (agent) return this.agentCall(this.guard.scoped(agent, this.scopeChain(ctx)), stage, ctx);
     return Promise.reject(new HaloError(`Unknown callee "${stage.callee}": not an agent, tool, store, or pipeline`));
+  }
+
+  // ── Scopes (within) ──
+
+  /** The scopes code in `ctx` runs inside, outermost first: the run's, then each `within`. */
+  private scopeChain(ctx: ExecutionContext): Scope[] {
+    const run = this.topMeta(ctx).scope;
+    return [...(run ? [run] : []), ...(ctx.scopes ?? []).map((a) => a.scope)];
+  }
+
+  /** Record a scope refusing something, as a violation of policy `within <label>`, and throw it. */
+  private refuseScope(ctx: ExecutionContext, scope: Scope | undefined, rule: string, message: string, phase: Violation["phase"] = "tool"): never {
+    const label = scope?.label ?? "scope";
+    const v: Violation = { policy: `within ${label}`, rule, message, phase };
+    ctx.meta.violations.push(v);
+    this.emit({ type: "violation", runId: ctx.meta.runId, ...v });
+    throw new PolicyViolation(message, v.policy, rule);
+  }
+
+  /** `within X`: a declared policy, or a value read from the run. */
+  private readScope(value: Value, ctx: ExecutionContext): Scope {
+    if (value.kind === "ref" && value.path.length === 1 && this.policies.has(value.path[0]!)) return scopeFromPolicy(this.policies.get(value.path[0]!)!);
+    // A name that isn't a policy is read from the run's inputs and values (`t.scope`); one that
+    // isn't there either is a typo, not a scope.
+    let resolved: unknown;
+    if (value.kind === "ref") {
+      const [root, ...rest] = value.path as [string, ...string[]];
+      resolved = hasOwnKey(ctx.input, root) ? getPath(ctx.input[root], rest) : hasOwnKey(ctx.data, root) ? getPath(ctx.data[root], rest) : undefined;
+    } else resolved = this.resolveValue(value, ctx);
+    return scopeFromValue(resolved, render(value));
+  }
+
+  /**
+   * Check, before anything runs, that every tool a call can reach can keep to these scopes: a
+   * sandbox narrowed to them (refused if a scope asks for more than it allows), anything else
+   * refused when a scope confines the work to sandboxes. Returns the sandboxes as narrowed.
+   */
+  private checkReach(call: CallStage, chain: Scope[], ctx: ExecutionContext): Record<string, SandboxView> {
+    const sandboxes: Record<string, SandboxView> = {};
+    const confining = chain.find(confines);
+    for (const name of reachableTools(call, { agents: this.agents, tools: this.tools, pipelines: this.pipelines, policies: this.policies })) {
+      if (!chain.every((s) => mayUseTool(s.rules, name))) continue;
+      const tool = this.tools.get(name)!;
+      if (tool.provider === "Remote") {
+        try {
+          sandboxes[name] = narrowSandbox(name, this.sandboxBase(tool, this.toolConfig(tool, ctx).config, chain.at(-1)!, ctx), chain);
+        } catch (err) {
+          if (err instanceof ScopeError) this.refuseScope(ctx, err.scope, err.rule, err.message);
+          throw err;
+        }
+      } else if (confining && !CONTAINED_PROVIDERS.has(tool.provider)) {
+        this.refuseScope(ctx, confining, "within", this.uncontained(confining, tool));
+      }
+    }
+    return sandboxes;
+  }
+
+  /**
+   * A sandbox's limits as its declaration sets them, for a scope to narrow. `secrets:` must be
+   * written out as names: one written as Env.NAME would be its value, which must never reach a
+   * trace (Remote refuses it too, when it starts).
+   */
+  private sandboxBase(tool: ToolDeclaration, config: (key: string | number) => unknown, scope: Scope, ctx: ExecutionContext): SandboxView {
+    const written = tool.argList.find((a) => a.name === "secrets")?.value;
+    const items = written === undefined ? [] : written.kind === "list" ? written.items : [written];
+    if (items.some((v) => v.kind !== "string" || /^Env\./.test(v.value) || v.value.includes("{{"))) this.refuseScope(ctx, scope, "AllowSecrets", `${scope.label}: ${this.displayName(tool.name)}'s secrets: must be written as names ("STRIPE_TEST_KEY") for a scope to narrow them`);
+    return sandboxView(config);
+  }
+
+  private uncontained(scope: Scope, tool: ToolDeclaration): string {
+    return `${scope.label}: ${this.displayName(tool.name)} (${tool.provider}) can be reached, and a scope with files, hosts or isolation keeps the work in sandboxes; only sandboxes (Remote) and ${[...CONTAINED_PROVIDERS].join(", ")} can be held to it. Leave ${this.displayName(tool.name)} out of the scope's tools, or move the work into a sandbox`;
+  }
+
+  /**
+   * Run a call inside its `within` scope. The scope is read and checked against every layer
+   * around it and every tool the call can reach before anything runs; then the call runs with
+   * the scope's rules on its agents and tool calls, fresh sandboxes narrowed to it, and its own
+   * budget. Its sandboxes are deleted when it ends.
+   */
+  private async withinScope(stage: CallStage, ctx: ExecutionContext): Promise<unknown> {
+    const { scope, effective } = this.checkScope(stage, ctx);
+
+    const key = `@${ctx.depth ? `${ctx.pipeline.name}:` : ""}${ctx.stageIndex}`;
+    const branch = ctx.branch ? `${ctx.branch}/${key}` : key;
+    const top = this.topMeta(ctx);
+    // A stage that paused (or was cut short) and runs again still counts what it spent before.
+    const active: ActiveScope = { scope, key: branch, spent: top.scopeSpend?.[branch] ?? 0, reserved: 0 };
+    (ctx.stageScopes ??= []).push({ branch, scope: effective });
+    (top.scopes ??= []).push({ ...effective, pipeline: this.displayName(ctx.pipeline.name), stage: ctx.stageIndex, branch });
+    this.emit({ type: "scope", runId: ctx.meta.runId, pipeline: ctx.pipeline.name, index: ctx.stageIndex, branch, scope: effective });
+
+    const saved = { scopes: ctx.scopes, branch: ctx.branch };
+    ctx.scopes = [...(ctx.scopes ?? []), active];
+    ctx.branch = branch;
+    try {
+      const value = await this.dispatchCall(stage, ctx);
+      if (top.scopeSpend) delete top.scopeSpend[branch];
+      return value;
+    } finally {
+      ctx.scopes = saved.scopes;
+      ctx.branch = saved.branch;
+      // A silo's sandboxes don't outlive it.
+      await endRemoteScope(top.runId, branch);
+    }
+  }
+
+  /**
+   * Read a call's `within` scope and check it, without running anything: against every scope
+   * around it, and every tool the call can reach. Throws (recording a violation) if it's refused.
+   */
+  private checkScope(stage: CallStage, ctx: ExecutionContext): { scope: Scope; effective: EffectiveScope } {
+    let scope: Scope;
+    try {
+      scope = this.readScope(stage.within!, ctx);
+    } catch (err) {
+      if (err instanceof ScopeError) this.refuseScope(ctx, err.scope, err.rule, err.message);
+      throw err;
+    }
+    const outer = this.scopeChain(ctx);
+    for (const o of outer) {
+      const over = exceeds(scope, o);
+      if (over) this.refuseScope(ctx, scope, over.rule, `${scope.label}: ${over.message}`);
+    }
+    const chain = [...outer, scope];
+    return { scope, effective: effectiveScope(chain, this.checkReach(stage, chain, ctx)) };
+  }
+
+  /** Count spend against every `within` scope `ctx` is in (the run's scope counts the run's own spend). */
+  private chargeScopes(ctx: ExecutionContext, usd: number, scopes = ctx.scopes): void {
+    if (!scopes?.length || !usd) return;
+    const top = this.topMeta(ctx);
+    for (const a of scopes) {
+      a.spent += usd;
+      (top.scopeSpend ??= {})[a.key] = a.spent;
+    }
+  }
+
+  /** The budgets of the scopes `ctx` is in, and what each has spent so far (calls in flight included). */
+  private scopeBudgets(ctx: ExecutionContext): Array<{ scope: Scope; limit: number; spent: number }> {
+    const out: Array<{ scope: Scope; limit: number; spent: number }> = [];
+    const run = this.topMeta(ctx).scope;
+    if (run?.budget !== undefined) out.push({ scope: run, limit: run.budget, spent: this.spent(ctx) });
+    for (const a of ctx.scopes ?? []) if (a.scope.budget !== undefined) out.push({ scope: a.scope, limit: a.scope.budget, spent: a.spent + a.reserved });
+    return out;
+  }
+
+  private scopeOverBudget(ctx: ExecutionContext, b: { scope: Scope; limit: number; spent: number }, more = ""): never {
+    this.refuseScope(ctx, b.scope, "MaxSpend", `${b.scope.label}: budget exceeded: spent $${b.spent.toFixed(4)} of the scope's $${b.limit.toFixed(2)}${more}`, "budget");
+  }
+
+  /**
+   * Refuse a model call once a scope it runs in has no budget left, or (`settled`) an answer whose
+   * call cost more than its estimate and took a scope over (as MaxSpend does on an agent's output).
+   */
+  private checkScopeBudgets(ctx: ExecutionContext, settled = false): void {
+    for (const b of this.scopeBudgets(ctx)) if (settled ? b.spent > b.limit : b.spent >= b.limit) this.scopeOverBudget(ctx, b);
+  }
+
+  /**
+   * A tool call's config inside its scopes, or a refusal: the scopes' tool rules, sandboxes
+   * narrowed (and refused when a scope asks for more than they allow), and anything that can't be
+   * held to a scope that confines the work to sandboxes refused.
+   */
+  private scopedConfig(tool: ToolDeclaration, method: string, config: (key: string | number) => unknown, chain: Scope[], ctx: ExecutionContext): (key: string | number) => unknown {
+    const target = `${tool.name}.${method}`;
+    // An effect no one has described counts as acting on the world.
+    const methods = this.providerInfo.get(tool.provider)?.methods;
+    const effect = (Array.isArray(methods) ? methods.find((m) => m.name === method)?.effect : undefined) ?? "external";
+    for (const s of chain) {
+      const why = refusesTool(s, target, effect);
+      if (why) this.refuseScope(ctx, s, "AllowTools", `${s.label}: ${this.displayName(target)} was refused: ${why}`);
+    }
+    if (tool.provider !== "Remote") {
+      const confining = chain.find(confines);
+      if (confining && !CONTAINED_PROVIDERS.has(tool.provider)) this.refuseScope(ctx, confining, "within", this.uncontained(confining, tool));
+      return config;
+    }
+    let view: SandboxView;
+    try {
+      view = narrowSandbox(tool.name, this.sandboxBase(tool, config, chain.at(-1)!, ctx), chain);
+    } catch (err) {
+      if (err instanceof ScopeError) this.refuseScope(ctx, err.scope, err.rule, err.message);
+      throw err;
+    }
+    const overrides = sandboxOverrides(view);
+    return (key) => (typeof key === "string" && Object.hasOwn(overrides, key) ? overrides[key] : config(key));
   }
 
   private mockFor(...keys: string[]): ((req: MockRequest) => Promise<unknown>) | undefined {
@@ -2112,10 +2352,11 @@ export class HaloRuntime {
    * provider with no default limit could otherwise bill a long reply past it. The check and
    * the reservation happen in one step, so parallel calls see each other.
    */
-  private reserveCall(agent: Agent, model: string, prompt: string, system: string | undefined, options: LLMOptions, ctx: ExecutionContext): Promise<{ options: LLMOptions; reserve: number }> {
+  private reserveCall(agent: Agent, model: string, prompt: string, system: string | undefined, options: LLMOptions, ctx: ExecutionContext, held: ActiveScope[] = []): Promise<{ options: LLMOptions; reserve: number }> {
     const take = (fitted: LLMOptions) => {
       const reserve = this.estimateCall(model, prompt, system, fitted);
       this.unsettle(ctx, reserve);
+      for (const a of held) a.reserved += reserve;
       this.flight(ctx).calls++;
       return { options: fitted, reserve };
     };
@@ -2141,24 +2382,37 @@ export class HaloRuntime {
   /** The options a call fits the budget with, or a promise to wait on (for a call in flight) before trying again. */
   private fitBudget(agent: Agent, model: string, prompt: string, system: string | undefined, options: LLMOptions, ctx: ExecutionContext, again = false): LLMOptions | Promise<void> {
     const limit = this.limitFor(agent, ctx);
+    // The budgets of the scopes the call is in hold beside the agent's own MaxSpend; the tightest wins.
+    const budgets = this.scopeBudgets(ctx);
     const adapter = this.adapterRegistry.findAdapter(model);
     // No adapter: the call fails with that error before anything is sent.
-    if (limit === undefined || !adapter) return options;
+    if ((limit === undefined && !budgets.length) || !adapter) return options;
     const inputTokens = estimateTokens(prompt + (system ?? "")) + mediaAllowance(options.media);
     const price = this.priceFor(model, inputTokens, adapter);
-    if (!price) this.refuseUnpriced(agent, model, ctx);
+    if (!price) {
+      if (limit !== undefined) this.refuseUnpriced(agent, model, ctx);
+      this.refuseScope(ctx, budgets[0]!.scope, "MaxSpend", `${budgets[0]!.scope.label}: ${missingPriceMessage(model)}`, "budget");
+    }
     const input = costAt(price, inputTokens, 0);
     const perToken = price.out / 1000;
     const wanted = options.maxTokens ?? DEFAULT_MAX_TOKENS;
     const flight = this.flight(ctx);
-    const room = limit - this.spent(ctx) - input;
+    let room = limit === undefined ? Infinity : limit - this.spent(ctx) - input;
+    let tightest: (typeof budgets)[number] | undefined;
+    for (const b of budgets) {
+      const r = b.limit - b.spent - input;
+      if (r < room) (room = r), (tightest = b);
+    }
     const cap = perToken > 0 ? Math.min(wanted, Math.floor(room / perToken)) : wanted;
     if (room > 0 && cap >= wanted) return { ...options, maxTokens: wanted };
     // Calls in flight hold their full estimate; most settle for less, so wait for one before shrinking or refusing.
     if (flight.calls > 0) {
       return raceAbort(new Promise<void>((done) => (again ? flight.waiting.unshift(done) : flight.waiting.push(done))), ctx.signal);
     }
-    if (room <= 0 || cap < 1) this.guard.refuseOverBudget(agent, this.guardHooks(ctx));
+    if (room <= 0 || cap < 1) {
+      if (tightest) this.scopeOverBudget(ctx, tightest, ", with no room left for another call");
+      this.guard.refuseOverBudget(agent, this.guardHooks(ctx));
+    }
     return { ...options, maxTokens: cap };
   }
 
@@ -2262,6 +2516,7 @@ export class HaloRuntime {
     const options: LLMOptions = { ...llmOptions(agent.params, callOptions), ...(media.length ? { media } : {}) };
 
     this.guard.checkBudget(agent, hooks);
+    this.checkScopeBudgets(ctx);
     this.guard.checkMedia(agent, media, hooks);
     const user = this.guard.checkInput(agent, prompt, hooks);
 
@@ -2292,6 +2547,8 @@ export class HaloRuntime {
           const { value, tokens } = kit
             ? await this.converse(agent, model, mockKeys, target, stage, ctx, kit, conversation!, steps, system, options, callOptions)
             : await this.complete(agent, model, target, mockKeys, ask, system, options, stage, ctx);
+          // Outside the @correct loop: asking again can only spend more.
+          this.checkScopeBudgets(ctx, true);
           try {
             const checked = this.guard.checkOutput(agent, value, hooks, { completionTokens: tokens?.completion });
             if (last && tier < tiers.length - 1) this.checkSchema(ctx.pipeline, checked);
@@ -2502,7 +2759,7 @@ export class HaloRuntime {
       } catch (err) {
         // Keep the conversation and the calls still to run, so approving (or connecting) picks up right here.
         // A branch that can pause keeps its own (its stage decides whether the state is kept).
-        const connecting = isAuthRequired(err) && ctx.depth === 0 && (!ctx.branch || ctx.pauseAs !== undefined);
+        const connecting = isAuthRequired(err) && ctx.depth === 0 && (!inFanout(ctx.branch) || ctx.pauseAs !== undefined);
         if ((err instanceof Pause && err.waitingFor === "approval") || connecting) {
           (ctx.sessions ??= {})[ctx.stageIndex] = { messages: copy(messages), pending: calls.slice(i), step: steps.done };
         }
@@ -2677,7 +2934,7 @@ export class HaloRuntime {
       throw new HaloError(`${needs}, but only the agent's own tool calls can pause a branch (this question comes from inside ${owner}'s tool); register runtime.onInterrupt(...)`, { code: "APPROVAL_NEEDED" });
     }
     const own = stage?.kind === "call" && stage.callee === owner;
-    if (ctx.depth > 0 || !own || ctx.branch) {
+    if (ctx.depth > 0 || !own || inFanout(ctx.branch)) {
       const where = ctx.depth > 0 ? `inside pipeline "${this.displayName(ctx.pipeline.name)}", which another pipeline called` : "inside a fan-out, each, or branch arm whose branch isn't the agent itself";
       throw new HaloError(`${needs}, but this stage can't pause (it's ${where}); register runtime.onInterrupt(...), or move the agent to a top-level stage or branch`, { code: "APPROVAL_NEEDED" });
     }
@@ -2756,9 +3013,11 @@ export class HaloRuntime {
     const live = typeof raw === "function" ? (raw as { live?: LiveCheck }).live : undefined;
     if (mock && live?.(mockRequest())) mock = undefined;
     const flight = this.flight(ctx);
+    // The scopes the call is made in, held until it settles (a shadow call settles after its stage ends).
+    const held = ctx.scopes ?? [];
     let reserve = 0;
     if (mock) flight.calls++;
-    else ({ options, reserve } = await this.reserveCall(agent, model, prompt, system, options, ctx));
+    else ({ options, reserve } = await this.reserveCall(agent, model, prompt, system, options, ctx, held));
     let outcome;
     try {
       outcome = await this.withPolicies(ctx, target, agent, async (signal) => {
@@ -2781,10 +3040,12 @@ export class HaloRuntime {
       if (reserve && ctx.signal.aborted) {
         ctx.meta.cost += reserve;
         if (ctx.parent) this.unsettle(ctx, reserve);
+        this.chargeScopes(ctx, reserve, held);
       }
       throw err;
     } finally {
       this.unsettle(ctx, -reserve);
+      for (const a of held) a.reserved -= reserve;
       flight.calls--;
       flight.waiting.shift()?.();
     }
@@ -2795,6 +3056,7 @@ export class HaloRuntime {
     const unpriced = (result as { priced?: false }).priced === false ? { priced: false as const } : {};
     ctx.meta.cost += result.cost;
     if (ctx.parent) this.unsettle(ctx, result.cost);
+    this.chargeScopes(ctx, result.cost, held);
     if (result.tokens) {
       ctx.meta.tokens.prompt += result.tokens.prompt;
       ctx.meta.tokens.completion += result.tokens.completion;
@@ -3088,6 +3350,7 @@ export class HaloRuntime {
         if (!(usd > 0)) return;
         ctx.meta.cost += usd;
         if (ctx.parent) this.unsettle(ctx, usd);
+        this.chargeScopes(ctx, usd);
       },
       hold: (usd) => {
         if (!(usd > 0)) return () => {};
@@ -3290,11 +3553,14 @@ export class HaloRuntime {
   /** Call a tool. `chosenBy` names the agent that chose the call: its arguments are all it gets (never the pipeline value). */
   private async toolCall(tool: ToolDeclaration, method: string, positional: unknown[], named: Record<string, unknown>, ctx: ExecutionContext, viaAgent: boolean, chosenBy?: string, wallet?: WalletLimits): Promise<unknown> {
     const target = `${tool.name}.${method}`;
+    let { config, template0 } = this.toolConfig(tool, ctx);
+    // Inside `within`, every call (the pipeline's own too) is held to its scopes before anything else.
+    const chain = this.scopeChain(ctx);
+    if (chain.length) config = this.scopedConfig(tool, method, config, chain, ctx);
     // A call an agent chose was checked against the tool's rules before anyone was asked to approve it.
     if (chosenBy === undefined) named = constrain(tool, method, named, false, (v) => this.resolveValue(v, ctx, { allowEnv: true, owner: tool.name }));
     const implicitInput = chosenBy === undefined && !positional.length && ctx.current !== undefined;
     const args = implicitInput ? [ctx.current] : positional;
-    const { config, template0 } = this.toolConfig(tool, ctx);
 
     const t0 = performance.now();
     const fingerprint = toolFingerprint(target, args, named);
@@ -3439,6 +3705,8 @@ export class HaloRuntime {
     child.meta.runId = ctx.meta.runId;
     child.parent = ctx;
     child.branch = ctx.branch;
+    // A called pipeline runs inside the scopes its caller is in.
+    child.scopes = ctx.scopes;
     const result = await this.runFrom(child, 0);
     ctx.meta.cost += child.meta.cost;
     if (!ctx.parent) this.unsettle(ctx, -child.meta.cost);
@@ -3612,6 +3880,15 @@ export class HaloRuntime {
       list = list.slice(0, n);
     }
     const { callee, method } = stage.call;
+    // Each item's data: the item under its own name and as the flowing value.
+    const itemData = (i: number) => {
+      const data: Record<string, unknown> = { ...ctx.data, [stage.item]: list[i], index: i };
+      if (isPlainObject(data[callee])) data[callee] = { ...(data[callee] as object) };
+      return data;
+    };
+    // `within`: every item's scope is checked before any item starts, so one that asks for too
+    // much stops them all, rather than after its siblings have done their work.
+    if (stage.call.within) for (let i = 0; i < list.length; i++) this.checkScope(stage.call, { ...ctx, data: itemData(i), current: list[i] });
 
     const keys = list.map((_, i) => this.branchKey(ctx, i));
     const items = list;
@@ -3622,12 +3899,9 @@ export class HaloRuntime {
     const worker = async (signal: AbortSignal) => {
       while (next < list.length && !failed) {
         const i = next++;
-        // Each iteration sees the item under its own name and as the flowing value.
-        const data: Record<string, unknown> = { ...ctx.data, [stage.item]: list[i], index: i };
-        if (isPlainObject(data[callee])) data[callee] = { ...(data[callee] as object) };
         try {
           // An item waiting for a person doesn't stop the worker: it goes on to the next item.
-          results[i] = await work.run(i, stage.call, { ...ctx, data, current: list[i], signal, branch: keys[i] });
+          results[i] = await work.run(i, stage.call, { ...ctx, data: itemData(i), current: list[i], signal, branch: keys[i] });
         } catch (err) {
           failed = true;
           throw err;

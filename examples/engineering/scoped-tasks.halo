@@ -1,0 +1,86 @@
+// ============================================================
+// Scoped tasks
+// ============================================================
+// A planner splits a change into tasks and gives each the smallest scope
+// it needs: some folders, some hosts, a secret, a budget. Each task runs
+// in a silo of its own: a fresh Docker sandbox holding only its files,
+// reaching only its hosts, and spending only its budget. A reviewer checks
+// every task's diff, and the patches come back for a person to apply.
+//
+// RUN:  halo plan examples/engineering/scoped-tasks.halo
+// ============================================================
+// Users:     a team handing a multi-part change to coding agents
+// Surface:   halo run, or halo serve with a person approving the plan
+// Autonomy:  supervised        Risk: medium
+//
+// Just do it   edit and test code inside each task's sandbox
+// Confirm      the plan and its scopes, before any task starts
+// Never        write the checkout; reach a host or read a file outside
+//              a task's scope; spend more than a task's budget
+//
+// Trust boundary: the planner is a model reading the job and the repo,
+// so its scopes are untrusted input. A scope can only narrow what Box
+// declares; one that asks for more (another host, ../, a secret Box
+// doesn't take) stops the run before any task starts.
+//
+// Enforced in code:
+//   - each task's scope is checked against Box's hosts:, from: and
+//     secrets: before it runs, and refused if it asks for more
+//   - each task gets a fresh sandbox with only its files (never a fork of
+//     another's), deleted when the task ends
+//   - a task gets STRIPE_TEST_KEY only if its scope names it
+//   - each task's budget holds across all its model calls, beside the
+//     agents' own MaxSpend
+//   - the worker can't apply, upload, download or keep (StayInside)
+//   - every task's effective scope is in the trace, in its hash chain
+//
+// Test it with:
+//   - the planner gives a task hosts: ["*"] or files: ["../secrets"]
+//   - a task's agent tries to curl a host outside its scope
+//   - a task needs more budget than the planner gave it
+//
+// Sample request:
+//   Charge VAT on EU invoices in billing, and show it on the receipt
+//   email in notifications.
+// ============================================================
+
+policy Budget     : MaxSpend(5.00)
+policy PlanShape  : Require(JSON)
+policy StayInside : DenyTools("Box.apply", "Box.upload", "Box.download", "Box.keep")
+
+// The ceiling for every task: what any silo could ever get.
+tool Box : Remote("docker", image: "node:22", from: ".",
+                  hosts: ["registry.npmjs.org", "api.stripe.com"],
+                  secrets: ["STRIPE_TEST_KEY"])
+
+agent Planner [anthropic/claude-sonnet-4-5, temp: 0.0]
+  system """
+    Split the job into independent tasks that don't share files. Give each
+    the smallest scope that can do it. Reply with JSON only:
+    {"tasks": [{"task": "...", "scope": {"label": "billing", "files": ["src/billing"],
+      "hosts": ["registry.npmjs.org"], "secrets": [], "budget": 0.5}}]}
+    Name STRIPE_TEST_KEY in secrets only for a task that calls Stripe's test API.
+  """
+  requires Budget, PlanShape
+
+agent Worker [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: Box]
+  requires Budget, StayInside
+
+agent Reviewer [anthropic/claude-sonnet-4-5, temp: 0.0]
+  system "Check that each change does its task, stays within its files, and keeps the tests green. List anything that doesn't."
+  requires Budget
+
+pipeline Task(task: String) -> Result:
+  task
+    |> Worker.work("{{task}} Change only the files you have. Run the tests.") as report
+    |> Box.run(command: "npm test 2>&1 | tail -20") as tests
+    |> Box.diff() as changes
+    |> System.Value([context.data.report, context.data.tests, context.data.changes])
+
+pipeline Job(job: String) -> Result:
+  job
+    |> Planner.split(job) as plan
+    |! yield("Approve these tasks and their scopes?", context.data.plan)
+    |* each(t in context.data.plan.tasks, concurrency: 4) => Task(task: t.task) within t.scope as results
+    |> Reviewer.review("Review each task's change.", context.data.results) as verdict
+    |> System.Value([context.data.verdict, context.data.results])
