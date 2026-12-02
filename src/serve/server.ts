@@ -30,6 +30,7 @@ import { readSnapshot } from "../runtime/snapshots.js";
 import { readSteps, stepsPathFor } from "../runtime/history.js";
 import { mailFromRaw } from "../runtime/mail/provider.js";
 import { mockEverything, splitMocks } from "../runtime/mocks.js";
+import { redirectProblem } from "../runtime/redirect.js";
 import { SIGNATURE_HEADER, signBody } from "../runtime/signing.js";
 import { SqliteTelemetry } from "../runtime/telemetry.js";
 import { walletNames, walletUnsafeTool } from "../runtime/wallet-rules.js";
@@ -743,9 +744,10 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
             headers: { "Content-Type": "application/json", "User-Agent": `halo/${pkg.version}`, "Halo-Event": full.type, "Halo-Delivery": full.id, [SIGNATURE_HEADER]: signBody(callbackSecret, body) },
             body,
             signal: AbortSignal.timeout(15_000),
+            redirect: "manual",
           });
           if (res.ok) return;
-          problem = `answered ${res.status}`;
+          problem = redirectProblem(res, callbackUrl) ?? `answered ${res.status}`;
           // The app said no (not "try later"): sending it again won't change that.
           if (res.status < 500 && res.status !== 408 && res.status !== 429) attempt = callbackDelays.length;
         } catch (err) {
@@ -1185,8 +1187,9 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
           ]
         : undefined;
     try {
-      const res = await (options.fetch ?? fetch)(slackUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, blocks }) });
-      if (!res.ok) logger.warn(`[halo] Slack notification failed (${res.status})`);
+      const res = await (options.fetch ?? fetch)(slackUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, blocks }), redirect: "manual" });
+      const moved = redirectProblem(res, slackUrl);
+      if (!res.ok) logger.warn(`[halo] Slack notification failed${moved ? `: ${moved}` : ` (${res.status})`}`);
     } catch (err) {
       logger.warn(`[halo] Slack notification failed: ${err instanceof Error ? err.message : err}`);
     }
@@ -1521,7 +1524,7 @@ ${files}
     /** Answer only the person who clicked (Slack shows it to them alone). */
     const tell = (text: string) => {
       if (payload.response_url && /^https:\/\/hooks\.slack\.com\//.test(payload.response_url)) {
-        void (options.fetch ?? fetch)(payload.response_url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text }) }).catch(() => {});
+        void (options.fetch ?? fetch)(payload.response_url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text }), redirect: "manual" }).catch(() => {});
       }
       return new Response("", { status: 200 });
     };
@@ -1556,7 +1559,7 @@ ${files}
     const text = "work" in outcome ? `${answer === "reject" ? "✗ Rejected" : "✓ Answered"} by ${who}: ${answer}` : `This step was already answered (${outcome.error}).`;
     // Replace the buttons with what happened. Slack sends response_url to its own domain.
     if (payload.response_url && /^https:\/\/hooks\.slack\.com\//.test(payload.response_url)) {
-      void (options.fetch ?? fetch)(payload.response_url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replace_original: true, text }) }).catch(() => {});
+      void (options.fetch ?? fetch)(payload.response_url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replace_original: true, text }), redirect: "manual" }).catch(() => {});
     }
     return new Response("", { status: 200 });
   }

@@ -74,7 +74,20 @@ export async function readSource(w: WatchConfig, io: { fetch: typeof fetch; env:
   let text: string;
   if (w.url) {
     const headers = Object.fromEntries(Object.entries(w.headers ?? {}).map(([k, v]) => [k, /^Env\.\w+$/.test(v) ? (io.env[v.slice(4)] ?? "") : v]));
-    const res = await io.fetch(w.url, { headers, signal: io.signal });
+    // A redirect is followed here (a read), by hand: the configured headers (an API key, a token) go only to the origin they were written for.
+    const home = new URL(w.url).origin;
+    let at = w.url;
+    let res: Response;
+    for (let hops = 0; ; hops++) {
+      res = await io.fetch(at, { headers: new URL(at).origin === home ? headers : {}, signal: io.signal, redirect: "manual" });
+      if (res.status < 300 || res.status >= 400) break;
+      const location = res.headers.get("location");
+      await res.body?.cancel();
+      if (!location || hops >= 5) throw new Error(`GET ${w.url} failed: ${location ? "too many redirects" : `${res.status} without a Location`}`);
+      const next = new URL(location, at);
+      if (!/^https?:$/.test(next.protocol)) throw new Error(`GET ${w.url} failed: it redirects to ${next.protocol}`);
+      at = next.href;
+    }
     if (!res.ok) throw new Error(`GET ${w.url} failed (${res.status})`);
     text = await res.text();
   } else if (w.file) {
