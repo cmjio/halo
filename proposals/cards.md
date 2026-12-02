@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Nothing here is built. |
+| Status | Draft proposal, adversarially reviewed (security, mobile, UX) on 2 December 2026. Nothing here is built. |
 | Date | 2 December 2026 |
 | Builds on | Paused runs (`RunMeta.paused`, `Pause`, `HaloRuntime.ask` / `approval` / `interrupt` in `src/runtime/runtime.ts`), branch approvals (`RunSnapshot.branches`, `proposals/fanout-approvals.md`), `halo serve`'s approval links, Slack buttons, users and owners (`sign`, `linkedPause`, `approvalPage`, `slackAction`, `announcePause`, `mayAct` in `src/serve/server.ts`), `halo plan` (`plan`, `PlanStep` in `src/plan.ts`), tool effects (`ToolEffect`, `ToolMethod.spends` in `src/runtime/tools.ts`), tool rules (`ApproveTools`, `ApproveEffects`, `MaxSpend` in `src/runtime/policies.ts`), files (`collectMedia`, `blobResponse`), Studio's `WaitingBanner` and `MediaItem` |
 
@@ -18,7 +18,7 @@ This proposal adds a **decision card**: a versioned JSON view of one pause that 
 
 - **Derived, not written.** A card is computed by `halo serve` from the paused run, the program, the plan and the policies. Every pipeline that can pause gets one with no change to the `.halo` file. An author can add a little (choose one of N, a typed answer, a deadline, a higher risk) with named arguments `|! yield` already accepts, so no grammar change.
 - **Every line says who said it.** Text Halo composed, text from the `.halo` file, the call that will run, what a tool returned, and what a model wrote are rendered differently. The title, the risk, the cost and the buttons come only from Halo and the author, never from a model.
-- **Risk tiers come from policy and effects**: `low` can be answered with one tap from a notification, `medium` needs the card opened and a passkey, `high` needs two different people.
+- **Risk tiers come from policy and effects**: `low` can be answered with one tap from a notification when the notification shows the whole decision (never a tool call's arguments), `medium` needs the card opened and a passkey, `high` needs two different people.
 - **Answers are signed by an enrolled device**, bound to the run, the pause, the card's hash, the answer and an expiry, and spent once. Today's approval links are bearer URLs that take any answer; they keep working, except for `high` cards.
 - **Delivery is an adapter.** Web Push, ntfy, Pushover and Telegram carry only "a decision is waiting" and an opaque id; the card is fetched after the device proves who it is. Slack keeps its buttons for `low` cards.
 - **The first slice is demo-able in one sitting:** Studio renders cards, a small installable web app at `/cards/`, pairing a phone from Studio, device-signed answers, and ntfy notices.
@@ -375,7 +375,7 @@ interface CardChannel {
 | 11 | Pushover has no in-notification answers | Pushover | Read its API and send one with a URL |
 | 12 | A home-screen web app on iOS has storage apart from Safari's: a key made in Safari (after scanning a QR code with the camera) isn't in the installed app, and a link from ntfy or email opens Safari, not the app | iPhone | Pair in Safari, add to the home screen, open the app: is the device there? Tap an ntfy notice: which opens? If apart, pairing is by typed code inside the app (section 7), and notices say "open Halo from your home screen" |
 | 13 | A Web Push that only closes a notification counts as a push that shows nothing, and iOS revokes the subscription after a few | iPhone | Send five close-only pushes; then five that replace the notification with "Answered by …" silently; check the subscription after each set |
-| 14 | On a locked Android phone, a web notification's action button runs the service worker without unlocking | Android, lock screen showing full notifications | Lock, tap Approve on the lock screen: did the server get a proof before unlocking? If yes, `low` actions are offered only with `requireInteraction` and a re-check that the screen is unlocked is impossible, so the rule becomes "no actions on the lock screen" |
+| 14 | On a locked Android phone, a web notification's action button runs the service worker without unlocking | Android, lock screen showing full notifications | Lock, tap Approve on the lock screen: did the server get a proof before unlocking? If yes, a web app can't tell a locked phone from an unlocked one, so Android notices carry no actions unless the operator turns them on (`cards.notificationActions`) |
 | 15 | A card with a deadline arrives in time: Web Push `Urgency: high` under Android Doze; iOS Focus and Scheduled Summary, which a web push can't mark time-sensitive | Both | Doze the phone (`adb shell dumpsys deviceidle force-idle`), push with and without `Urgency: high`; on iOS, turn on Scheduled Summary and push |
 | 16 | VoiceOver and TalkBack read the card in order with sources spoken, swipe gestures don't move the carousel under a choice, and the largest text size keeps evidence visible | Both | Answer the `ImageContest` card with each screen reader, and at the largest Dynamic Type / font scale |
 
