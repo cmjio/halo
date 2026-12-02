@@ -440,5 +440,6 @@ test("every provider has info, with an effect for each method", () => {
     "KV.incr": "write",
     "Code.run": "external",
     "Documents.extract": "read",
+    "Documents.chunk": "read",
   });
 });

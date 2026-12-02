@@ -31,6 +31,7 @@ interface KnownMethod {
   effect: ToolEffect | "unknown";
   policy: ToolEffect | "unknown";
 }
+import { retrievalNotes } from "./runtime/retrieval/plan-notes.js";
 
 /** A declaration's setting as written: literals as themselves, a list item by item, a name as its text. */
 export function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string | number): unknown {
@@ -408,7 +409,11 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         return;
       }
       const unknownWhy = tool.provider === "MCP" && options.mcpLock?.(tool) ? " (not in halo.lock: a tool the server adds is refused until it is locked)" : !methodsOf(tool.name) ? " (its server says what this does only at run time: effect unknown)" : " (effect not described)";
-      steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect }], notes: [remoteSummary(tool) ?? `${tool.provider}${effect === "unknown" ? unknownWhy : ""}`, ...(spendsOf(tool.name, stage.method) ? [spendsNote] : []), ...authNote(tool.name)] });
+      const callArg = (n: string | number) => {
+        const v = stage.argList.find((a) => a.name === n)?.value;
+        return v?.kind === "string" || v?.kind === "number" || v?.kind === "bool" ? v.value : undefined;
+      };
+      steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect }], notes: [remoteSummary(tool) ?? `${tool.provider}${effect === "unknown" ? unknownWhy : ""}`, ...(spendsOf(tool.name, stage.method) ? [spendsNote] : []), ...retrievalNotes(tool.provider, stage.method, (k) => literalArg(tool, k), callArg), ...authNote(tool.name)] });
       return;
     }
     if (agent) {

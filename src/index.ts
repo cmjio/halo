@@ -7,6 +7,10 @@ export { SqliteTelemetry, toTelemetryRow, type TelemetryRow } from "./runtime/te
 export { SIGNATURE_HEADER, signBody, verifySignature } from "./runtime/signing.js";
 export { FileBlobStore, MediaBytes, MemoryBlobStore, isMediaRef, mediaLabel, type BlobStore, type MediaRef } from "./runtime/media.js";
 export { LocalVectorStore, embed } from "./runtime/vectors.js";
+export { LocalIndex, type IndexRecipe } from "./runtime/retrieval/index-store.js";
+export { chunkText, type ChunkOptions } from "./runtime/retrieval/chunk.js";
+export { fuse, pack, rescore } from "./runtime/retrieval/fusion.js";
+export { toPassage, type Passage } from "./runtime/retrieval/passage.js";
 export { findSteps, readSteps, stateAt, stepsPathFor, type Step, type StepState } from "./runtime/history.js";
 
 import { parse } from "./parser/index.js";

@@ -304,6 +304,20 @@ export const LOCAL_PROVIDER_INFO: Record<string, ProviderInfo> = {
         }),
         effect: "read",
       },
+      {
+        name: "chunk",
+        description:
+          "Split text into passages, each with its character span in the text: [{ id, text, source, doc, span: { start, end }, heading? }]. Takes text, or what extract returns. Nothing is read from disk or stored.",
+        params: object({
+          text: { type: "string", description: "The text to split (or pass extract's result)." },
+          by: { type: "string", enum: ["tokens", "sentences", "headings", "lines"], description: "What to split on (default tokens)." },
+          size: { type: "number", description: "Largest passage, in estimated tokens (characters ÷ 4), or characters with unit: \"chars\" (default 256)." },
+          overlap: { type: "number", description: "Most that carries into the next passage, whole words, sentences or lines (default 0)." },
+          unit: { type: "string", enum: ["tokens", "chars"], description: "What size and overlap count (default tokens)." },
+          source: { type: "string", description: "Where the text came from, copied onto each passage." },
+        }),
+        effect: "read",
+      },
     ],
   },
 

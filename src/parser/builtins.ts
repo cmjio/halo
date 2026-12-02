@@ -3,7 +3,7 @@
 export const DIRECTIVES = ["timeout", "retry", "checkpoint", "shadow", "correct", "cascade", "thread", "expect", "private"] as const;
 
 /** Types a schema field, parameter or return can name (besides declared schemas). `Result` is the usual unchecked return type, like `Any`. */
-export const SCHEMA_TYPES = ["String", "Number", "Integer", "Boolean", "Array", "List", "Object", "Map", "JSON", "Any", "Result", "Image", "Document", "Audio", "Video"] as const;
+export const SCHEMA_TYPES = ["String", "Number", "Integer", "Boolean", "Array", "List", "Object", "Map", "JSON", "Any", "Result", "Image", "Document", "Audio", "Video", "Passage"] as const;
 
 /** The built-in types that hold a file, and the fields a pipeline can read from one. A program's own schema of the same name replaces the built-in. */
 export const MEDIA_TYPE_NAMES = ["Image", "Document", "Audio", "Video"] as const;
@@ -26,10 +26,11 @@ export const TYPE_DESCRIPTIONS: Record<(typeof SCHEMA_TYPES)[number], string> = 
   Document: "a document (PDF, Word, PowerPoint, Excel, email, CSV, Markdown, HTML, JSON or text): a model the value reaches is sent it, or its text; read its type, format, size, name and pages",
   Audio: "an audio file (MP3, WAV, M4A, AAC, Ogg, FLAC, WebM): a model the value reaches is sent it, or its transcript; read its type, size, name and duration",
   Video: "a video (MP4, MOV, WebM, or a YouTube link): Gemini is sent it; other models get its transcript and frames; read its type, size, duration, width and height",
+  Passage: "a piece of a document with where it came from, as retrieval steps return it: an object with id and text, and optionally source, doc, span, heading, score, scores, tags and metadata",
 };
 
 /** System methods with built-in behavior. */
-export const SYSTEM_METHODS = ["Print", "Log", "Sleep", "Fail", "Pick", "Value", "Item"] as const;
+export const SYSTEM_METHODS = ["Print", "Log", "Sleep", "Fail", "Pick", "Value", "Item", "Fuse", "Pack", "Rescore"] as const;
 
 /** Methods of the built-in `Thread`, which changes a `@thread` pipeline's thread state. */
 export const THREAD_METHODS = ["set", "append", "clear"] as const;
@@ -39,7 +40,7 @@ export const SYSTEM_EVENTS = ["ResolveIncident", "Publish", "Distribute", "Trigg
 
 export const TOOL_PROVIDERS = [
   "REST", "GET", "POST", "VectorStore", "PostgreSQL", "SQL", "Bash", "Browser", "File", "Slack", "Email", "Handoff", "GitHub", "Linear", "Figma",
-  "MCP", "Chrome", "Vault", "Key", "Workspace", "KV", "SQLite", "Code", "Documents", "Clock", "Calc", "Data", "Git", "WebSearch", "Skills", "Remote", "Transcribe", "SMS", "Images", "OAuth",
+  "MCP", "Chrome", "Vault", "Key", "Workspace", "KV", "SQLite", "Code", "Documents", "Clock", "Calc", "Data", "Git", "WebSearch", "Skills", "Remote", "Transcribe", "SMS", "Images", "OAuth", "Index", "Rerank",
 ] as const;
 
 /** Content categories detectable by `Block(...)`. */

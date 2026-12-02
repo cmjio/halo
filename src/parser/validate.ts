@@ -1181,6 +1181,8 @@ class Validator {
       this.add("error", `${where}: System.Pick needs fields, e.g. System.Pick(context.data.x, fields: ["id", "user.login"])`, call.loc);
     }
     if (call.method === "Item") this.checkItem(call, positional, where);
+    if (call.method === "Pack" && !call.argList.some((a) => a.name === "budget")) this.add("error", `${where}: System.Pack needs a budget, e.g. System.Pack(budget: 3000)`, call.loc);
+    if (call.method === "Rescore" && !call.argList.some((a) => a.name === "scores") && positional.length < 2) this.add("error", `${where}: System.Rescore needs scores, e.g. System.Rescore(scores: context.data.grades, keep: 6)`, call.loc);
     const first = positional[0]?.value;
     if (call.method === "Sleep" && (!first || ((first.kind === "string" || first.kind === "duration") && !(parseDuration(first.kind === "string" ? first.value : first.raw) >= 0)))) {
       this.add("error", `${where}: System.Sleep needs a duration, e.g. System.Sleep(2s)`, call.loc);

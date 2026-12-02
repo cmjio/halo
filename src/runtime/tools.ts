@@ -9,6 +9,9 @@ import type { ToolDeclaration, Value } from "../parser/types.js";
 import { HttpError, HaloError } from "./errors.js";
 import { collectMedia, inlineFiles, multipartBody, type MediaRef } from "./media.js";
 import type { LocalVectorStore } from "./vectors.js";
+import type { LocalIndex } from "./retrieval/index-store.js";
+import { indexProvider } from "./retrieval/index-provider.js";
+import { rerankProvider } from "./retrieval/rerank.js";
 import { INTEGRATIONS } from "./integrations.js";
 import { mcpProvider } from "./mcp.js";
 import { LOCAL_PROVIDERS } from "./providers/index.js";
@@ -182,6 +185,8 @@ export interface ProviderInfo {
 export interface ToolServices {
   fetch: typeof fetch;
   vectors(): LocalVectorStore;
+  /** The SQLite file behind `Index` stores (.halo/index.sqlite, or `indexPath` in RuntimeConfig). */
+  index(): LocalIndex;
   sql(url: string): InstanceType<typeof Bun.SQL>;
   /** Environment for provider defaults (e.g. VectorStore's OPENAI_API_KEY). Defaults to process.env. */
   env?: Record<string, string | undefined>;
@@ -521,6 +526,8 @@ export const BUILTIN_PROVIDERS: Record<string, ToolProvider> = {
   GET: rest,
   POST: post,
   VectorStore: vectorStore,
+  Index: indexProvider,
+  Rerank: rerankProvider,
   PostgreSQL: postgres,
   SQL: postgres,
   MCP: mcpProvider,
