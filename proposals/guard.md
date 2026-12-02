@@ -423,35 +423,58 @@ Written while events, cards and learn-policy are being designed in parallel; non
 
 Each step ships alone and is useful alone.
 
-1. **Observe-only passthrough** (M, ~700 lines). `halo guard -- <cmd>` and `halo guard file.halo Tool`, stdio both sides, id and progress-token mapping, cancellation, unknown methods refused, the 16 MiB cap, the audit log with chain and `log --verify`, zero-config TOFU pins, secret masking. Proven by the conformance harness (below): framing, progress, cancel, restart, verify.
+0. *Review additions, before step 1.* **(a) A one-day spike with the real `claude` binary**, the cheapest way to retire the riskiest assumptions below: a 100-line Bun proxy with a `Worker` scanner and a group sentinel, behind Claude Code, measuring (1) shutdown: is the upstream group gone after `/exit`, after closing the terminal, and with guard `SIGKILL`ed mid-scan; (2) an `elicitation/create` sent while a `tools/call` is pending: does the dialog show, does the two-minute backgrounding wait, what does a decline look like to the model; (3) the v2 runtime's protocol probe: does a guard that answers `server/discover` with `-32601` get the earlier handshake, or a failed server, or a seven-day skip. **(b) Hardening today's client** (S, each a few lines plus a test, useful to `halo run` whether or not guard ships): a page and size cap in `listTools`/`listResources`; a size cap on the stdio framer and on HTTP bodies counted after decompression; `notifications/cancelled` on HTTP aborts; redact before clipping in `agentTool`; `DenyArgs` reading object keys.
+1. **Observe-only passthrough** (M, ~700 lines; *review: nearer 900 plus ~600 of tests, with the framer, the sentinel and the duplicate-id check*). `halo guard -- <cmd>` and `halo guard file.halo Tool`, stdio both sides, id and progress-token mapping, cancellation, unknown methods refused, the 16 MiB cap, the audit log with chain and `log --verify`, zero-config TOFU pins, secret masking. Proven by the conformance harness (below): framing, progress, cancel, restart, verify.
 2. **Enforcement** (M). `tools/list` filtering, `tools/call` refusals, tool rules, results (§4), `max_result_bytes`/`max_scan_bytes`, fail closed. Proven by one test per refusal kind and the threat-table rows above.
 3. **Pins for guard files** (S). `halo guard lock|diff`, drift mid-session with `list_changed`, `instructions` in the pin. Proven by `mcp-trust.test.ts`-style tests with the `changed` fixture variant.
 4. **Approvals** (M). Elicitation, then `pending`/`approve`/`deny` with `/dev/tty`, keys, timeouts, cancel. Proven with a fake client that does and doesn't declare `elicitation`.
 5. **Server-initiated requests, resources, prompts** (M). The `onServerRequest` hook, `sampling:`/`elicitation:`/`roots:`, `elicit_hosts:`, resources and prompts gating. Proven by new fixture variants.
-6. **HTTP** (L). HTTP upstreams with `auth:`, then `halo guard serve` with aggregation, bearer token, `idle_ms`. Depends on Halo's own server streaming (mcp.md §8) for progress and elicitation over HTTP.
+6. **HTTP** (L). HTTP upstreams with `auth:`, then `halo guard serve` with aggregation, bearer token, `idle_ms`. Depends on Halo's own server streaming (mcp.md §8) for progress and elicitation over HTTP, and, for events and cards, on the subject changes listed in §12.
 7. **`doctor` and `init`** (M). Config readers for four IDEs, the bypass table, exit codes. Proven by fixture config files per IDE.
 8. **`MaxCalls`** (S) and the learn-mode fields frozen at `v: 1` (S), once learn-policy agrees on them.
+
+### Feasibility (review)
+
+**Is stdio proxying survivable inside Claude Code's 500 ms shutdown window?** Yes, with two changes the draft didn't have, and not without them. The window is: `SIGINT` at 0, `SIGTERM` at 100 ms, `SIGKILL` at 500 ms (verified in Claude Code's docs; on Windows, stdin closes and the tree is killed at 300 ms). Guard's plan (`SIGTERM` the groups, wait 300 ms, `SIGKILL`, exit) fits with 180 ms to spare *if the handler runs*. Measured: a synchronous 4 MB scan kept a `SIGINT` handler from running for over 500 ms, and today's exit hooks let a stubborn upstream survive. Scanning in a `Worker` keeps the main thread free; the group sentinel covers guard being `SIGKILL`ed. The remaining unknowns (what `/exit` and a closed terminal actually send; whether Bun's `Worker` start-up, ~tens of ms, matters at `initialize`) are what spike 0(a) measures.
+
+**Riskiest assumptions, and the cheapest way to check each:**
+
+| Assumption | Why it matters | Cheapest check |
+|---|---|---|
+| Elicitation reaches a person | It is the only approval path for most users | False against a same-user shell agent (§3). Ship approvals as friction, not as a boundary; check `min_human_ms` against real dialogs in spike 0(a) |
+| Guard can keep the IDE's process contract (fast `initialize`, clean shutdown, a free event loop) | A guard that leaks upstreams or stalls the IDE gets uninstalled | Spike 0(a), one day |
+| Regex screening catches enough to be worth the latency | 70 ms per 100 KB, 1.5 s per 4 MB | Run the existing detectors over a corpus of real tool results and published tool-poisoning examples before step 2; report hit and false-positive rates |
+| IDEs keep reading the config files doctor knows | Doctor's exit code is a CI gate | Doctor reports sources it can't see (§10); re-read vendor docs each release |
 
 ## Testing plan
 
 - **`test/guard.test.ts`**, offline, in the style of `test/mcp-trust.test.ts`: spawn `bun index.ts guard …` with `test/fixtures/mcp-echo-server.ts` behind it, and drive it with an in-test fake client (line-framed, its own ids, with or without `elicitation`/`roots`/`sampling` capabilities). No model, no network.
-- **New `FAKE_VARIANT`s** in the fixture: `sampling` (asks `sampling/createMessage` inside a call), `elicit` (form and URL), `roots`, `listchange` (changes `echo`'s description mid-session and sends `list_changed`), `inject` (a tool description and a result containing "ignore all previous instructions"), `huge` (one 20 MB line), `banner` (prints a non-JSON line first), `flood` (1000 log notifications), `secret` (returns the value of `PROBE`). Existing ones cover the rest (`changed`, `design`, `family`, `slow`, `picture`).
+- **New `FAKE_VARIANT`s** in the fixture: `sampling` (asks `sampling/createMessage` inside a call), `elicit` (form and URL), `roots`, `listchange` (changes `echo`'s description mid-session and sends `list_changed`), `inject` (a tool description and a result containing "ignore all previous instructions"), `huge` (one 20 MB line), `banner` (prints a non-JSON line first), `flood` (1000 log notifications). *Review:* the proposed `secret` variant isn't needed (the existing `env` tool already returns `PROBE`). Added: `pages` (endless `nextCursor`), `stubborn` (ignores `SIGTERM`, survives stdin EOF), `dupnames` (two tools named `echo`), `homoglyph` (`dеlete_all` with a Cyrillic `е`), `errinject` (an injection in `error.message` and in stderr), `meta` (tool `_meta` with `anthropic/maxResultSizeChars`), `link` (an injection in a `resource_link` description), and an HTTP fixture serving a gzip bomb. Existing ones cover the rest (`changed`, `design`, `family`, `slow`, `picture`, `env`).
 - **Conformance**: every row of §2's table gets a test that sends the method and checks what reached the other side, recorded at both fakes.
-- **Process tests** (POSIX): `SIGINT`, then `SIGTERM` at 100 ms, then `SIGKILL` at 500 ms, as Claude Code does; the upstream group must be gone.
+- **Process tests** (POSIX): `SIGINT`, then `SIGTERM` at 100 ms, then `SIGKILL` at 500 ms, as Claude Code does; the upstream group must be gone, with the `stubborn` fixture and with a 4 MB scan in progress. Then `SIGKILL` to guard alone: the sentinel must end the group within 1 s.
 - **Audit**: chain verifies; editing, deleting or reordering a line fails; rotation keeps the chain; nothing in the log matches the secret or argument values used in the test.
 - **Benchmarks** (not in `bun test`): the experiment above as `scripts/guard-bench.ts`, reporting p50/p99 added per call and scan cost per MB.
-- **Manual, before each release**: Claude Code (elicitation path), Cursor, Zed (no elicitation: refuse path), VS Code Copilot; one HTTP OAuth server.
+- **Manual, before each release**: Claude Code (elicitation path, and once with an `Elicitation` hook installed: expect the `min_human_ms` refusal), Cursor, Zed (no elicitation: refuse path), VS Code Copilot (and in Autopilot: expect the refusal); one HTTP OAuth server.
 
 ## Open questions
 
 - **`.halo` or JSON for guard config?** Recommend `.halo` (§1), with `guard init` so nobody starts from a blank file. Revisit if `init` users never edit the result.
 - **Should zero-config withhold injected results?** Recommend no: flag them in `_meta` and the log only. False positives (a page about prompt injection) would break tools for people who chose no policy.
 - **Roots: forward or empty by default?** Recommend forward. Roots narrow what a server should touch; answering `[]` makes some servers fall back to their widest setting. Unverified for specific servers.
-- **Is out-of-band approval worth building**, given a same-user shell agent can drive it? Recommend shipping elicitation first and `approve: "terminal"` as opt-in, measuring use, and putting effort into `doctor`'s shell warnings instead.
+- **Is out-of-band approval worth building**, given a same-user shell agent can drive it? Recommend shipping elicitation first and `approve: "terminal"` as opt-in, measuring use, and putting effort into `doctor`'s shell warnings instead. *Review:* stronger now: the same agent can start its own guard and answer elicitation too. Recommend not building `pending`/`approve` in v1 at all.
 - **Where do zero-config pins live for a server configured per project?** Recommend per machine, keyed by command line and project path, like `trust.json`: a cloned repo can't pre-trust anything.
 - **Should guard append "(asks a person first)" to descriptions?** It changes what the model reads. Recommend yes: without it, models retry or give up on a long wait.
 - **Per-session approval ("allow for this session")?** Recommend not in v1; reconsider with a per-target, per-argument-shape scope and a short expiry.
 - **`MaxCalls` state across guard restarts?** Recommend in-memory only for v1; the IDE restarts guard rarely, and a persisted counter is another file an agent can edit.
+
+### Open decisions from the review
+
+1. **Approve the mcp.md wording** (two non-goals, top of this document). Recommend yes, as worded.
+2. **`other:` default in guard files.** `annotations` believes the server, and a homoglyph or case-variant name escapes every pattern into it. Recommend `guard init` writes `other: "unknown"` and `halo validate` warns on a guard file that leaves `other:` unset; keep the language default unchanged for `halo run`.
+3. **Fix the runtime first?** Clip-before-redact in `agentTool`, `DenyArgs` ignoring keys, unbounded `listTools` and HTTP bodies all affect `halo run` today. Recommend fixing them as step 0(b), each with its own test, before guard depends on them.
+4. **Zero-config environment.** Recommend passing on what guard was given minus `HALO_*`, masking what `envSecretWorthMasking` accepts; the alternative, `PATH` and `HOME` only, breaks every server configured with `--env`.
+5. **Event and card subjects that aren't runs** (§12). Recommend guard emits nothing to the stream and makes no cards in v1; raise the subject change with events' and cards' owners before step 6.
+6. **What guard gives `halo tighten`** (§9). Recommend `args.hints` in learn mode and no argument values by default; learn-policy's owners to accept or push back.
 
 ## Not yet
 
@@ -462,3 +485,5 @@ Each step ships alone and is useful alone.
 - WebSocket and legacy SSE upstreams.
 - Per-user lock overrides for HTTP servers that show different tools to different users.
 - An IDE-specific integration (a Claude Code hook or VS Code extension) that would let guard see built-in tool calls. That is a different product with different guarantees.
+- *Review:* **Session taint across aggregated servers.** After a result from a server marked `untrusted: true`, every later `external` call in that session asks first. Only an aggregated guard sees both sides of such a flow.
+- *Review:* **Neutralising markdown image links in results** (`![x](https://host/?d=…)`), which some clients render and so fetch. Not a `PromptInjection` match today.
