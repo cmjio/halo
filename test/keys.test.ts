@@ -40,7 +40,7 @@ async function webVerify(alg: Exclude<KeyAlg, "HS256">, spkiPem: string, data: s
   const params = alg === "Ed25519" ? { name: "Ed25519" } : alg === "ES256" ? { name: "ECDSA", namedCurve: "P-256" } : { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
   const key = await crypto.subtle.importKey("spki", spki, params, false, ["verify"]);
   const verify = alg === "ES256" ? { name: "ECDSA", hash: "SHA-256" } : params;
-  return crypto.subtle.verify(verify, key, sig, new TextEncoder().encode(data));
+  return crypto.subtle.verify(verify, key, new Uint8Array(sig), new TextEncoder().encode(data));
 }
 
 describe("keys and signatures", () => {
