@@ -19,8 +19,17 @@
  * mode (it never prompts). Options that would give the host more than a shell (agent and port
  * forwarding, shared connections, StrictHostKeyChecking no...) are pinned off whatever the config
  * says (SSH_PINNED), and ssh gets a small environment (SSH_ENV), so SendEnv can't ship Halo's
- * keys. Host keys are checked against known_hosts, knownHosts:, or the keys hostKey: pins. Each
- * call is its own connection; remote paths are relative to the login's home folder.
+ * keys. Host keys are checked against known_hosts, knownHosts:, or the keys hostKey: pins, and
+ * every call's final ssh arguments are checked for those options before ssh starts (assertPinned).
+ * Each call is its own connection, unless `reuse: true` shares one for the run (see below); remote
+ * paths are relative to the login's home folder.
+ *
+ *   tool Box : Remote("ops@host", reuse: true)       one connection per run, through a private socket
+ *   tool Box : Remote("ops@host", commands: ["uptime", "ls *"], denyCommands: ["ls /etc/shadow"])
+ *                                                      run sends only commands these allow (command-rules.ts)
+ *
+ * Each call to a machine over SSH is also reported (RemoteAudit): what ran, on which host, as
+ * whom, and what came back by hash and size. The runtime puts it in the run's trace.
  *
  * A sandbox is created on a run's first call, kept for the rest of that run (so a run can
  * write a file, then test it), and deleted when the run ends. If Halo dies before it can
@@ -38,10 +47,12 @@
  *                                snapshots, and their values are masked in what comes back (Docker only)
  */
 
-import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, posix } from "node:path";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, posix } from "node:path";
 import { HaloError, TimeoutError } from "../errors.js";
-import type { ToolCall, ToolServices } from "../tools.js";
+import type { RemoteAudit, ToolCall, ToolServices } from "../tools.js";
+import { checkCommand, CommandRefusal, cwdProblem, envProblem, parseCommand, patternProblem, type CommandLimit } from "../command-rules.js";
 import { shellQuote as q } from "../shell.js";
 import { intArg, need, unknownMethod } from "./common.js";
 import { confine, workspaceRoot } from "./workspace.js";
@@ -69,6 +80,8 @@ export interface ExecOptions {
   env: Record<string, string>;
   timeoutMs: number;
   signal: AbortSignal;
+  /** Told how the call got its connection (ssh). */
+  report?: (c: { reused: boolean }) => void;
 }
 
 /** One remote computer, whichever kind. */
@@ -76,10 +89,12 @@ export interface Machine {
   backend: "ssh" | "e2b" | "daytona" | "docker";
   /** The host (ssh) or sandbox id. */
   id: string;
+  /** ssh: who and where, and how the host's key is checked, for the audit trail. */
+  audit?: Pick<RemoteAudit, "host" | "user" | "port" | "hostKeyCheck" | "hostKeys">;
   exec(command: string, opts: ExecOptions): Promise<ExecResult>;
   /** timeoutMs: give up after this long; maxBytes: refuse a file bigger than this, without reading it all. */
-  read(path: string, signal: AbortSignal, opts?: { timeoutMs?: number; maxBytes?: number }): Promise<Uint8Array>;
-  write(path: string, bytes: Uint8Array, signal: AbortSignal, opts?: { timeoutMs?: number }): Promise<void>;
+  read(path: string, signal: AbortSignal, opts?: { timeoutMs?: number; maxBytes?: number; report?: ExecOptions["report"] }): Promise<Uint8Array>;
+  write(path: string, bytes: Uint8Array, signal: AbortSignal, opts?: { timeoutMs?: number; report?: ExecOptions["report"] }): Promise<void>;
   /** Save the sandbox's files as something a new sandbox can start from (Docker: an image). */
   snapshot?(): Promise<string>;
   close(): Promise<void>;
@@ -204,12 +219,27 @@ export interface SshOptions {
   knownHosts?: string;
   /** Trust only these host keys (see parseHostKey). */
   hostKeys?: string[];
+  /** reuse: share one connection through the socket at `path` (made by controlDir, private to the run). */
+  control?: { path: string };
+  /** With `control`: talk to the connection's master (`-O exit`) instead of running a command. */
+  controlOp?: "exit" | "check";
 }
+
+/** The pinned options reuse: replaces: the socket is the one thing a shared connection needs. */
+const CONTROL_KEYS = ["ControlMaster", "ControlPath", "ControlPersist"];
+/** A shared connection closes itself this long after its last call, if Halo can't close it (it was killed). */
+export const CONTROL_PERSIST_SECONDS = 60;
+const CONTROL_PATH = /^[A-Za-z0-9_./+-]+$/;
 
 /** The arguments to `ssh`, before the remote command. */
 export function sshArgs(target: SshTarget, opts: SshOptions): string[] {
   const args = ["-o", `ConnectTimeout=${opts.connectTimeout ?? 15}`, "-o", "ServerAliveInterval=15", "-T"];
-  for (const o of SSH_PINNED) args.push("-o", o);
+  for (const o of SSH_PINNED) if (!(opts.control && CONTROL_KEYS.includes(o.split("=")[0]!))) args.push("-o", o);
+  if (opts.control) {
+    // ssh keeps the first value of an option, so the pinned ControlMaster=no, ControlPath=none and ControlPersist=no are left out above, not overridden here.
+    if (!CONTROL_PATH.test(opts.control.path)) throw new Error(`the connection socket path ${JSON.stringify(opts.control.path)} has characters ssh would read specially`);
+    args.push("-o", "ControlMaster=auto", "-o", `ControlPath=${opts.control.path}`, "-o", `ControlPersist=${CONTROL_PERSIST_SECONDS}`);
+  }
   if (opts.hostKeys?.length) for (const o of hostKeyOptions(opts.hostKeys)) args.push("-o", o);
   else {
     args.push("-o", `StrictHostKeyChecking=${opts.strict === false ? "accept-new" : "yes"}`);
@@ -218,8 +248,121 @@ export function sshArgs(target: SshTarget, opts: SshOptions): string[] {
   if (target.port) args.push("-p", String(target.port));
   if (opts.key) args.push("-i", opts.key, "-o", "IdentitiesOnly=yes");
   if (target.user) args.push("-l", target.user);
+  if (opts.controlOp) args.push("-O", opts.controlOp);
   args.push("--", target.host);
   return args;
+}
+
+/** Flags that would reach further than a shell on one host (agent, X11 and port forwarding, jump hosts, a config file, a master of its own). */
+const FORBIDDEN_FLAGS = ["-A", "-X", "-Y", "-L", "-R", "-D", "-W", "-w", "-J", "-F", "-S", "-M", "-f", "-g", "-K", "-k", "-N"];
+
+/**
+ * Check the arguments Halo is about to give ssh, before it starts: every pinned option is first
+ * (ssh keeps the first value), host keys are checked the way the declaration says (pinned keys:
+ * strict, no known_hosts files, a KnownHostsCommand that vouches for the pins only), nothing
+ * forwards, and the host comes last, after `--`. A mismatch throws: Halo would rather not connect
+ * than connect with weaker checks than were declared. It guards the composition of the options
+ * (reuse: swaps three of them), not ssh.
+ */
+export function assertPinned(args: string[], opts: SshOptions): void {
+  const dd = args.indexOf("--");
+  const head = dd < 0 ? args : args.slice(0, dd);
+  const first = new Map<string, string>();
+  for (let i = 0; i < head.length; i++) {
+    if (head[i] === "-o" && head[i + 1] !== undefined) {
+      const [k, ...v] = head[i + 1]!.split("=");
+      if (!first.has(k!.toLowerCase())) first.set(k!.toLowerCase(), v.join("="));
+      i++;
+    }
+  }
+  const problems: string[] = [];
+  const want = (key: string, value: string) => {
+    const got = first.get(key.toLowerCase());
+    if (got !== value) problems.push(`${key} is ${got === undefined ? "not set" : JSON.stringify(got)}, not ${JSON.stringify(value)}`);
+  };
+  for (const o of SSH_PINNED) {
+    const [k, ...v] = o.split("=");
+    if (opts.control && CONTROL_KEYS.includes(k!)) continue;
+    want(k!, v.join("="));
+  }
+  if (opts.control) {
+    want("ControlMaster", "auto");
+    want("ControlPath", opts.control.path);
+  }
+  if (opts.hostKeys?.length) {
+    want("StrictHostKeyChecking", "yes");
+    want("UserKnownHostsFile", "/dev/null");
+    want("GlobalKnownHostsFile", "/dev/null");
+    if (!first.get("knownhostscommand")?.startsWith("/bin/sh -c ")) problems.push("the pinned host keys have no KnownHostsCommand");
+  } else {
+    want("StrictHostKeyChecking", opts.strict === false ? "accept-new" : "yes");
+    if (opts.knownHosts) {
+      want("UserKnownHostsFile", opts.knownHosts);
+      want("GlobalKnownHostsFile", "/dev/null");
+    }
+  }
+  for (const a of head) if (FORBIDDEN_FLAGS.includes(a)) problems.push(`the flag ${a} is set`);
+  if (dd < 0 || args.length !== dd + 2) problems.push("the host isn't the one argument after --");
+  if (problems.length) throw new Error(`ssh arguments don't match what the declaration asks for: ${problems.join("; ")}`);
+}
+
+// ── A connection shared by a run (reuse: true) ──
+
+const controlDirs = new Set<string>();
+let exitHook = false;
+
+/**
+ * The folder for a run's connection socket. Anyone who can open that socket can run commands on
+ * the host as you, with no key, so: it is made here, new, mode 0700, under a random name (never one
+ * a person or another run could guess or have made), and checked (checkControlDir) before every use.
+ */
+function makeControlDir(): { dir: string; path: string } {
+  if (typeof process.getuid !== "function") throw new Error("reuse: needs a Unix-like system (OpenSSH on Windows has no connection sharing)");
+  for (const base of [process.env.XDG_RUNTIME_DIR, tmpdir(), "/tmp"]) {
+    if (!base) continue;
+    const dir = join(base, `halo-ssh-${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`);
+    const path = join(dir, "c");
+    // ssh adds 17 characters to the socket's name while it makes it, and a socket path holds at most 104 bytes (macOS).
+    if (path.length + 17 > 100 || !CONTROL_PATH.test(path)) continue;
+    try {
+      mkdirSync(dir, { mode: 0o700 });
+      chmodSync(dir, 0o700);
+      checkControlDir(dir);
+    } catch {
+      rmSync(dir, { recursive: true, force: true });
+      continue;
+    }
+    controlDirs.add(dir);
+    if (!exitHook) {
+      exitHook = true;
+      // If Halo exits without closing a run (a crash, a kill): the sockets go, so nothing can join those connections, and each one closes itself CONTROL_PERSIST_SECONDS after its last call.
+      process.on("exit", () => {
+        for (const d of controlDirs) rmSync(d, { recursive: true, force: true });
+      });
+    }
+    return { dir, path };
+  }
+  throw new Error("reuse: couldn't make a private folder with a short enough path for the connection's socket (set XDG_RUNTIME_DIR or TMPDIR to a short path)");
+}
+
+/** The socket folder is a real folder that is ours alone. Throws when it isn't. */
+export function checkControlDir(dir: string): void {
+  const st = lstatSync(dir);
+  if (!st.isDirectory() || st.isSymbolicLink()) throw new Error(`${dir} isn't a folder Halo made`);
+  if (st.uid !== process.getuid!()) throw new Error(`${dir} isn't owned by this user`);
+  if ((st.mode & 0o077) !== 0) throw new Error(`${dir} is open to other users (mode ${(st.mode & 0o777).toString(8)})`);
+}
+
+/** Whether the connection's socket exists; throws if something else is at its path, or it isn't ours. */
+export function controlSocketLive(path: string): boolean {
+  let st: ReturnType<typeof lstatSync>;
+  try {
+    st = lstatSync(path);
+  } catch {
+    return false;
+  }
+  if (!st.isSocket() || st.uid !== process.getuid!()) throw new Error(`${path} isn't a socket this user made`);
+  return true;
 }
 
 function expandHome(path: string): string {
@@ -308,7 +451,7 @@ async function spawnProgram(argv: string[], opts: { stdin?: Uint8Array; timeoutM
 const STARTED = "\x1ehalo:started\x1e";
 const STARTED_CMD = `printf '\\036halo:started\\036\\n' >&2; `;
 /** What ssh itself prints when a connection it had drops. */
-const CONNECTION_LOST = /client_loop: |Connection to \S+ closed by remote host|Broken pipe|Connection reset by|Timeout, server \S+ not responding|packet_write_wait|Write failed/;
+const CONNECTION_LOST = /client_loop: |mux_client_\w+: read from master failed|Connection to \S+ closed by remote host|Broken pipe|Connection reset by|Timeout, server \S+ not responding|packet_write_wait|Write failed/;
 
 /** The key of a declaration's list setting, as strings: `allowFiles: ["a", "b"]` or `allowFiles: "a"`. */
 function stringList(call: ToolCall, name: string): string[] | undefined {
@@ -353,7 +496,38 @@ export function sshConfig(call: ToolCall): SshOptions {
   };
 }
 
-function sshMachine(call: ToolCall, spec: string): Machine {
+/** How a declaration says the host's key is checked, as the audit trail names it. */
+function hostKeyCheck(opts: SshOptions): RemoteAudit["hostKeyCheck"] {
+  return opts.hostKeys?.length ? "pinned" : opts.knownHosts ? "knownHosts" : opts.strict === false ? "accept-new" : "known_hosts";
+}
+
+/**
+ * `commands:` and `denyCommands:` on a declaration: what run may send, for every caller (a
+ * pipeline's own calls too, not only an agent's). An empty `commands: []` allows nothing.
+ */
+export function declaredCommandLimits(call: ToolCall): CommandLimit[] {
+  const out: CommandLimit[] = [];
+  for (const key of ["commands", "denyCommands"] as const) {
+    const list = stringList(call, key);
+    if (!list) continue;
+    for (const pattern of list) {
+      const problem = patternProblem(pattern);
+      if (problem) throw configError(call, `${key}: ${problem}`);
+    }
+    out.push(key === "commands" ? { by: `${call.tool.name} (commands:)`, allow: list } : { by: `${call.tool.name} (denyCommands:)`, deny: list });
+  }
+  return out;
+}
+
+/** reuse: on a declaration, checked. */
+function reuseSetting(call: ToolCall): boolean {
+  const reuse = call.config("reuse");
+  if (reuse === undefined || reuse === false) return false;
+  if (reuse !== true) throw configError(call, "reuse: is true or false");
+  return true;
+}
+
+function sshMachine(call: ToolCall, spec: string, reuse = false): Machine {
   let target: SshTarget;
   try {
     target = parseSshTarget(spec);
@@ -361,10 +535,38 @@ function sshMachine(call: ToolCall, spec: string): Machine {
     throw configError(call, (e as Error).message);
   }
   const ssh = (call.config("ssh") as string | undefined) ?? "ssh";
-  const base = sshArgs(target, sshConfig(call));
+  const opts = sshConfig(call);
   const id = `${target.user ? `${target.user}@` : ""}${target.host}${target.port ? `:${target.port}` : ""}`;
+  /** The run's shared connection: made on first use. */
+  let control: { dir: string; path: string } | undefined;
 
-  const spawn = (remote: string, opts: { stdin?: Uint8Array; timeoutMs: number; signal: AbortSignal; maxOut?: number }) => spawnProgram([ssh, ...base, remote], { ...opts, cleanEnv: sshEnv() });
+  /** The arguments before the remote command, checked against what the declaration asks for (assertPinned). */
+  const args = (op?: "exit" | "check"): string[] => {
+    const o: SshOptions = { ...opts, ...(control ? { control: { path: control.path }, ...(op ? { controlOp: op } : {}) } : {}) };
+    try {
+      const a = sshArgs(target, o);
+      assertPinned(a, o);
+      return a;
+    } catch (e) {
+      throw configError(call, `refusing to connect: ${(e as Error).message}`);
+    }
+  };
+  args(); // a declaration ssh can't be given is an error now, not at the first call
+
+  const spawn = async (remote: string, o: { stdin?: Uint8Array; timeoutMs: number; signal: AbortSignal; maxOut?: number }, report?: ExecOptions["report"]) => {
+    let reused = false;
+    if (reuse) {
+      try {
+        control ??= makeControlDir();
+        checkControlDir(control.dir);
+        reused = controlSocketLive(control.path);
+      } catch (e) {
+        throw sandboxFail(call, `won't use a shared connection: ${(e as Error).message}`);
+      }
+    }
+    report?.({ reused });
+    return spawnProgram([ssh, ...args(), remote], { ...o, cleanEnv: sshEnv() });
+  };
 
   /** ssh exits 255 when it couldn't connect or log in, so nothing ran: safe to try again. */
   const unreachable = (r: { err: string }) => new HaloError(`${call.tool.name}: couldn't reach ${id} over SSH: ${r.err.trim() || "connection failed"}`, { code: "TOOL_FAILED", retryable: true });
@@ -373,8 +575,15 @@ function sshMachine(call: ToolCall, spec: string): Machine {
   return {
     backend: "ssh",
     id,
-    async exec(command, opts) {
-      const r = await spawn(STARTED_CMD + prelude(opts.cwd, opts.env) + command, opts);
+    audit: {
+      host: target.host,
+      ...(target.user ? { user: target.user } : {}),
+      ...(target.port ? { port: target.port } : {}),
+      hostKeyCheck: hostKeyCheck(opts),
+      ...(opts.hostKeys?.length ? { hostKeys: opts.hostKeys } : {}),
+    },
+    async exec(command, o) {
+      const r = await spawn(STARTED_CMD + prelude(o.cwd, o.env) + command, o, o.report);
       const at = r.err.indexOf(STARTED);
       const stderr = at >= 0 ? r.err.slice(0, at) + r.err.slice(at + STARTED.length + 1) : r.err;
       if (failedToConnect(r)) {
@@ -387,7 +596,7 @@ function sshMachine(call: ToolCall, spec: string): Machine {
       return { stdout: new TextDecoder().decode(r.out), stderr, exitCode: r.exitCode, timedOut: r.timedOut };
     },
     async read(path, signal, o) {
-      const r = await spawn(`cat -- ${q(path)}`, { timeoutMs: o?.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal, maxOut: o?.maxBytes });
+      const r = await spawn(`cat -- ${q(path)}`, { timeoutMs: o?.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal, maxOut: o?.maxBytes }, o?.report);
       if (r.over) throw fail(call, `${path} is over ${o!.maxBytes} bytes`);
       if (r.timedOut) throw new TimeoutError(`${call.tool.name}.${call.method}: reading ${path} took longer than ${o?.timeoutMs ?? DEFAULT_TIMEOUT_MS} ms`);
       if (failedToConnect(r)) throw unreachable(r);
@@ -405,12 +614,24 @@ function sshMachine(call: ToolCall, spec: string): Machine {
         `${dir === "." ? "" : `mkdir -p -- ${q(dir)} && `}set -C && cat > ${t} || { rm -f -- ${t}; exit 1; }; ` +
         `if [ -e ${p} ]; then m=$(stat -c %a ${p} 2>/dev/null || stat -f %Lp ${p} 2>/dev/null) && chmod "$m" ${t}; fi; ` +
         `mv -f -- ${t} ${p} || { rm -f -- ${t}; exit 1; }`;
-      const r = await spawn(script, { stdin: bytes, timeoutMs: o?.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal });
+      const r = await spawn(script, { stdin: bytes, timeoutMs: o?.timeoutMs ?? DEFAULT_TIMEOUT_MS, signal }, o?.report);
       if (r.timedOut) throw new TimeoutError(`${call.tool.name}.${call.method}: writing ${path} took longer than ${o?.timeoutMs ?? DEFAULT_TIMEOUT_MS} ms; the file is as it was`);
       if (failedToConnect(r)) throw unreachable(r);
       if (r.exitCode !== 0) throw fail(call, r.err.trim() || `can't write ${path}`);
     },
-    async close() {},
+    /** With reuse: close the run's connection (`ssh -O exit`) and remove its socket folder. */
+    async close() {
+      const c = control;
+      if (!c) return;
+      let exit: string[] | undefined;
+      try {
+        exit = args("exit");
+      } catch {}
+      control = undefined;
+      if (exit) await spawnProgram([ssh, ...exit], { timeoutMs: 10_000, signal: quiet(), cleanEnv: sshEnv() }).catch(() => {});
+      controlDirs.delete(c.dir);
+      rmSync(c.dir, { recursive: true, force: true });
+    },
   };
 }
 
@@ -1148,6 +1369,11 @@ export async function suspendRemoteSessions(runId: string): Promise<Record<strin
   const out: Record<string, string> = {};
   for (const s of [...sessions.values()].filter((x) => x.runId === runId)) {
     const m = await s.machine.catch(() => undefined);
+    // A pause can last days: a shared SSH connection isn't kept open for it. The next call makes a new one.
+    if (m?.backend === "ssh") {
+      await closeSession(sKey(s.tool, s.runId, s.branch));
+      continue;
+    }
     if (!m?.snapshot) continue;
     const image = s.branch === "" ? await save(s).catch(() => undefined) : undefined;
     // Pinned: the run may resume in another process, which can't know to remove it.
@@ -1227,8 +1453,18 @@ async function session(call: ToolCall, services: ToolServices): Promise<Session>
   const backend = await resolveBackend(call, services);
   if (backend === "ssh") {
     for (const k of ["files", "secrets"]) if (call.config(k) !== undefined) throw configError(call, `${k}: is for sandboxes, not a machine over SSH`);
-    return { tool: call.tool.name, runId: "", branch: "", machine: Promise.resolve(sshMachine(call, call.config(0) as string)), dirty: false };
+    const reuse = reuseSetting(call);
+    // A shared connection belongs to one run and one tool: never to a call that has no run (nothing would end it).
+    if (!reuse || !call.runId) return { tool: call.tool.name, runId: "", branch: "", machine: Promise.resolve(sshMachine(call, call.config(0) as string)), dirty: false };
+    // A fan-out's branches share the run's connection: the key has no branch.
+    const key = sKey(call.tool.name, call.runId);
+    const existing = sessions.get(key);
+    if (existing) return existing;
+    const made: Session = { tool: call.tool.name, runId: call.runId, branch: "", machine: Promise.resolve(sshMachine(call, call.config(0) as string, true)), dirty: false };
+    sessions.set(key, made);
+    return made;
   }
+  if (call.config("reuse") !== undefined) throw configError(call, `reuse: shares a connection to a machine over SSH, and ${backend} is a sandbox`);
   const runId = call.runId ?? "";
   // Only Docker sandboxes fork; a fan-out's branches share one E2B or Daytona sandbox, as they always have.
   const branch = backend === "docker" ? (call.branch ?? "") : "";
@@ -1401,13 +1637,100 @@ function refuseSecret(call: ToolCall, bytes: Uint8Array, secrets: Map<string, st
 async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?: Map<string, string> }): Promise<unknown> {
   if (!METHODS.includes(call.method)) unknownMethod(call, METHODS);
   if (call.method === "keep") return keep(call);
+  // A sandbox isn't started for a command its rules refuse.
+  if (call.method === "run" && (await resolveBackend(call, services)) !== "ssh") commandToSend(call, runCommand(call), {});
   const s = await session(call, services);
   hold.secrets = s.secrets;
   const m = await s.machine;
-  const named = call.named;
   if (CHANGES.has(call.method)) s.dirty = true;
+  if (m.backend !== "ssh" || !AUDITED.has(call.method)) return perform(call, s, m, {});
+  return audited(call, services, m, (ev) => perform(call, s, m, ev));
+}
+
+/** run's command, from its arguments. */
+function runCommand(call: ToolCall): string {
+  const command = call.named.command ?? (call.implicitInput ? undefined : call.positional[0]);
+  if (typeof command !== "string" || !command.trim()) throw fail(call, `needs command: "...", e.g. ${call.tool.name}.run(command: "uname -a")`, "TOOL_ARGUMENT");
+  return command;
+}
+
+/**
+ * What run sends: the command as it is, or, when the declaration has commands: or denyCommands:
+ * (which hold for every caller), the command checked as words and sent as those words, quoted, so
+ * what runs is what was checked. Throws when a rule refuses; `ev` notes it as refused and what was checked.
+ */
+function commandToSend(call: ToolCall, command: string, ev: Audit): string {
+  const limits = declaredCommandLimits(call);
+  if (!limits.length) return command;
+  const refuse = (why: string): never => {
+    ev.outcome = "refused";
+    ev.error = why.slice(0, 500);
+    throw fail(call, `refused: ${why}`, "TOOL_ARGUMENT");
+  };
+  const cwd = call.named.cwd ?? call.config("cwd");
+  const bad = envProblem(call.named.env) ?? cwdProblem(cwd);
+  if (bad) refuse(bad);
+  try {
+    const checked = checkCommand(command, limits);
+    ev.command = checked.command;
+    ev.argv = checked.argv;
+    return checked.command;
+  } catch (e) {
+    if (e instanceof CommandRefusal) refuse(e.message);
+    throw e;
+  }
+}
+
+/** What a call adds to its audit record as it goes. */
+type Audit = Partial<Omit<RemoteAudit, "kind" | "tool" | "method" | "host" | "user" | "port" | "hostKeyCheck" | "hostKeys" | "startedAt" | "ms">> & { local?: string };
+
+/** The methods that reach a machine over SSH, and so leave an audit record. */
+const AUDITED = new Set(["run", "read", "write", "list", "upload", "download"]);
+
+/**
+ * Run a call to a machine over SSH and report it: what was asked, to which host as whom, and how it
+ * ended. Reported whether it succeeded, failed or was refused before anything was sent. The report
+ * is made after the fact, so a failure to record it can't make a call that ran look as if it hadn't.
+ */
+async function audited(call: ToolCall, services: ToolServices, m: Machine, work: (ev: Audit) => Promise<unknown>): Promise<unknown> {
+  const ev: Audit = {};
+  const startedAt = new Date().toISOString();
+  const t0 = performance.now();
+  const report = (outcome: "ok" | "error", error?: string) => {
+    // The words of a command that is one simple command (which command rules guarantee).
+    if (ev.command !== undefined && !ev.argv) {
+      const parsed = parseCommand(ev.command);
+      if (parsed.ok) ev.argv = parsed.words;
+    }
+    try {
+      services.remoteEvent?.({
+        kind: "remote",
+        tool: call.tool.name,
+        method: call.method,
+        ...m.audit!,
+        ...ev,
+        outcome: ev.outcome ?? outcome,
+        ...(ev.error === undefined && error ? { error: error.slice(0, 500) } : {}),
+        startedAt,
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch {}
+  };
+  try {
+    const value = await work(ev);
+    report("ok");
+    return value;
+  } catch (e) {
+    report("error", e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+}
+
+async function perform(call: ToolCall, s: Session, m: Machine, ev: Audit): Promise<unknown> {
+  const named = call.named;
+  const report = (c: { reused: boolean }) => void (ev.reused = c.reused);
   /** read, write, list, upload and download: timeout_ms: on the call or the declaration. */
-  const io = () => ({ timeoutMs: intArg(call, "timeout_ms", named.timeout_ms ?? call.config("timeout_ms"), DEFAULT_TIMEOUT_MS, 1_000, 3_600_000), maxBytes: MAX_FILE });
+  const io = () => ({ timeoutMs: intArg(call, "timeout_ms", named.timeout_ms ?? call.config("timeout_ms"), DEFAULT_TIMEOUT_MS, 1_000, 3_600_000), maxBytes: MAX_FILE, report });
   const timed = async <T>(p: Promise<T>, ms: number): Promise<T> => {
     try {
       return await p;
@@ -1422,11 +1745,20 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
       return m.backend === "ssh" ? { backend: m.backend, host: m.id } : { backend: m.backend, id: m.id };
 
     case "run": {
-      const command = named.command ?? (call.implicitInput ? undefined : call.positional[0]);
-      if (typeof command !== "string" || !command.trim()) throw fail(call, `needs command: "...", e.g. ${call.tool.name}.run(command: "uname -a")`, "TOOL_ARGUMENT");
+      const command = runCommand(call);
       const timeoutMs = intArg(call, "timeout_ms", named.timeout_ms ?? call.config("timeout_ms"), DEFAULT_TIMEOUT_MS, 1_000, 3_600_000);
       const cwd = named.cwd ?? call.config("cwd");
-      const r = await m.exec(command, { cwd: typeof cwd === "string" && cwd ? cwd : undefined, env: envRecord(call, named.env), timeoutMs, signal: call.signal });
+      const env = envRecord(call, named.env);
+      ev.command = command;
+      if (typeof cwd === "string" && cwd) ev.cwd = cwd;
+      if (Object.keys(env).length) ev.env = Object.keys(env);
+      const sent = commandToSend(call, command, ev);
+      const r = await m.exec(sent, { cwd: typeof cwd === "string" && cwd ? cwd : undefined, env, timeoutMs, signal: call.signal, report });
+      ev.exitCode = r.exitCode;
+      ev.timedOut = r.timedOut;
+      ev.stdoutSha256 = sha256Hex(new TextEncoder().encode(r.stdout));
+      ev.stdoutBytes = Buffer.byteLength(r.stdout);
+      ev.stderrBytes = Buffer.byteLength(r.stderr);
       const stdout = clip(mask(r.stdout, s.secrets).trimEnd());
       let json: unknown;
       if (/^\s*[[{]/.test(stdout)) {
@@ -1435,7 +1767,7 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
         } catch {}
       }
       return {
-        command,
+        command: sent,
         stdout,
         stderr: clip(mask(r.stderr, s.secrets).trimEnd()),
         exitCode: r.exitCode,
@@ -1448,8 +1780,11 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
     case "read": {
       const path = remotePath(call, named.path ?? (call.implicitInput ? undefined : call.positional[0]));
       const o = io();
+      ev.path = path;
       // Capped as it arrives: a huge file isn't read into memory to find it's too big.
       const bytes = await timed(m.read(path, call.signal, o), o.timeoutMs);
+      ev.bytes = bytes.length;
+      ev.sha256 = sha256Hex(bytes);
       if (looksBinary(bytes)) {
         refuseSecret(call, bytes, s.secrets, path, "returned"); // base64 would hide it from mask()
         return { path, content: Buffer.from(bytes).toString("base64"), bytes: bytes.length, encoding: "base64" };
@@ -1463,6 +1798,9 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
       if (content === undefined || content === null) throw fail(call, "needs content", "TOOL_ARGUMENT");
       const bytes = new TextEncoder().encode(typeof content === "string" ? content : JSON.stringify(content, null, 2));
       const o = io();
+      ev.path = path;
+      ev.bytes = bytes.length;
+      ev.sha256 = sha256Hex(bytes);
       await timed(m.write(path, bytes, call.signal, o), o.timeoutMs);
       return { path, bytes: bytes.length };
     }
@@ -1470,7 +1808,8 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
     case "list": {
       const path = named.path === undefined || named.path === null || named.path === "" ? "." : remotePath(call, named.path);
       const timeoutMs = named.timeout_ms ?? call.config("timeout_ms") ? io().timeoutMs : 30_000;
-      const r = await m.exec(`ls -1Ap -- ${q(path)}`, { env: {}, timeoutMs, signal: call.signal });
+      ev.path = path;
+      const r = await m.exec(`ls -1Ap -- ${q(path)}`, { env: {}, timeoutMs, signal: call.signal, report });
       if (r.timedOut) throw new TimeoutError(`${call.tool.name}.list: listing ${path} took longer than ${timeoutMs} ms`);
       if (r.exitCode !== 0) throw fail(call, (r.stderr || r.stdout).trim() || `can't list ${path}`);
       const entries = r.stdout.split("\n").filter(Boolean).map((line) => (line.endsWith("/") ? { name: line.slice(0, -1), type: "dir" } : { name: line, type: "file" }));
@@ -1488,6 +1827,10 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
       if (file.size > MAX_FILE) throw fail(call, `${from.rel} is over ${MAX_FILE} bytes`, "TOOL_ARGUMENT");
       const bytes = await file.bytes();
       const o = io();
+      ev.path = to;
+      ev.local = from.rel;
+      ev.bytes = bytes.length;
+      ev.sha256 = sha256Hex(bytes);
       await timed(m.write(to, bytes, call.signal, o), o.timeoutMs);
       return { from: from.rel, to, bytes: bytes.length };
     }
@@ -1499,7 +1842,11 @@ async function dispatch(call: ToolCall, services: ToolServices, hold: { secrets?
       checkFiles(call, to.rel, "download to");
       checkCredential(call, named.to ?? posix.basename(from), to.rel, "downloaded from");
       const o = io();
+      ev.path = from;
+      ev.local = to.rel;
       const bytes = await timed(m.read(from, call.signal, o), o.timeoutMs);
+      ev.bytes = bytes.length;
+      ev.sha256 = sha256Hex(bytes);
       refuseSecret(call, bytes, s.secrets, from, "downloaded");
       mkdirSync(dirname(to.abs), { recursive: true });
       await Bun.write(to.abs, bytes);
