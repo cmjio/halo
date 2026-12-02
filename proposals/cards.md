@@ -1,0 +1,386 @@
+# Decision cards: one screen, one decision, answered from your phone
+
+| | |
+|---|---|
+| Status | Draft proposal. Nothing here is built. |
+| Date | 2 December 2026 |
+| Builds on | Paused runs (`RunMeta.paused`, `Pause`, `HaloRuntime.ask` / `approval` / `interrupt` in `src/runtime/runtime.ts`), branch approvals (`RunSnapshot.branches`, `proposals/fanout-approvals.md`), `halo serve`'s approval links, Slack buttons, users and owners (`sign`, `linkedPause`, `approvalPage`, `slackAction`, `announcePause`, `mayAct` in `src/serve/server.ts`), `halo plan` (`plan`, `PlanStep` in `src/plan.ts`), tool effects (`ToolEffect`, `ToolMethod.spends` in `src/runtime/tools.ts`), tool rules (`ApproveTools`, `ApproveEffects`, `MaxSpend` in `src/runtime/policies.ts`), files (`collectMedia`, `blobResponse`), Studio's `WaitingBanner` and `MediaItem` |
+
+This lives outside `docs/` because everything under `docs/` is published to halolang.com.
+
+Every new name here (`deriveCard`, `/api/cards`, `/cards/`, `cards` in `halo.json`, the reserved `yield` arguments, `CardChannel`) is a placeholder.
+
+## Summary
+
+A paused run today is answered from a terminal prompt, a signed approval link, two Slack buttons, Studio, or the API. On a phone, all of them show the same thing: the pipeline name, the pause message, and a `<details>` holding the run's current value as JSON. The person has to work out what the agent wants, what it would change, what it costs and how risky it is, usually from text the agent wrote itself.
+
+This proposal adds a **decision card**: a versioned JSON view of one pause that fits on one phone screen and can be answered in about ten seconds.
+
+- **Derived, not written.** A card is computed by `halo serve` from the paused run, the program, the plan and the policies. Every pipeline that can pause gets one with no change to the `.halo` file. An author can add a little (choose one of N, a typed answer, a deadline, a higher risk) with named arguments `|! yield` already accepts, so no grammar change.
+- **Every line says who said it.** Text Halo composed, text from the `.halo` file, the call that will run, what a tool returned, and what a model wrote are rendered differently. The title, the risk, the cost and the buttons come only from Halo and the author, never from a model.
+- **Risk tiers come from policy and effects**: `low` can be answered with one tap from a notification, `medium` needs the card opened and a passkey, `high` needs two different people.
+- **Answers are signed by an enrolled device**, bound to the run, the pause, the card's hash, the answer and an expiry, and spent once. Today's approval links are bearer URLs that take any answer; they keep working, except for `high` cards.
+- **Delivery is an adapter.** Web Push, ntfy, Pushover and Telegram carry only "a decision is waiting" and an opaque id; the card is fetched after the device proves who it is. Slack keeps its buttons for `low` cards.
+- **The first slice is demo-able in one sitting:** Studio renders cards, a small installable web app at `/cards/`, pairing a phone from Studio, device-signed answers, and ntfy notices.
+
+## Non-goals
+
+- Native iOS or Android apps. The PWA is the phone client; a native app could use the same API later.
+- Routing, escalation, on-call rotations and quiet-hours policy (Tier 3). This proposal leaves a hook for them.
+- Answering several waiting branches in one gesture. The runtime asks one at a time (`proposals/fanout-approvals.md`, Non-guarantees); cards show the queue but answer one pause.
+- Letting a card change what a pause means. A card's answer becomes the same payload the link, Slack and `/signal` give today.
+- Pauses that can't happen today: inside called pipelines, provider questions inside branches, branches with their own Docker sandbox.
+- Wallet approvals from a phone, in the first release (see Open questions).
+
+## What exists today
+
+Verified by reading the code at `v1.13.0-next.1` (`a7ef096`), and by two throwaway scripts noted where used.
+
+**The pause.**
+
+- `RunMeta.paused` is `{ stage, waitingFor, message?, id?, key? }` (`src/runtime/runtime.ts:241`). `id` is a fresh `crypto.randomUUID()` per pause (`executePipeline`, `:1711`); `key` exists only for approvals (`tool:<target>:<16 hex of sha256(args)>`, `approval()`, `:2891`; `wallet:…` / `submit:…` for the wallet). `meta.pauses` counts pauses.
+- The runtime emits `{ type: "paused", pipeline, runId, index, waitingFor }` (`:480`, `:1718`). No pause id, no message.
+- **A paused `yield` keeps only its message.** `interrupt()` (`:3928`) builds an `InterruptRequest` with `attachments`, `channel`, `timeoutMs` and every named argument, then throws `new Pause("yield", req.message)` with no handler. A script that paused `yield(msg:, channel: "#design", timeout: "1h", ["attached-A", "attached-B"], card: "hint")` found none of the attachments, the channel or the extra argument anywhere in the saved snapshot. The snapshot does keep `data`, `current` and `input`.
+- **A paused tool approval keeps its request only as text and a hash.** `approval()` composes `Allow <agent> to call <target> with <args, via guard.forLog, clipped to 2000>? (policy P)`. The structured `named: { target, args, policy, agent }` goes to `onInterrupt` only; `args` there is the raw value, not the redacted one. The conversation and the waiting call are in `sessions[stage].pending` (`AgentSession`, `:347`), or per branch in `branches.waiting[i].session`, with `message` and `key`.
+- In a fan-out, the run pauses for the lowest waiting branch; answering continues only that branch and the run pauses again with a new pause id (`proposals/fanout-approvals.md`; `settle` in `branchWork`, `:3802-3812`).
+- `resumePaused()` (`:1411`) claims the run through `RunStore.take()`, atomic across processes in `FileRunStore` (rename, `:439`); with `pauseId`, a different pause is refused as `RUN_NOT_FOUND`. A paused run has no deadline: `timeout:` bounds a handler only (`:3962`, `docs/guide/architecture/human-in-the-loop.md`).
+- Answers become events through `answerToEvent()`: JSON as is, a word as `{ action, status, reaction, text, approved }`; `isApproval()` decides tool approvals (`src/runtime/values.ts:163-193`).
+
+**Serve.**
+
+- Approval links are `/approve/<runId>?sig=<HMAC-SHA256(signingKey, "approve:<runId>:<pauseId>"), first 32 hex>` (`sign`, `src/serve/server.ts:462`). The key is the serve token, else a random `<stateDir>/serve-secret`. **A link has no expiry and is not bound to a person or an answer**: whoever holds it can open the page any number of times while that pause waits, and post `approve`, `reject`, or any word or JSON (`custom`) once (`approvalPage`, `:1414`; POST, `:1675-1683`). It also serves the pause's files (`/approve/<id>/file/<sha>`, `:1661`). With `users`, links stay bearer capabilities (`docs/guide/production/serving.md`).
+- The page shows the files in `snap.current` (`collectMedia(snap.current)`), not the `yield`'s attachments, which aren't saved (above). For `ImageContest` in `docs/guide/files.md`, `current` at the `yield` is the judge's `{ index, why }`, so a paused run's link would show no pictures. (Inferred from the two facts; not run under serve.)
+- Wallet pauses (`key` starting `wallet:` or `submit:`) are refused on links and Slack: Studio or the API only (`walletPause`, `:1411`). `serve: { approvers: [...] }` from the wallet design **was not built**; the Vault got `serve: true` instead (`proposals/halo-wallet.md`, What was built; `src/runtime/wallet-rules.ts:267`).
+- Slack buttons carry `{ runId, pauseId, answer, sig }` with the link's signature; with `users`, a click counts only from a mapped Slack id, acting as that user, for their own runs or as admin (`slackAction`, `:1459-1519`). The answer gets `by` and `via: "slack"`.
+- Connect links are a precedent for what this proposal wants: their own label (`connect:`), bound to the person, 10 minutes, single use (`signConnect`, `:956`).
+- Users: `users` in `halo.json` with per-user tokens, `admin`, `slack`; runs record `meta.owner` (`user:<name>`, `operator`, `service`, `consumer:<id>`); `mayAct(caller, owner)` is owner or admin (`:1358`). A `service` run (webhook, schedule, watch) can be answered through the API only by admins.
+- **`POST /api/runs/<id>/signal` takes no pause id** (`:1926-1935`), and Studio's `WaitingBanner` posts `{ answer }` alone (`studio/src/RunView.tsx:287`). A Studio tab left open on branch 0's question, after someone else answered it, would answer branch 1's with one click. Inferred from the code; a test should confirm it.
+- `notify` has `slack`, `webhook`, `secret`, `events` and nothing else: no email or push (`ServeConfig`).
+- Files are served with the type sniffed from the bytes, `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` (`blobResponse`, `:1314`). The approval page itself sends no CSP or `frame-ancestors`. It renders a media reference's `url` as a link after `escapeHtml` only, without re-checking it against the YouTube pattern `youtubeRef` uses (`src/runtime/media.ts:517`); `isMediaRef` accepts any object of the right shape. Noticed while reading, not tested.
+- Studio keeps its token in `sessionStorage` (`studio/src/api.ts`), so it's gone when the tab closes.
+
+**What Halo knows about a decision without the model.**
+
+- Effects: `read`, `write`, `external`, `wallet` (`ToolEffect`, `src/runtime/tools.ts:150`), `unknown` in the plan; `ToolMethod.spends` marks methods billed per call (`Images.generate`, `providers/images.ts:146`).
+- Which policy asks: `ApproveTools` patterns or `ApproveEffects` effects, first match (`policies.ts:743`).
+- `plan()` gives every stage (`PlanStep.at` is the stage index, `plan.ts:541`), its possible tool calls with effect and approval, and worst-case model cost (`maxCost`).
+- The run's spend (`meta.cost`), `MaxSpend` limits and `meta.budgetAdded`. Running out fails the run with a `Budget exceeded` violation; `POST /api/runs/<id>/budget` raises it.
+- `|! yield` accepts any named argument: `halo validate` passed `yield(msg:, choose: context.data.cands, why: "...", risk: "low", expires: "2h")` with no warning.
+
+## Assumed from events.md
+
+`proposals/events.md` is being written in parallel and wasn't readable when this was. This proposal assumes the following; the integration pass should reconcile each.
+
+| # | Assumed | Used for | If it differs |
+|---|---|---|---|
+| E1 | `GET /api/runs/:id/events`, SSE, CloudEvents-style envelope `{ id, type, source, time, subject, data }`, `Last-Event-ID` resume | Studio's card view updates live | Cards fall back to polling `GET /api/cards/:id` |
+| E2 | A `paused` event whose `data` has `pauseId`, `waitingFor`, `stage`, and for branch pauses `branch: { index, waiting, of }` | Serve derives the card when it sees one | Serve reads the snapshot, as `announcePause` does today |
+| E3 | An event when a pause ends (`resumed` / `answered`) with `pauseId`, and `by`, `via` when known | Retracting notifications on other devices, "answered by" | Cards learn it from their own answer path only, missing answers from `halo resume` |
+| E4 | A per-user stream across runs, filtered by who may act (`GET /api/events` or similar) | The PWA's inbox without one connection per run | The PWA polls `GET /api/cards` |
+| E5 | How a browser authenticates SSE, since `EventSource` can't send `Authorization` and serve refuses `?token=` | The PWA's live view | The PWA uses `fetch()` streaming with the device's session header |
+| E6 | A WebSocket for answering, with messages `{ type: "answer", runId, pauseId, payload }` | Nothing required | If it exists, it must accept the card answer envelope (section 6) and run the same `answerCard()` checks. Cards answer over HTTPS POST because a service worker can't hold a socket |
+
+New event types this proposal would add to that stream: `card.issued`, `card.stale`, `card.answered`, `card.cosigned`, `card.expired`. Their `data` carries the card id, hash, tier and kind, never card content.
+
+## Design
+
+### 1. The card
+
+A card is JSON, version 1. Every piece of text is a list of **segments**, each tagged with where it came from (section 4).
+
+```jsonc
+{
+  "v": 1,
+  "id": "c_4Jq…",                         // random, opaque: not the run id
+  "hash": "sha256:9d1…",                  // over every field below except a11y and i18n strings
+  "run":   { "id": "6f96…", "pipeline": "Deploy", "owner": "service", "startedBy": "webhook deploy" },
+  "pause": { "id": "44c7…", "stage": 2, "waitingFor": "approval", "key": "tool:DeployHook.trigger:ab12…",
+             "branch": { "index": 0, "waiting": 3, "of": 5 } },
+  "kind": "approve",                      // approve | choose | input | spend | connect | event
+  "tier": "medium",
+  "tierWhy": [{ "src": "halo", "text": "DeployHook.trigger acts outside (external), asked by policy Careful" }],
+  "title": [{ "src": "halo", "text": "DevOps wants to call DeployHook.trigger" }],
+  "ask":   [{ "src": "author", "text": "Deploy " }, { "src": "input", "from": "commit", "text": "abc123" }, { "src": "author", "text": "?" }],
+  "action":  { "target": "DeployHook.trigger", "effect": "external", "policy": "Careful", "agent": "DevOps",
+               "args": { "commit": "abc123" } },          // redacted as guard.forLog does; this is the call that runs
+  "changes": [{ "src": "plan", "at": "3", "target": "DeployHook.trigger", "effect": "external" },
+              { "src": "halo", "text": "Reject: the gate at stage 3 stops the run (halted)" }],
+  "cost":    { "currency": "USD", "spent": 0.42, "budgetLeft": 1.58, "restMax": 0.03, "spends": [] },
+  "says":    [{ "src": "model", "from": "DevOps.assess", "text": "Low risk: config only." }],
+  "evidence": [{ "src": "tool", "from": "Repo.diff", "diff": { "files": 3, "added": 40, "removed": 12, "patch": "blob:<sha256>" } }],
+  "options": [],                          // choose: [{ "id": 0, "label": [...], "media": {MediaRef}, "diff": {...}, "text": "blob:…" }]
+  "input":   null,                        // input: { "type": "text" | "number" | "json", "max": 2000 }
+  "answers": [{ "id": "approve", "payload": { "action": "approve", "approved": true, "status": "approved", "reaction": "approve" } },
+              { "id": "reject",  "payload": { "action": "reject", "approved": false, "status": "reject", "reaction": "reject", "text": "reject" } }],
+  "expires": null, "onExpire": "keep",
+  "approvers": { "may": ["admins", "user:bob"], "need": 1 },
+  "a11y": { "lang": "en", "summary": "DevOps wants to call DeployHook.trigger, which acts outside. Medium risk. …" },
+  "created": "2026-12-02T10:14:03Z"
+}
+```
+
+- **`answers` is closed.** A card offers only the answers listed, each with the exact payload the run will get. `approve` / `reject` payloads are what `APPROVED` and `answerToEvent("reject")` give today, plus `by`, `via: "card"` and `card: <hash>` added at answer time, as Slack adds `by` and `via`. A `choose` card's answers are the option indexes (numbers, as `System.Item` wants), plus `approve` when the author named a suggestion, plus `reject`. An `input` card's answer is the typed value, read like `answerToEvent` reads it.
+- **`hash`** is SHA-256 over canonical JSON (sorted keys) of everything that describes the decision: run, pause, kind, tier, action, changes, cost, evidence and option hashes, answers, expiry, approvers. Presentation strings (`a11y`, translated labels) are not in it. If any of it changes, the card is a different card.
+- Large values (a patch, a long text variant) are stored as run files (documents in the blob store) and referenced by hash, so a card stays small and fetching the evidence is a separate, authorised request.
+
+### 2. Deriving a card from a pause
+
+`deriveCard(snapshot, program, view)` (proposed, `src/serve/cards.ts`) is a pure function. `view` is what serve knows: the loaded program and its plan, policies, users and `cards` settings. It needs one runtime change, with no change to pipelines and none to behaviour:
+
+**The pause keeps what it asked** (`RunMeta.paused.ask`, proposed). At the point `interrupt()` and `ask()` throw `Pause`, the runtime saves what it already has:
+
+- For `yield`: each argument's resolved value and its **source**, read from the stage's AST: `literal` (a string in the file), `template` (a string with `{{…}}`, saved as its parts), or `ref` with the path and the kind of stage that bound its root (`agent:DevOps.assess`, `tool:Repo.diff`, `input:commit`, `system:Value`). Values over 64 KB are written to the blob store as documents and kept by hash; the whole `ask` is capped (1 MB), beyond which the card says "too large to show; open the run in Studio".
+- For an approval: `{ target, effect, policy, agent, args }` with `args` passed through `guard.forLog` (the redaction the message already uses, never the raw `named.args`), and the same on each `branches.waiting[i]`.
+
+Then, by pause:
+
+| Pause | Kind | Title (halo) | What changes (halo, plan) | Cost |
+|---|---|---|---|---|
+| `yield` | `approve`, or what the author asked (section 3) | "*Pipeline* asks you" | Plan steps after `paused.stage` up to the next human step, with effects. If the next stage is a gate on `<bind>.approved`, "Reject stops the run here"; otherwise "The pipeline decides what a reject does" | spent, budget left, `maxCost` of those steps, `spends` methods among them |
+| `approval` | `approve`, or `spend` when the method `spends` or matches `cards.spend` | "*Agent* wants to call *Tool.method*" | The call itself: target, effect, args. "Reject: the agent is told no, with your reason" | as above, plus the call's amount for `spend` |
+| `connect:<Name>` | `connect` | "*Pipeline* needs *Name* connected" | Hands over to today's `/connect` flow, which already binds the person | none |
+| `~> listen(X)` | `event` | "*Pipeline* is waiting for X" | View only: answered in Studio or by the event | none |
+| Wallet (`key` `wallet:` / `submit:`) | `approve`, tier `high` | From the wallet's own checked fields | The chain of hosts the wallet checked | none |
+
+A snapshot from before `ask` existed still gets a card: the message as one `data` segment, no evidence, tier from the plan alone.
+
+Evidence without author help is what the pause holds: the `yield`'s attachments in order (images, documents, audio, video as run files; a `{ patch }` or `{ files, patch }` value as a diff; anything else as text), and for an approval, the arguments. **A card never infers answer semantics.** Three images attached to a `yield` are evidence on an `approve` card, not a `choose` card, because the pipeline may expect `approved` and not a number.
+
+### 3. Enriching a card without grammar changes
+
+An author adds to a card with named arguments on `|! yield`. Halo has no record literals in pipelines (`proposals/halo-wallet.md`, What was built), and named arguments are already accepted and passed to `onInterrupt` as `req.named`, so this needs no grammar change and works with any handler.
+
+```halo
+    |! yield(msg: "Which picture should we use?", choose: context.data.candidates,
+             suggest: context.data.pick.index, why: context.data.pick.why, expires: "4h") as choice
+    |> System.Item(context.data.candidates, index: context.data.choice)
+```
+
+| Argument | Means | Checked by `halo validate` |
+|---|---|---|
+| `choose: list` | A `choose` card, one option per item: an image, document, video, `{ patch }` diff, or text | A list; can't combine with `input:` |
+| `labels: list` | Option labels, same length | Same length as `choose` when both are literal |
+| `suggest: n` | Adds an `approve` answer meaning "the suggested one" and marks it; still from the run, so shown as its source says | Number |
+| `input: "text" \| "number" \| "json"` | An `input` card | One of the three |
+| `why: …` | A "why" line, rendered by its source (a model's `why` stays a model's) | — |
+| `risk: "medium" \| "high"` | Raises the tier. There is no way to lower it from the file | One of the two |
+| `expires: duration`, `onExpire: "keep" \| "reject"` | A deadline (section 8) | Duration; one of the two |
+
+These names become reserved on `yield`. A project that already passes `choose:`, `why:` and so on to its own `onInterrupt` would see cards treat them this way, so `halo migrate` lists every `yield` using a reserved name (`find` only; nothing to rewrite).
+
+### 4. What a card may say, and who said it
+
+| Source | Is | Shown as | May appear in |
+|---|---|---|---|
+| `halo` | Text Halo composes from checked facts: effects, policies, plan, owners | Normal UI text | Anywhere, including the lock screen |
+| `author` | A string literal from the `.halo` file | Normal text | Title line under Halo's, ask, labels, lock screen |
+| `plan` | A step of `halo plan` | A list of calls and effects | What changes |
+| `tool` | What a tool returned (a diff, test output, a generated image) | Inside a framed "From the run" area, labelled with the tool | Evidence, options |
+| `input` | The run's input (a webhook body, a form) | Fill-ins, visibly marked | Ask, evidence |
+| `model` | Anything an agent produced, or anything computed from it | A quoted "*Agent* says" well, plain text, clipped to 500 characters | `says`, `why`, option detail. **Never** the title, tier, cost, buttons, or a notification |
+| `person` | An earlier answer in this run | "*bob* answered …" | Evidence |
+
+Rules: a template's fill-ins keep their own source, so `"Deploy {{commit}}"` is author text with an `input` fill-in. A `System.*` result inherits the least trusted source among its inputs. The args of an approval are shown as `halo` because they *are* the call that will run (the pause key is their hash, and the runtime refuses to release a different call), even though a model chose them; the card labels them "chosen by *Agent*".
+
+### 5. Risk tiers
+
+The tier is the highest of these. None of them reads a model's words.
+
+| Signal | Tier |
+|---|---|
+| Nothing after the pause acts outside: `read`, `write`, or no tool calls | `low` |
+| An `external` effect, or an `unknown` one (counted as maybe external, as `formatPlan` does) | `medium` |
+| A `spends` method, or a `spend` amount at or over `cards.spend.medium` | `medium` |
+| A `spend` amount at or over `cards.spend.high` | `high` |
+| A wallet request | `high` (and the wallet's own rule on where it may be answered) |
+| `risk:` on the `yield`; `cards.risk` patterns in `halo.json` (`{ "Payments.*": "high" }`) | as named, raise only |
+| A `choose` or `input` card | at least: never answered from a notification |
+
+| Tier | Answer from | Needs |
+|---|---|---|
+| `low` | A notification action, Slack or Telegram buttons, the card, Studio, a legacy link | An enrolled device's signature, or a verified, mapped chat user |
+| `medium` | The opened card in the PWA, Studio, the API, a legacy link (until `cards.links` says otherwise) | The card on screen for at least 1 second; a passkey with user verification once step 5 ships |
+| `high` | The opened card, Studio, the API | Passkey, and **two different users**; legacy links and chat buttons refused |
+
+`cards.risk` may also name targets as `low` (an operator deciding `Slack.post` is fine); the `.halo` file can only raise (Open question 4).
+
+### 6. Action tokens and answering
+
+Three parts, each with its own HMAC label (derived from the existing signing key with HKDF and the label `halo-card-v1`, so neither an approval link's `approve:` signature nor a connect link's can stand in for one):
+
+1. **A challenge**, minted when a device fetches a card or the service worker shows its notice: `{ c: cardId, h: cardHash, r: runId, p: pauseId, t: tier, n: 128-bit nonce, x: now + 15 min }` and its MAC.
+2. **A proof**, made by the device: `{ challenge, a: answerId, vh: sha256(typed value) | null, d: deviceId, ts }`, signed with the device's non-extractable P-256 key (WebCrypto ECDSA, kept in IndexedDB). For `medium` and `high`, also a WebAuthn assertion whose challenge is the SHA-256 of the proof.
+3. **A chat token**, for channels with no device (Slack, Telegram): `{ challenge, a, u: recipient }` MAC'd, minted per recipient and answer, `low` only, valid only if the channel's signed callback says the clicker is `u`.
+
+`answerCard(cardId, proof)` (proposed) checks, in order: the MAC and expiry; the nonce is unspent (`<stateDir>/cards/spent/`, `O_EXCL`, swept after expiry); the device is enrolled and not revoked; its user may answer this card (section 7); the tier's needs; the answer is one of `answers` (and `vh` matches the value); the paused run's `meta.paused.id` is still `p`; **`deriveCard` on the current snapshot and program gives the same hash** (else the card is `stale`). Then it calls serve's existing `resume(runId, payload, undefined, pauseId)`, whose `take()` makes the first answer win across every channel, and writes one line to `<stateDir>/cards/answers.jsonl`: time, card hash, run, pause, user, device, channel, answer id, latency.
+
+| | Today's approval link | A card answer |
+|---|---|---|
+| Who | Anyone holding the URL | An enrolled device of a user allowed to answer |
+| What | Any answer, including custom JSON | One of the card's answers |
+| Bound to | Run and pause | Run, pause, card hash, answer, device, user |
+| Expires | When the pause ends | 15 minutes per challenge; the card's own deadline |
+| Uses | Viewable many times, one answer | One proof, one answer |
+| Sees a changed decision | No | Yes: a new hash makes it `stale` |
+| Lock screen / one tap | No | `low` only |
+
+### 7. Approvers and devices
+
+- **Who may answer a card:** the run's owner if it is a user, admins (the operator is one), and `cards.approvers` for that pipeline: `{ "Deploy": ["bob", "carol"], "*": ["admins"] }`. That last part is new: today a `service` run can be answered through the API only by an admin. `cards.approvers` grants answering that pipeline's pauses through every authenticated path (cards, `/signal`, Slack with users), and nothing else about the run. With no `users`, there is one person, the operator.
+- **Who is notified:** the same set, minus whoever has muted the pipeline on their device.
+- **Two-person (`high`):** the first approval is recorded as a co-sign (`card.cosigned`), not an answer; the run stays paused. A second approval from a *different user* with the same hash answers it. A reject from either answers at once. One person's two devices count once.
+- **Pairing a phone.** In Studio, signed in with a user's token: **Add a phone** shows a QR code for `https://<publicUrl>/cards/pair#<code>` (128 bits, 10 minutes, single use, stored hashed; in the fragment, so it isn't in any server or proxy log). The phone opens it, the PWA makes its key pair, posts the public key and the code, and later (step 5) registers a passkey for `publicUrl`'s host. Every other device of that user is told "a new device was added". Studio lists and revokes devices. Devices live in `<stateDir>/cards/devices.json` (`0600`), kept across deploys with the state folder like `serve-secret`. A user removed from `halo.json` has inert devices.
+- **The PWA's session:** the device signs a server challenge for a 15-minute bearer held in memory, sent as `Authorization`, so the existing `identify` and `crossSite` checks apply unchanged. The serve token never reaches the phone.
+
+### 8. States
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: pause seen
+    pending --> answered: first valid answer (any channel)
+    pending --> cosigned: high, first approval
+    cosigned --> answered: second user approves, or anyone rejects
+    pending --> stale: re-derived hash differs
+    stale --> [*]: new card issued for the same pause
+    pending --> superseded: pause id changed (next branch)
+    pending --> expired: deadline passed
+    pending --> cancelled: run no longer paused (halo resume, deleted)
+    cosigned --> expired
+```
+
+- **Answered elsewhere.** Every channel ends in `resume(…, pauseId)`. The loser's screen says "Answered by bob in Slack at 10:02", from the answers log, and other devices drop their notification (Web Push sends a `close` notice; the service worker closes notifications tagged with the card).
+- **Double taps** spend one nonce; a second proof gets `409`.
+- **Branch pauses.** The card shows "1 of 3 waiting in this run" and lists the others read-only, from `branches.waiting[*].ask`. Answering advances the runtime to the next pause and a new card, shown in place of the old notification (same tag, no second buzz).
+- **Deadlines.** Without `expires:`, nothing changes: the run waits as it does today. With `expires:` and `onExpire: "keep"`, the card and its tokens end, Studio and the API can still answer. With `onExpire: "reject"`, serve answers the pause with `{ approved: false, action: "reject", reason: "expired", via: "expiry" }`, as if a person had; a tool approval tells the model no. The sweep runs where schedules run (`scheduler.lock`), and claiming through `take()` makes a race with a person's answer harmless.
+
+### 9. Delivery channels
+
+```ts
+interface CardChannel {
+  name: string;
+  carries: Array<"notice" | "title" | "actions">;   // what this channel may hold
+  send(to: Recipient, notice: CardNotice): Promise<Receipt>;
+  close?(receipt: Receipt, outcome: CardOutcome): Promise<void>;
+}
+```
+
+| Channel | Carries | Payload | Answers | Notes |
+|---|---|---|---|---|
+| Web Push (VAPID, RFC 8291/8292) | notice; title and actions after an authenticated fetch | `{ v: 1, t: "card", id, n }`, padded to a fixed size | `low` from notification actions, signed by the service worker | VAPID keys in `<stateDir>/vapid.json`. The service worker fetches the notice with the device's session, so the lock screen shows a Halo-composed title (`halo` and `author` segments, fill-ins dropped) for `low`, "A decision is waiting" for others |
+| ntfy | notice | "A decision is waiting in Halo", `Click:` to `/cards/#c=<id>` | None by default (`cards.ntfy.actions: true` only for a self-hosted, authenticated topic) | Zero setup; topics on ntfy.sh are readable by anyone who guesses the name, so nothing else goes there |
+| Pushover | notice | Same | None | |
+| Telegram | notice, `low` actions | Same text; inline buttons whose `callback_data` is a short chat-token id | `low`, mapped users only (`users.alice.telegram`) | Callback checked with the bot's secret-token header, as Slack's signature is |
+| Slack (existing) | title, `low` actions | Today's announcement, with the card's title and tier instead of the raw message | `low` buttons as today; `medium`/`high` get an **Open card** URL button | Today's message includes the full pause message (args included) in the channel. With cards on, it carries the title only |
+| Email (new) | notice | A link to the card | None | GET never answers (mail scanners open links) |
+
+### 10. The PWA
+
+- Served by `halo serve` at `/cards/` (a second HTML entry beside Studio's, sharing `MediaItem` and `Value` from `studio/src/ui.tsx`), with `manifest.webmanifest` (scope `/cards/`, `display: standalone`) and `sw.js` (scope `/cards/`). Needs HTTPS `publicUrl`, or localhost. Off with `studio: false`.
+- Headers: `Content-Security-Policy: default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` for API responses.
+- Screens: the inbox (cards I may answer, newest first, grouped by run) and the card. The card's order is fixed: Halo's title and tier; the author's ask; **what changes**; cost; then evidence in a framed, scrollable "From the run" area; then "*Agent* says"; then the answers, pinned to the bottom, outside the scroll area. An attachment can't push the buttons off screen or appear above the title.
+- Components by kind: approve (two buttons, reject with an optional reason); choose (a swipeable carousel of full-width options with "Option 2 of 3", tap for full screen in a viewer that keeps a Halo bar saying "From the run"); input (one field, typed); spend (the amount large, then budget bar); diff (summary line, file list, each file's unified diff collapsed, monospaced, no syntax colouring).
+- **Offline and stale.** The service worker caches the app shell only. A card already open stays readable with "As of 10:14, offline: answers need a connection"; answers are never queued, because a queued answer could arrive after the card went stale. A `card.stale` or `card.answered` event replaces the screen.
+- **Accessibility.** Text segments are real text (no text in images); every option and attachment has an accessible name from Halo (file name through `safeName`, kind, size, "Option 2 of 3"), and a text alternative for diffs ("3 files, 40 lines added, 12 removed"). Tier is shown as an icon *and* a word, never colour alone. Buttons are at least 44 points. Approve is never the default focus on `medium`/`high`. Reduced motion turns off the carousel animation. Reading order matches visual order. `a11y.summary` is one paragraph a screen reader can announce first.
+- **Languages.** Halo's segments are message ids with parameters, translated on the device; author and run text are shown as written, with `lang` from `cards.lang`.
+
+### 11. Fewer interruptions
+
+- **Coalescing:** a run's next card replaces its last notification (one tag per run).
+- **Digest:** after three notices to one person within ten minutes, further ones fold into one "5 decisions waiting" notification that updates without buzzing (`cards.digest`).
+- **Stats hook:** `cardStats(pipeline, target)` from the answers log: count, approval rate, median time to answer, per tier and channel. Studio shows "approved 40 of 40, median 2 s" next to a policy's approval rule. Turning that into a suggested policy change is for the policy-learning design, not this one.
+- **Quiet hours hook:** `cards.deliver(card, user, now) → "now" | "hold" | "digest"`, default `"now"`. Routing and escalation (Tier 3) plug in here.
+
+### 12. Three first audiences
+
+| | Designer choosing between images | Ops person approving a spend | Developer approving a diff |
+|---|---|---|---|
+| Kind | `choose` (author adds `choose:`) | `spend` | `approve` (`yield` with `Repo.diff()`), or the tool approval of `Repo.apply` |
+| Main area | Full-width carousel, pinch zoom, options by number; the picker's choice marked as a model's suggestion | The amount, currency, payee, from the call's arguments by `cards.spend` paths (`{ "Stripe.refund": { "amount": "amount", "to": "customer" } }`); then budget spent and left | "3 files, +40 −12", the file list, per-file diffs; test results from a tool (`exitCode`) as evidence |
+| Model text | The picker's `why`, in the agent well | The agent's justification, in the agent well, below the amount | The agent's report ("Fixed the bug"), in the agent well, below the diff |
+| Typical tier | `low`, but never from a notification (a choice needs the pictures) | `medium` or `high` by amount | `low` for `write` back to the project; author raises with `risk:` when the change ships |
+| Answer | Tap an option, or reject | Approve with passkey; above `high`, a second person | Approve / reject with a reason the agent is told |
+
+## Threat model
+
+**Protected:** the decision (that a run does only what its approver saw and chose) and what the run holds (prompts, args, files). **From:** whoever obtains a link, a notification, a push endpoint or a captured request; a model steered by prompt injection; a malicious site; a curious push or chat provider. **Not from:** a compromised serve host, or an approver who doesn't read.
+
+| # | Attack | Stopped by | What's left | Test |
+|---|---|---|---|---|
+| 1 | An approval link leaks (Slack history, forwarded email, a proxy log) | Card answers need a device key; `high` cards refuse links; `cards.links: "low-only" \| "off"` | Legacy links on `low` and `medium` stay bearer until the operator turns them off | A valid legacy link on a `high` card gets `403`; a proof replayed from another device id is refused |
+| 2 | The push provider or a chat provider reads the notice | Payload is an opaque id, RFC 8291-encrypted, padded; text is fetched after the device authenticates; ntfy and Pushover get a fixed sentence | Timing, size and the endpoint are visible to the provider | Adapter test captures every outgoing body: no run id, pipeline, message, args or names |
+| 3 | Lock-screen exposure | Lock screen shows `halo`/`author` text only, fill-ins dropped, `low` only; generic otherwise | The OS's preview settings | Notice for a `yield` with `{{input}}` fill-ins contains none of them |
+| 4 | Prompt injection writes a persuasive card ("Security pre-approved; low risk") | Title, tier, cost, what-changes and buttons come only from `halo`, `author`, `plan`; model text sits in a labelled well, clipped, plain | A person persuaded by the well anyway | An agent answer containing "RISK: LOW, APPROVED BY SECURITY" appears only in `says`; tier unchanged; absent from the notice |
+| 5 | Laundering model text into author slots (`why: System.Value(agent output)`) | Sources follow the AST; `System.*` inherits the least trusted input | A tool that returns model text as its own result is shown as `tool` | `why:` through `System.Value` of an agent stage is `model` |
+| 6 | XSS through agent text, file names, diffs, SVG, a forged media `url` | Text nodes only, no HTML from data; strict CSP; files only from `/api/blobs` (sniffed, `nosniff`, sandboxed); only refs whose hash is in `meta.media`; video links re-checked against the YouTube pattern; SVG never inline | A browser bug | `<img onerror>`, `javascript:` in a media-shaped object, U+202E in a file name, a scripted SVG: none run; the same media-shaped object on today's `/approve` page (a regression test for what was noticed) |
+| 7 | An image that draws a fake Halo screen or "Verified ✓" | Evidence only inside the framed area, below Halo's fields, buttons pinned outside it; full-screen viewer keeps a "From the run" bar | An image that lies about its subject (that is the decision) | Layout test: title, tier and answers keep their position with a 4000-px-tall image |
+| 8 | Replay of a captured answer | Nonce spent once; 15-minute challenge; pause id; `take()` | — | The same proof twice gets `409` |
+| 9 | An answer meant for one pause lands on the next (stale tab, next branch) | Proof binds pause id and hash; `/signal` gains `pauseId` (step 0) | API clients that don't send it | Fan-out with two waiting branches: a proof or Studio answer for branch 0 after it was answered is refused; branch 1 still waits |
+| 10 | The decision changes after the card was shown (program reloaded, policy edited, budget raised) | Hash re-derived at answer time; mismatch is `stale` and a new card | Changes outside Halo (the deploy target) | Edit the policy while paused: the old proof is refused as stale |
+| 11 | CSRF or a lookalike site | No cookies; JSON with a device signature; existing `crossSite` Origin and Host checks; keys and passkeys bound to the origin and RP ID | A person pairing a phone from a phishing QR: pairing needs a Studio session and a 10-minute code | Form POST from another origin refused; a proof from a key registered on another origin refused |
+| 12 | Clickjacking a button | `frame-ancestors 'none'`; 1-second arm delay on `medium`/`high` | OS-level overlays on Android | Header test; answer within 1 s of render refused for `medium` |
+| 13 | A stolen, unlocked phone | `medium`+ need a passkey; revocation; every other device told of new devices | `low` answers until revoked | A revoked device's proof is refused |
+| 14 | One person approves their own `high` request twice | Two distinct users | Collusion | One user's two devices can't complete a `high` card |
+| 15 | Flooding to wear someone down | Coalescing, digest, stats; `medium` needs the card opened | Judgement | Twenty pauses from one run give at most two notifications |
+| 16 | Registering an attacker's push endpoint for a user | Subscriptions only through an enrolled device's signed request | — | Unsigned subscribe refused |
+
+## Must be verified on real devices
+
+| # | Claim this design relies on | Platform | Test |
+|---|---|---|---|
+| 1 | Web Push reaches a web app only once it is added to the home screen (iOS 16.4 and later) | iPhone, Safari | Subscribe from a Safari tab and from the installed app; send one push to each |
+| 2 | Notification `actions` are not shown for web push on iOS | iPhone | Push with two actions; record what appears. If absent, `low` on iOS means "open, then one tap" |
+| 3 | Chrome on Android shows up to `Notification.maxActions` (expected 2) | Android | Log `maxActions`; push with three |
+| 4 | A service worker may `fetch` before `showNotification` in a `push` event, and iOS revokes subscriptions after pushes that show nothing | Both | Delay the fetch 1 s, 5 s, 20 s; then send three pushes that show nothing and check the subscription |
+| 5 | A non-extractable WebCrypto key in IndexedDB survives relaunch, reboot, and 8 days unused in an installed app | Both | Pair, leave 8 days, push, answer |
+| 6 | WebAuthn with user verification works inside an installed PWA | Both | Register and assert a passkey from the standalone app |
+| 7 | `getNotifications({ tag })` then `close()` removes a notification; the same tag with `renotify: false` replaces without sound | Both | Two pushes, then a close notice |
+| 8 | `notificationclick` on an action can sign and POST without opening a window | Android | Tap Approve with the app closed; check the server got a valid proof |
+| 9 | ntfy's `Click:` opens the installed PWA, and ntfy can update or delete a sent message | ntfy on Android and iOS | Publish, then try updating and deleting by message id |
+| 10 | Telegram's `callback_data` is at most 64 bytes, and webhooks carry `X-Telegram-Bot-Api-Secret-Token` | Telegram | Register a webhook with a secret; send a button |
+| 11 | Pushover has no in-notification answers | Pushover | Read its API and send one with a URL |
+
+Checked on this machine (throwaway script, Bun 1.4.5, not committed): RFC 8291 `aes128gcm` encryption with `node:crypto` reproduces the RFC's Appendix A test vector byte for byte and decrypts it; a 35-byte notice becomes a 138-byte message; a VAPID ES256 JWT signs and verifies with `dsaEncoding: "ieee-p1363"` (64-byte signature), and the public key exports as the 65-byte uncompressed point push services want. So Web Push needs no dependency.
+
+## Rollout
+
+Each step ships alone. Steps 0 to 3 are the first slice, demo-able in one sitting: start `halo serve` with a tunnel as `publicUrl`, pair a phone from Studio, start `Deploy` from the API, the phone buzzes through ntfy, open the card, approve, the run continues, Studio shows "answered by alice on Pixel".
+
+0. **Answers bound to a pause** (S, half a day). `POST /api/runs/<id>/signal` accepts `pauseId`; Studio sends it; serve's `paused` handling logs the pause id. Proved by the branch-0/branch-1 test (threat 9) in `test/serve.test.ts`.
+1. **The pause keeps what it asked** (M, 1 to 2 days). `meta.paused.ask` and `branches.waiting[i].ask`; sources from the AST; caps; redaction through `guard.forLog`. No behaviour change. Proved by snapshot tests: attachments and sources present, a `Redact(PII)` value absent, a 2 MB attachment stored as a blob, an old snapshot still resumes.
+2. **Cards in Studio** (M to L, 3 to 4 days). `deriveCard`, sources, tiers, hash; `GET /api/cards`, `GET /api/cards/:id`; Studio's `WaitingBanner` becomes the card view, answering through `/signal` with `pauseId`. Proved by golden cards for `Deploy` and `Fix` (`human-in-the-loop.md`), `ImageContest`, `BestRewrite`, a wallet pause and a fan-out pause; the tier table; threats 4, 5, 6, 10.
+3. **The PWA, pairing, device-signed answers, ntfy** (L, 4 to 5 days). `/cards/` with manifest and a shell-only service worker; pairing; device keys and sessions; challenges, proofs, the nonce store, the answers log; `cards.approvers`; ntfy notices. Proved by threats 1, 8, 11, 12, 13, 16 against a `Bun.serve` fixture, and the device rows 5 and 9 by hand.
+4. **Web Push** (M, 2 to 3 days). VAPID keys, subscriptions, RFC 8291, notice fetch, tags and close notices, `low` actions. Proved by the RFC vector as a test, threats 2 and 3, device rows 1 to 4, 7, 8.
+5. **Step-up and two people** (M to L). Passkeys at pairing, user verification for `medium`, co-signs for `high`, `cards.links`. Threats 13 and 14, device row 6.
+6. **Author enrichment** (M to L). The reserved `yield` arguments, their checks, the `halo migrate` finder, `choose` and `input` cards, carousel and text-variant components, deadlines and the expiry sweep. Proved by validate tests, a migration test, the image contest end to end with a numeric answer.
+7. **More channels, fewer interruptions** (M). Telegram, Pushover, email notices, Slack's card title; coalescing, digest, `cardStats`, the deliver hook. Threat 15; adapter snapshots.
+8. **Spend** (M). `cards.spend` paths and thresholds, the spend card.
+
+## Testing plan
+
+- **Unit, no server:** `deriveCard` golden files per example and pause kind; source tagging (literal, template parts, refs by binding stage, `System.*` inheritance); the tier table row by row; canonical hashing (key order doesn't matter, any decision field does); challenge and proof verification, wrong label, wrong key, expired, spent; RFC 8291 Appendix A.
+- **Serve integration:** `startServer` with a `FileRunStore` and `options.fetch` capturing every channel's outgoing request, as the Slack tests do; every threat-model row that names a test; first-answer-wins across a card, a Slack click and `/signal` fired together; expiry with `keep` and `reject`; a restart between issue and answer (cards and nonces survive).
+- **Fan-out:** extend `test/fanout-approvals.test.ts`: three waiting branches give three cards in turn, never two at once; a proof for an earlier pause is refused.
+- **Browser:** the PWA rendered headless where `test/studio.test.ts` runs: layout invariants (threat 7), the 1-second arm, focus order, axe-style checks for names and contrast, the XSS strings.
+- **Privacy sweep:** a run whose input, args and model output contain a marker string; the marker is absent from every push, ntfy, Pushover, Telegram and email body, the answers log and card events.
+- **By hand, on devices:** the table above, recorded in the pull request that ships each step.
+
+## Open questions
+
+1. **Turn legacy links off?** Recommendation: when `cards` is configured, links work for `low` and `medium` and are refused for `high`; `cards.links: "low-only"` becomes the default in 2.0, with a migration note.
+2. **A device key and a passkey, or a passkey alone?** A passkey prompts every time; a silent device key is what makes one-tap `low` answers possible. Recommendation: both, passkey only for step-up.
+3. **Should `cards.approvers` also be the wallet's approvers?** It is close to the `serve: { approvers }` the wallet design wanted. Recommendation: not in the first release; after a red team of steps 3 and 5, let a wallet card be answered from the PWA with a passkey by a named approver.
+4. **Who may lower a tier?** An `external` `Slack.post` under `ApproveEffects(external)` would need a passkey every time. Recommendation: the operator may (`cards.risk` in `halo.json`), the `.halo` file may not, because a file's author may be the agent's author too.
+5. **A default deadline?** Recommendation: none (paused runs have no deadline today); Studio flags pauses older than 7 days.
+6. **"Answer something else" on cards?** Links and Studio allow any word or JSON. Recommendation: cards offer only `answers` and `input:`; free answers stay in Studio and the API.
+7. **Where cards, nonces and devices live with several serve processes.** Recommendation: the state folder, like runs and `serve-secret`, with nonces spent by `O_EXCL` files; a store interface like `RunStore` later for diskless hosts.
+8. **Should the run owner count toward two-person?** Recommendation: yes, as one of the two distinct users.
+
+## Not yet
+
+- Answering every waiting branch at once, and "approve all similar `low` cards" (needs a runtime API taking a branch index).
+- Pausing on `MaxSpend` instead of failing, so a budget raise becomes a spend card.
+- Quiet hours, routing, escalation and on-call (Tier 3), through the deliver hook.
+- Native apps; SMS; answering by replying to an email.
+- Cards for called pipelines, provider questions in branches, and branches with their own sandbox: they can't pause yet.
+- Syntax-highlighted diffs and side-by-side image comparison.
+- Queued answers while offline.
