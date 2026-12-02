@@ -120,6 +120,8 @@ Before an approved call runs, Halo asks, in this order:
 2. The `onInterrupt` handler. Its request has `channel: "approval"`, a `message` like `Allow Clerk to call Files.write with {...}? (policy Careful)`, and `named: { target, args, policy, agent }`.
 3. With no handler, the run **pauses**: `status: "paused"`, waiting for `"approval"`. The conversation so far and the calls still to run are saved with the paused run.
 
+The question always shows the **whole call**: the target and every character of its arguments, never cut. A call whose arguments are longer than 20,000 characters is not asked about at all (a person can't review that much): it is refused with `arguments too long to review`, the tool doesn't run, and the model is told, so it can make the call again with less. Other long text Halo shows in a question is cut visibly, with `[... N more characters cut, M in all]`.
+
 These answers approve: `true`, the words `y`, `yes`, `approve`, `approved`, `allow`, `ok`, `okay`, and objects with `approved: true`, `action: "approve"`, or `status: "approved"`. Anything else declines, and the model is told so, with the reason if there is one: an object's `reason`, `comment`, or `text` (what the CLI and approval links make of typed text), or a plain string. A bare `no`, `reject`, `deny` or `decline` gives no reason. So typing `no, write to drafts/ instead` tells the model why.
 
 Answering a paused run continues the same conversation: the approved call runs, then any other calls from that turn, and the model is not asked again for that turn. Calls that ran before the pause in the same turn don't run again.

@@ -725,8 +725,11 @@ function copy<T>(v: T): T {
 
 /** The start of a long text, marked where it was cut. */
 function clip(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max)}\n[... ${text.length - max} more characters]`;
+  return text.length <= max ? text : `${text.slice(0, max)}\n[... ${text.length - max} more characters cut, ${text.length} in all]`;
 }
+
+/** The most characters of a tool call's arguments a person is asked to approve; a longer call is refused (the whole call is always shown, never cut). */
+const APPROVAL_ARGS_MAX = 20_000;
 
 /** The reply length assumed for a call that sets none (Anthropic's adapter sends this by default). */
 const DEFAULT_MAX_TOKENS = 4096;
@@ -2836,7 +2839,14 @@ export class HaloRuntime {
       ? { ...walletLimits(agent.requires, this.policies), agent: agent.name, ...(check !== "allow" ? { policyApproval: check.approve } : {}) }
       : undefined;
     if (check !== "allow" && !wallet) {
-      const answer = await this.approval(agent, entry.target, args, check.approve, ctx);
+      let answer: unknown;
+      try {
+        answer = await this.approval(agent, entry.target, args, check.approve, ctx);
+      } catch (err) {
+        if (!(err instanceof HaloError) || err.code !== "APPROVAL_TOO_LONG") throw err;
+        report("refused", err.message);
+        return `Refused: ${err.message}. Don't try this call again; make it with shorter arguments.`;
+      }
       if (!isApproval(answer)) {
         const reason = declineReason(answer);
         report("declined", reason.slice(2) || undefined);
@@ -2904,7 +2914,12 @@ export class HaloRuntime {
    * a paused run is waiting in ctx.approvals when the stage runs again.
    */
   private async approval(agent: Agent, target: string, args: unknown, policy: string, ctx: ExecutionContext): Promise<unknown> {
-    const message = `Allow ${agent.name} to call ${target} with ${clip(formatValue(this.guard.forLog(agent, args)), 2000)}? (policy ${policy})`;
+    // The question is the exact call that will run. Its arguments are never cut: a person can't judge what they can't read, so a call too long to review is refused instead.
+    const shown = formatValue(this.guard.forLog(agent, args));
+    if (shown.length > APPROVAL_ARGS_MAX) {
+      throw new HaloError(`${target}: arguments too long to review (${shown.length} characters, more than the ${APPROVAL_ARGS_MAX} a person can be asked to approve)`, { code: "APPROVAL_TOO_LONG" });
+    }
+    const message = `Allow ${agent.name} to call ${target} with ${shown}? (policy ${policy})`;
     const key = `tool:${target}:${sha256(safeJson(args)).slice(0, 16)}`;
     return this.ask(ctx, { target, key, message, attachments: [args], named: { target, args, policy, agent: agent.name }, beforeCall: true }, agent.name, `${agent.name} needs approval to call ${target} (policy ${policy})`);
   }
