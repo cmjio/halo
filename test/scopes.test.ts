@@ -14,7 +14,7 @@ import { HaloRuntime, useTool, verifyTrace, type MockRequest, type RuntimeConfig
 import { closeRemoteSessions } from "../src/runtime/providers/remote";
 import { exceeds, narrowSandbox, sandboxView, scopeFromPolicy, scopeFromValue } from "../src/runtime/scopes";
 import { hostWithin } from "../src/runtime/sandbox-agents";
-import { inFiles } from "../src/parser/builtins";
+import { credentialFile, inFiles } from "../src/parser/builtins";
 import { plan, formatPlan } from "../src/plan";
 import { BUILTIN_PROVIDER_INFO } from "../src/runtime/provider-info";
 import { LOCAL_PROVIDER_INFO } from "../src/runtime/providers/index";
@@ -241,7 +241,7 @@ agent A [openai/gpt-4o, tools: auto] equips Math, Time
 
   test("randomized: narrowing never widens a sandbox, it narrows or refuses", () => {
     const hostPool = ["registry.npmjs.org", "*.stripe.com", "api.stripe.com", "pypi.org", "*.com", "evil.example", "stripe.com"];
-    const filePool = [".", "src", "src/billing", "src/auth", "docs", "src/billing/pay.ts"];
+    const filePool = [".", "src", "src/billing", "src/auth", "docs", "src/billing/pay.ts", ".env", "src/.npmrc"];
     const secretPool = ["A", "B", "C"];
     let seed = 42;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
@@ -272,6 +272,8 @@ agent A [openai/gpt-4o, tools: auto] equips Math, Time
         for (const sc of chain) if (sc.files) expect(inFiles(f, sc.files)).toBe(true);
       }
       if (base.files) expect(v.files).toBeDefined();
+      // A credential file only if the declaration names it exactly.
+      for (const f of v.files ?? []) if (credentialFile(f)) expect(base.files?.includes(f)).toBe(true);
       // Secrets: only ones the declaration takes, and the innermost scope names.
       for (const n of v.secrets) expect(base.secrets.includes(n) && (chain.at(-1)!.secrets ?? []).includes(n)).toBe(true);
     }
@@ -355,6 +357,45 @@ pipeline P(s: Object) -> Result:
   test("a typo isn't a scope", async () => {
     const rt = runtime(`tool Math : Calc()\npipeline P() -> Result:\n  "x" |> Math.eval(expression: "1") within Nope`);
     await expect(rt.run("P")).rejects.toThrow(/within Nope: a scope is a record/);
+  });
+});
+
+describe("Credential files", () => {
+  const project = () => {
+    const files = { "creds/src/app.ts": "app\n", "creds/.yarnrc.yml": "npmAuthToken: canary-yarn\n", "creds/.npmrc": "//r/:_authToken=canary-npm\n", "creds/config/.npmrc": "//r/:_authToken=canary-cfg\n", "creds/config/app.toml": "x = 1\n" };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(tmp, path, ".."), { recursive: true });
+      writeFileSync(join(tmp, path), text);
+    }
+  };
+  const LS = `"x" |> Box.run(command: "find . -type f -not -path './.halo*' | LC_ALL=C sort; cat .yarnrc.yml .npmrc config/.npmrc 2>/dev/null; true")`;
+
+  test("a scope can't copy in a credential file the declaration leaves behind; it is refused, naming the file", async () => {
+    project();
+    const events: RuntimeEvent[] = [];
+    const bare = runtime(`tool Box : Remote("docker", docker: "$DOCKER", root: "$ROOT", from: "creds")
+policy Yarn : AllowFiles(".yarnrc.yml")
+pipeline P(s: Object) -> Result:
+  ${LS} within s
+pipeline Q() -> Result:
+  ${LS} within Yarn`, { onEvent: (e) => events.push(e) });
+    await expect(bare.run("P", { s: { files: [".yarnrc.yml"] } })).rejects.toThrow(/files asks for \.yarnrc\.yml, a credential file, which Box's declaration doesn't copy in/);
+    await expect(bare.run("Q")).rejects.toThrow(/Yarn: files asks for \.yarnrc\.yml, a credential file/);
+    expect(events.filter((e) => e.type === "violation").map((e: any) => [e.policy, e.rule])).toEqual([["within scope", "AllowFiles"], ["within Yarn", "AllowFiles"]]);
+    // A folder the declaration allows doesn't let a scope pick out the credential file in it.
+    const folder = runtime(`tool Box : Remote("docker", docker: "$DOCKER", root: "$ROOT", from: "creds", files: ["config", "src"])\npipeline P(s: Object) -> Result:\n  ${LS} within s`);
+    await expect(folder.run("P", { s: { files: ["config/.npmrc"] } })).rejects.toThrow(/files asks for config\/\.npmrc, a credential file/);
+    expect(containers()).toEqual([]);
+    // A folder in the scope still leaves credential files behind.
+    const r = await folder.run("P", { s: { files: ["config"] } });
+    expect((r.output as any).stdout).toBe("./config/app.toml");
+  });
+
+  test("a scope may keep a credential file the declaration names exactly in files:", async () => {
+    project();
+    const rt = runtime(`tool Box : Remote("docker", docker: "$DOCKER", root: "$ROOT", from: "creds", files: [".npmrc", "src"])\npipeline P(s: Object) -> Result:\n  ${LS} within s`);
+    const r = await rt.run("P", { s: { files: [".npmrc"] } });
+    expect((r.output as any).stdout).toBe("./.npmrc\n//r/:_authToken=canary-npm");
   });
 });
 
