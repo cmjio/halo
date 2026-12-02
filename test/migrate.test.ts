@@ -281,6 +281,23 @@ pipeline P(x: String) -> Result:
     expect(by["mcp-unknown-settings"]!.findings).toEqual([{ file: "tools.halo", line: 5, message: expect.stringContaining('MCP has no setting "timeout"') }]);
     expect((await migrateProject(dir, { haloVersion: "1.11.0" })).results).toEqual([]);
   });
+
+  test("1.13.0: stdio MCP servers stop when idle under halo serve, unless idle_ms: says otherwise", async () => {
+    const dir = project({
+      "tools.halo": `tool Local : MCP("bun ./server.ts")
+tool Kept  : MCP("npx -y notes", idle_ms: 0)
+tool Docs  : MCP(url: "https://docs.example/mcp")
+
+pipeline P(x: String) -> Result:
+  x |> Local.list_tools()
+`,
+      "halo.json": JSON.stringify({ halo: "^1.12.0" }),
+    });
+    const report = await migrateProject(dir, { haloVersion: "1.13.0" });
+    expect(report.results.map((r) => r.id)).toEqual(["mcp-server-lifetime"]);
+    expect(report.results[0]!.findings).toEqual([{ file: "tools.halo", line: 1, message: "Local is stopped after 10 idle minutes under halo serve; add idle_ms: 0 if it keeps state in memory you need" }]);
+    expect((await migrateProject(dir, { haloVersion: "1.12.0" })).results).toEqual([]);
+  });
 });
 
 
