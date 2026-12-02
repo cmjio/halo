@@ -279,7 +279,7 @@ describe("MCP settings", () => {
   });
 
   test("an unknown setting is an error, with the name it was close to", () => {
-    const all = "command, url, apiKey, headers, env, cwd, timeout_ms, max_ms, start_ms, idle_ms, kill_grace_ms, wallet_safe, auth, clientId, clientSecret, scopes, as, read, write, external, other, drift";
+    const all = "command, url, apiKey, headers, env, cwd, timeout_ms, max_ms, start_ms, idle_ms, kill_grace_ms, max_pages, max_items, max_response_bytes, wallet_safe, auth, clientId, clientSecret, scopes, as, read, write, external, other, drift";
     expect(messages(`tool T : MCP("npx -y server", timeout: 5, oauth: true, apikey: Env.K)\n${P}`, "error")).toEqual([
       `Tool "T": MCP has no setting "timeout" (it has ${all})`,
       `Tool "T": MCP has no setting "oauth"; did you mean auth?`,
