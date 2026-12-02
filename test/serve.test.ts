@@ -609,6 +609,43 @@ describe("watches, Slack buttons, and MCP", () => {
     }
   });
 
+  test("Slack buttons never answer a wallet pause: only Studio, with the token, can", async () => {
+    const sent: any[] = [];
+    const fetchSpy = (async (input: string | URL, init?: RequestInit) => {
+      if (String(input).startsWith("https://hooks.slack")) return (sent.push(JSON.parse(String(init!.body))), new Response("ok"));
+      return fetch(input, init);
+    }) as typeof fetch;
+    const secret = "shh";
+    const dir = mkdtempSync(join(tmp, "walletslack-"));
+    const stateDir = join(dir, ".halo");
+    const s = await serve({ stateDir, notify: { slack: "https://hooks.slack.test/T1" }, slack: { signingSecret: secret }, fetch: fetchSpy });
+    try {
+      const runId = s.start("Draft", { topic: "card" }, "test");
+      await s.settled(runId);
+      await Bun.sleep(20);
+      // Make the saved pause look like a wallet question, as a Chrome tool with wallet: leaves it.
+      const file = join(stateDir, "runs", `${runId}.json`);
+      const snap = JSON.parse(await Bun.file(file).text());
+      snap.meta.paused.key = `wallet:${"a".repeat(32)}`;
+      await Bun.write(file, JSON.stringify(snap));
+      const approve = sent[0].blocks[1].elements[0];
+      const body = new URLSearchParams({ payload: JSON.stringify({ actions: [{ value: approve.value }], user: { username: "ana" }, response_url: "https://hooks.slack.com/actions/x" }) }).toString();
+      const ts = Math.floor(Date.now() / 1000);
+      const sig = `v0=${createHmac("sha256", secret).update(`v0:${ts}:${body}`).digest("hex")}`;
+      const res = await fetch(`${s.url}/slack/actions`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Slack-Request-Timestamp": String(ts), "X-Slack-Signature": sig }, body });
+      expect(res.status).toBe(200);
+      await Bun.sleep(50);
+      // Still waiting: nothing resumed it, and nothing was published.
+      expect(await Bun.file(file).exists()).toBe(true);
+      const after = JSON.parse(await Bun.file(file).text());
+      expect(after.waitingFor).toBeDefined();
+      expect(s.calls).not.toContain("publish");
+      expect(sent.at(-1)?.text ?? "").toContain("Halo Studio");
+    } finally {
+      await s.stop();
+    }
+  });
+
   test("/mcp refuses other sites' pages, like /api does", async () => {
     const s = await serve();
     try {

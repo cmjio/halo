@@ -1124,7 +1124,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     // A person's run: a Connect button that asks Slack who clicked, and answers them alone with their link.
     const personal = !!connection && !connect && users.size > 0 && !!snap.meta.owner?.startsWith("user:");
     const blocks =
-      slackSecret && pauseId
+      slackSecret && pauseId && !walletPause(snap)
         ? [
             { type: "section", text: { type: "mrkdwn", text } },
             {
@@ -1498,6 +1498,9 @@ ${files}
       return tell(link ? `Connect ${action.connect} (this link is for you, works once, for 10 minutes): ${link}` : `This run's ${action.connect} can be connected only by the person who started it${clicker?.admin ? "" : " (or, for a shared connection, an admin)"}.`);
     }
     if (clicker && !mayAct(clicker, await runOwner(action.runId))) return tell(NOT_YOURS);
+    // A wallet question can be answered only in Studio, with the token: a button anyone in the channel can press must not.
+    const asked = await runStore.load(action.runId);
+    if (asked && walletPause(asked)) return tell(WALLET_LINK);
     // A Slack tool's button answers only the run's next pause after the post, and never a tool-call approval.
     if (action.pauseId === undefined) {
       const snap = await runStore.load(action.runId);
