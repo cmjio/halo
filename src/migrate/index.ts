@@ -800,6 +800,23 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "mcp-limits",
+    since: "1.13.0",
+    title: "An MCP server's lists, responses and lines are limited",
+    detail:
+      "Halo used to read whatever an MCP server sent: a list that never ended, a response of any size (a small gzip body that unpacks to 100 MB), a stdio line of any length. Now a tools/list or resources/list stops after 100 pages or 10,000 items (max_pages:, max_items:), an HTTP response is cut off at 16 MiB once decoded, and a stdio server that writes a line over 16 MiB is stopped (max_response_bytes:). The call fails with MCP_LIMIT, naming the server and the setting. A server that really sends more needs the setting raised, e.g. MCP(url: \"https://files.example/mcp\", max_response_bytes: 67108864). Listed: each MCP tool that sets none of max_pages:, max_items: or max_response_bytes:.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        for (const tool of file.ast.tools) {
+          if (tool.provider !== "MCP" || tool.argList.some((a) => a.name === "max_pages" || a.name === "max_items" || a.name === "max_response_bytes")) continue;
+          out.push({ file: file.path, line: tool.loc?.line, message: `${tool.name} now fails with MCP_LIMIT past 100 pages or 10,000 items of a list, or a response (or stdio line) over 16 MiB; set max_pages:, max_items: or max_response_bytes: if its server sends more` });
+        }
+      }
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {

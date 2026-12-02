@@ -294,9 +294,27 @@ pipeline P(x: String) -> Result:
       "halo.json": JSON.stringify({ halo: "^1.12.0" }),
     });
     const report = await migrateProject(dir, { haloVersion: "1.13.0" });
-    expect(report.results.map((r) => r.id)).toEqual(["mcp-server-lifetime"]);
+    expect(report.results.map((r) => r.id)).toEqual(["mcp-server-lifetime", "mcp-limits"]);
     expect(report.results[0]!.findings).toEqual([{ file: "tools.halo", line: 1, message: "Local is stopped after 10 idle minutes under halo serve; add idle_ms: 0 if it keeps state in memory you need" }]);
     expect((await migrateProject(dir, { haloVersion: "1.12.0" })).results).toEqual([]);
+  });
+
+  test("1.13.0: MCP tools without max_pages:, max_items: or max_response_bytes: are listed", async () => {
+    const dir = project({
+      "tools.halo": `tool Plain : MCP(url: "https://a.example/mcp")
+tool Raised : MCP(url: "https://b.example/mcp", max_response_bytes: 67108864)
+tool Paged : MCP("npx -y notes", idle_ms: 0, max_pages: 500)
+
+pipeline P(x: String) -> Result:
+  x |> Plain.list_tools()
+`,
+      "halo.json": JSON.stringify({ halo: "^1.12.0" }),
+    });
+    const report = await migrateProject(dir, { haloVersion: "1.13.0" });
+    expect(report.results.map((r) => r.id)).toEqual(["mcp-limits"]);
+    expect(report.results[0]!.automatic).toBe(false);
+    expect(report.results[0]!.findings.map((f) => [f.file, f.line])).toEqual([["tools.halo", 1]]);
+    expect(report.results[0]!.findings[0]!.message).toContain("Plain now fails with MCP_LIMIT");
   });
 });
 
