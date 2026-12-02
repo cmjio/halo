@@ -59,7 +59,7 @@ import { confine, workspaceRoot } from "./workspace.js";
 import { unifiedDiff } from "../../diff.js";
 import { mask, maskDeep, maskError } from "../secret-mask.js";
 import { inFiles, RESERVED_SECRET, scopePath, SECRET_NAME } from "../../parser/builtins.js";
-import { compareTrees, credentialFile, hashCommand, HOST_PATTERN, parseHashes, projectFiles, PROXY_SCRIPT, sha256Hex, tarball, type FileChange } from "./sandbox-kit.js";
+import { compareTrees, copiedIn, credentialFile, hashCommand, HOST_PATTERN, parseHashes, projectFiles, PROXY_SCRIPT, sha256Hex, tarball, type FileChange } from "./sandbox-kit.js";
 
 const METHODS = ["run", "read", "write", "list", "upload", "download", "info", "diff", "apply", "keep"];
 const MAX_OUTPUT = 100_000;
@@ -1275,6 +1275,8 @@ interface Baseline {
   from: string;
   hashes: Map<string, string>;
   content: Map<string, Uint8Array>;
+  /** Symlinks left behind: they lead out of `from:`, or to a file it doesn't copy in. */
+  skipped?: string[];
 }
 
 interface Session {
@@ -1557,7 +1559,8 @@ function localBaseline(call: ToolCall, from: unknown): Baseline {
   const only = fileList(call);
   // Credential files stay behind unless files: names them exactly: a secret goes in through
   // secrets:, where AllowSecrets limits it and output masks it.
-  const files = projectFiles(dir.abs).filter((p) => (only ? inFiles(p, only) : true) && (!credentialFile(p) || !!only?.includes(p)));
+  // A symlink comes in only as a file that would come in anyway (see projectFiles).
+  const { files, skipped } = projectFiles(dir.abs, (p) => copiedIn(p, only));
   if (files.length > MAX_PROJECT_FILES) throw configError(call, `from: "${from}" has ${files.length} files; a sandbox takes at most ${MAX_PROJECT_FILES}`);
   const hashes = new Map<string, string>();
   const content = new Map<string, Uint8Array>();
@@ -1569,7 +1572,7 @@ function localBaseline(call: ToolCall, from: unknown): Baseline {
     hashes.set(rel, sha256Hex(bytes));
     content.set(rel, bytes);
   }
-  return { from: dir.rel, hashes, content };
+  return { from: dir.rel, hashes, content, ...(skipped.length ? { skipped } : {}) };
 }
 
 /** Copy a baseline's files into a new sandbox's home folder, as one archive. */
@@ -1601,7 +1604,7 @@ async function changes(call: ToolCall, s: Session, m: Machine, under?: string): 
   const only = fileList(call);
   // A credential file the project kept back (a .env the sandbox wrote, say) is never written over
   // the real one: it counts as outside, like changes beyond files:.
-  const ours = (p: string) => (only ? inFiles(p, only) : true) && (!credentialFile(p) || !!only?.includes(p));
+  const ours = (p: string) => copiedIn(p, only);
   return { files: all.filter((c) => ours(c.path)), outside: all.filter((c) => !ours(c.path)).map((c) => c.path) };
 }
 
@@ -1771,7 +1774,7 @@ async function perform(call: ToolCall, s: Session, m: Machine, ev: Audit): Promi
 
   switch (call.method) {
     case "info":
-      return m.backend === "ssh" ? { backend: m.backend, host: m.id } : { backend: m.backend, id: m.id };
+      return m.backend === "ssh" ? { backend: m.backend, host: m.id } : { backend: m.backend, id: m.id, ...(s.baseline?.skipped ? { skipped: s.baseline.skipped.map((p) => mask(p, s.secrets)) } : {}) };
 
     case "run": {
       const command = runCommand(call);
