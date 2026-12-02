@@ -7,8 +7,9 @@
  *   - compareTrees(): what changed between the files a sandbox started with and what it has now
  */
 
-import { readdirSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { credentialFile, inFiles } from "../../parser/builtins.js";
 
 // ── tar ──
 
@@ -71,39 +72,93 @@ export const SKIP_DIRS = new Set([".git", "node_modules", "__pycache__", ".venv"
 export { credentialFile } from "../../parser/builtins.js";
 
 /**
- * The files of `dir` to copy into a sandbox, relative and with forward slashes: git's tracked and
- * untracked-but-not-ignored files in a repo, else every file outside SKIP_DIRS.
+ * Whether `from:` copies `path` in (and may write it back): inside `files:` when there are some,
+ * and not a credential file unless files: names it exactly.
  */
-export function projectFiles(dir: string): string[] {
+export function copiedIn(path: string, files: string[] | undefined): boolean {
+  return (files ? inFiles(path, files) : true) && (!credentialFile(path) || !!files?.includes(path));
+}
+
+/**
+ * The files of `dir` to copy into a sandbox, relative and with forward slashes: git's tracked and
+ * untracked-but-not-ignored files in a repo, else every file outside SKIP_DIRS, that `keep` takes.
+ *
+ * A symlink (or a path through a symlinked folder) is copied as the file it leads to only when that
+ * file is itself one of them: inside `dir`, and one git (or the walk) lists and `keep` takes. Any
+ * other (out of `dir`, to a credential file, to .git, dangling) is left out and listed in `skipped`.
+ */
+export function projectFiles(dir: string, keep: (path: string) => boolean = () => true): { files: string[]; skipped: string[] } {
   let git: { exitCode: number | null; stdout: Uint8Array } | undefined;
   try {
     git = Bun.spawnSync(["git", "-C", dir, "ls-files", "-co", "--exclude-standard", "-z"], { stdout: "pipe", stderr: "ignore", env: process.env });
   } catch {
     git = undefined; // no git installed: walk the folder instead
   }
+  let listed: string[];
   if (git?.exitCode === 0) {
-    return new TextDecoder()
-      .decode(git.stdout)
-      .split("\0")
-      .filter(Boolean)
-      .filter((p) => {
-        try {
-          return statSync(join(dir, p)).isFile();
-        } catch {
-          return false; // deleted but still in the index
-        }
-      });
+    listed = new TextDecoder().decode(git.stdout).split("\0").filter(Boolean);
+  } else {
+    listed = [];
+    const walk = (at: string) => {
+      for (const e of readdirSync(at, { withFileTypes: true })) {
+        if (e.isDirectory()) {
+          if (!SKIP_DIRS.has(e.name)) walk(join(at, e.name));
+        } else if (e.isFile() || e.isSymbolicLink()) listed.push(relative(dir, join(at, e.name)).split(sep).join("/"));
+      }
+    };
+    walk(dir);
   }
-  const out: string[] = [];
-  const walk = (at: string) => {
-    for (const e of readdirSync(at, { withFileTypes: true })) {
-      if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) walk(join(at, e.name));
-      } else if (e.isFile()) out.push(relative(dir, join(at, e.name)).split(sep).join("/"));
+  // Whether a path, or a folder on the way to it, is a symlink (folders are checked once each).
+  const linkedDirs = new Map<string, boolean>();
+  const linkedDir = (d: string): boolean => {
+    if (!d) return false;
+    let v = linkedDirs.get(d);
+    if (v === undefined) {
+      const up = d.includes("/") ? d.slice(0, d.lastIndexOf("/")) : "";
+      v = linkedDir(up) || isLink(join(dir, d));
+      linkedDirs.set(d, v);
     }
+    return v;
   };
-  walk(dir);
-  return out.sort();
+  const plain = new Set<string>();
+  const linked: string[] = [];
+  for (const p of listed) {
+    if (!keep(p)) continue;
+    if (linkedDir(p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "") || isLink(join(dir, p))) linked.push(p);
+    else if (isRegularFile(join(dir, p))) plain.add(p); // else deleted but still in git's index, or not a file
+  }
+  const files = [...plain];
+  const skipped: string[] = [];
+  let realDir: string | undefined;
+  for (const p of linked) {
+    let target: string | undefined;
+    try {
+      realDir ??= realpathSync(dir);
+      const rel = relative(realDir, realpathSync(join(dir, p)));
+      if (rel && rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel)) target = rel.split(sep).join("/");
+    } catch {
+      // dangling
+    }
+    if (target !== undefined && plain.has(target)) files.push(p);
+    else skipped.push(p);
+  }
+  return { files: files.sort(), skipped: skipped.sort() };
+}
+
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+function isRegularFile(path: string): boolean {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 export function sha256Hex(bytes: Uint8Array): string {
