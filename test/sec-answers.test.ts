@@ -310,3 +310,69 @@ describe("halo migrate", () => {
     expect(m.find({ root: tmp, config: {}, files: [{ path: "b.halo", ast: parse(YIELD) }] })).toEqual([]);
   });
 });
+
+describe("who answered", () => {
+  const review = async (s: Awaited<ReturnType<typeof serve>>, runId: string) => ((await s.settled(runId))?.context.data as Record<string, Record<string, unknown>>).review!;
+
+  test("is the server's to say over /signal: the token holder or the user, via the API", async () => {
+    const s = await serve(FLOW, { token: "op-token-0123456789", users: { ana: { token: "Env.ANA_TOKEN", admin: true } }, env: { ANA_TOKEN: "ana-token-0123456789" } });
+    try {
+      const forged = { approved: true, by: "the-ceo", via: "slack" };
+      const a = s.start("Draft", { topic: "a" }, "test");
+      await s.settled(a);
+      expect((await post(`${s.url}/api/runs/${a}/signal`, { payload: forged }, { Authorization: "Bearer op-token-0123456789" })).status).toBe(202);
+      expect(await review(s, a)).toMatchObject({ approved: true, by: "operator", via: "api" });
+
+      const b = s.start("Draft", { topic: "b" }, "test");
+      await s.settled(b);
+      expect((await post(`${s.url}/api/runs/${b}/signal`, { answer: JSON.stringify(forged) }, { Authorization: "Bearer ana-token-0123456789" })).status).toBe(202);
+      expect(await review(s, b)).toMatchObject({ approved: true, by: "ana", via: "api" });
+
+      const c = s.start("Draft", { topic: "c" }, "test");
+      await s.settled(c);
+      expect((await post(`${s.url}/api/runs/${c}/signal`, { answer: "approve" }, { Authorization: "Bearer ana-token-0123456789" })).status).toBe(202);
+      expect(await review(s, c)).toMatchObject({ approved: true, by: "ana", via: "api" });
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("an approval link's answer can't name who gave it", async () => {
+    const s = await serve();
+    try {
+      const runId = s.start("Draft", { topic: "a" }, "test");
+      await s.settled(runId);
+      const link = (await s.approvalUrl(runId))!;
+      const form = new URLSearchParams({ answer: "custom", custom: JSON.stringify({ approved: true, by: "the-ceo", via: "slack" }) });
+      expect((await fetch(link, { method: "POST", body: form })).status).toBe(200);
+      const answer = await review(s, runId);
+      expect(answer).toMatchObject({ approved: true, via: "approval-link" });
+      expect(answer.by).toBeUndefined();
+    } finally {
+      await s.stop();
+    }
+  });
+});
+
+describe("halo migrate: by and via", () => {
+  test("lists lines that read an answer's by or via", async () => {
+    const m = MIGRATIONS.find((x) => x.id === "answer-by-via")!;
+    expect(m.since).toBe("1.13.0");
+    const root = mkdtempSync(join(tmp, "mig-"));
+    const src = `agent W [openai/gpt-4o]
+pipeline P(x: String) -> Result:
+  x
+    |! yield(msg: "ok?") as review
+    |? (context.data.review.via == "slack")
+    |> W.go("Approved by {{context.data.review.by}}")
+    // a comment about context.data.review.by
+`;
+    await Bun.write(join(root, "a.halo"), src);
+    await Bun.write(join(root, "b.halo"), YIELD);
+    const files = [{ path: "a.halo", ast: parse(src) }, { path: "b.halo", ast: parse(YIELD) }];
+    expect(m.find({ root, config: {}, files }).map((f) => [f.file, f.line])).toEqual([
+      ["a.halo", 5],
+      ["a.halo", 6],
+    ]);
+  });
+});

@@ -948,6 +948,18 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   const APPROVAL_FORMS =
     'This run is waiting for approval of a tool call, and an empty answer doesn\'t give it: send {"answer": "approve"} (or yes, y, ok, okay, allow, approved), {"payload": {"approved": true}}, or {"answer": "reject"} (or a reason, such as {"answer": "no, write to drafts/"}), or {"payload": {"approved": false, "reason": "..."}}';
 
+  /**
+   * Who gave an answer, and how, as this server knows it, over anything the answer says itself, so
+   * a caller can't name someone else: `by` the user (or "operator", the token's holder; none for a
+   * link, which anyone holding it can use), `via` "api", "approval-link" or "slack". Only an object
+   * answer carries them.
+   */
+  const answeredBy = (answer: unknown, by: string | undefined, via: "api" | "approval-link" | "slack"): unknown => {
+    if (!isPlainObject(answer)) return answer;
+    const { by: _by, via: _via, ...said } = answer;
+    return { ...said, ...(by !== undefined ? { by } : {}), via };
+  };
+
   /** For a run paused because a branch's agent waits for approval: which branch the pause asks about. */
   const branchAsking = (snap: RunSnapshot): { kind: "fanout" | "each"; index: number; of: number; waiting: number[] } | { kind: "branch"; arm: number } | undefined => {
     const b = snap.waitingFor !== undefined && snap.branches?.stage === snap.nextStage ? snap.branches : undefined;
@@ -1539,7 +1551,7 @@ ${files}
     const who = clicker?.user ?? payload.user?.username ?? payload.user?.name ?? payload.user?.id ?? "someone";
     const answer = String(action.answer ?? "approve");
     const event = answerToEvent(answer);
-    const outcome = await resume(action.runId, isPlainObject(event) ? { ...event, by: who, via: "slack" } : event, undefined, action.pauseId);
+    const outcome = await resume(action.runId, answeredBy(event, who, "slack"), undefined, action.pauseId);
     const text = "work" in outcome ? `${answer === "reject" ? "✗ Rejected" : "✓ Answered"} by ${who}: ${answer}` : `This step was already answered (${outcome.error}).`;
     // Replace the buttons with what happened. Slack sends response_url to its own domain.
     if (payload.response_url && /^https:\/\/hooks\.slack\.com\//.test(payload.response_url)) {
@@ -1711,7 +1723,7 @@ ${files}
             const answer = choice === "custom" ? String(form.get("custom") ?? "") : choice;
             // A tool call runs only on a person's answer: not on a form with nothing chosen or typed.
             if (linked.snap.waitingFor === "approval" && (!form.has("answer") || !answer.trim())) return new Response("Choose Approve or Reject, or type an answer, then send it.", { status: 400 });
-            const outcome = await resume(runId, answer ? answerToEvent(answer) : APPROVED, undefined, linked.pauseId);
+            const outcome = await resume(runId, answeredBy(answer ? answerToEvent(answer) : APPROVED, undefined, "approval-link"), undefined, linked.pauseId);
             return approvalPage(runId, url, "work" in outcome ? `Thanks. The run continues with “${answer}”.` : "This step was already answered.");
           }
         }
@@ -1983,7 +1995,7 @@ ${files}
             if (blankAnswer(body.payload) && blankAnswer(body.answer)) throw new ServeError(APPROVAL_FORMS);
           }
           const payload = body.payload !== undefined ? body.payload : body.answer !== undefined ? answerToEvent(body.answer) : APPROVED;
-          const outcome = await resume(signal[1]!, payload, body.event, body.pauseId);
+          const outcome = await resume(signal[1]!, answeredBy(payload, caller.user ?? "operator", "api"), body.event, body.pauseId);
           if (!("work" in outcome)) return json({ error: outcome.error }, outcome.status);
           if (!body.wait) return json({ runId: signal[1], status: "running" }, 202);
           const result = await outcome.work;

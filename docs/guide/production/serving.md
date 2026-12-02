@@ -179,6 +179,8 @@ Studio shows the same buttons on a paused run.
 
 The same applies to a run paused because an agent's tool call needs approval (`waitingFor: "approval"`, see [Agents with Tools](../agents-with-tools.md#approvals)). The message names the agent, the call, and its arguments, and approving runs that call. Such a call runs only on an answer someone gave: `/signal` with no answer (an empty body, `{}`, `null`, `{"answer": ""}`) is refused with `400`, which lists the forms it takes (`{"answer": "approve"}`, `{"payload": {"approved": true}}`, `{"answer": "reject"}` or a reason), and so is the link's form with nothing typed. A `yield` or `listen` still takes an empty answer as approve.
 
+An answer that is an object (a word like `approve` becomes one) says who gave it and how, and the server sets both, replacing any `by` or `via` the answer itself carries, so nobody can answer in someone else's name: through `/signal`, `by` is the [user](#users-and-who-owns-a-run) whose token was sent (or `"operator"` for `HALO_SERVE_TOKEN`) and `via` is `"api"` (Studio answers this way too); through an approval link, `via` is `"approval-link"` and there is no `by`, since anyone holding the link can use it; through Slack, see below.
+
 ### Slack buttons
 
 With `notify.slack` alone, the announcement is a message with the link. Add your Slack app's signing secret, and it also gets **Approve** and **Reject** buttons:
@@ -195,7 +197,7 @@ In your Slack app's settings, turn on Interactivity and set its Request URL to `
 
 - Halo checks every request's Slack signature and refuses requests more than 5 minutes old (`401`).
 - A button on a pause announcement carries the run, the pause, and the same signature as the approval link, so it answers only that pause. A click after the pause was answered changes nothing.
-- The answer is `approve` or `reject`, plus `by` (the Slack user name) and `via: "slack"`. Halo then replaces the buttons with who answered.
+- The answer is `approve` or `reject`, plus `by` (the Slack user name) and `via: "slack"`, set by Halo whatever the button's value says. Halo then replaces the buttons with who answered.
 - Without [users](#users-and-who-owns-a-run), anyone in the channel who can click the button can answer. Post announcements only to channels whose members may approve.
 - With users, a click counts only from a Slack account a user's `"slack"` names, and acts as that user: they answer their own runs (an admin, anyone's). Anyone else is told so, privately, and the run keeps waiting. `by` is the user's name.
 
