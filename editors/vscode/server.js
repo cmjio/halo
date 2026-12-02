@@ -34,7 +34,7 @@ var __toESM = (mod, isNodeMode, target) => {
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
 var __require = /* @__PURE__ */ createRequire(import.meta.url);
 
-// node_modules/vscode-languageserver/lib/common/utils/is.js
+// ../../node_modules/vscode-languageserver/lib/common/utils/is.js
 var require_is = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.thenable = exports.typedArray = exports.stringArray = exports.array = exports.func = exports.error = exports.number = exports.string = exports.boolean = undefined;
@@ -76,7 +76,7 @@ var require_is = __commonJS(function(exports) {
   exports.thenable = thenable;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/is.js
+// ../../node_modules/vscode-jsonrpc/lib/common/is.js
 var require_is2 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.stringArray = exports.array = exports.func = exports.error = exports.number = exports.string = exports.boolean = undefined;
@@ -110,7 +110,7 @@ var require_is2 = __commonJS(function(exports) {
   exports.stringArray = stringArray;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/messages.js
+// ../../node_modules/vscode-jsonrpc/lib/common/messages.js
 var require_messages = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Message = exports.NotificationType9 = exports.NotificationType8 = exports.NotificationType7 = exports.NotificationType6 = exports.NotificationType5 = exports.NotificationType4 = exports.NotificationType3 = exports.NotificationType2 = exports.NotificationType1 = exports.NotificationType0 = exports.NotificationType = exports.RequestType9 = exports.RequestType8 = exports.RequestType7 = exports.RequestType6 = exports.RequestType5 = exports.RequestType4 = exports.RequestType3 = exports.RequestType2 = exports.RequestType1 = exports.RequestType = exports.RequestType0 = exports.AbstractMessageSignature = exports.ParameterStructures = exports.ResponseError = exports.ErrorCodes = undefined;
@@ -370,7 +370,7 @@ var require_messages = __commonJS(function(exports) {
   })(Message || (exports.Message = Message = {}));
 });
 
-// node_modules/vscode-jsonrpc/lib/common/linkedMap.js
+// ../../node_modules/vscode-jsonrpc/lib/common/linkedMap.js
 var require_linkedMap = __commonJS(function(exports) {
   var _a;
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -739,7 +739,7 @@ var require_linkedMap = __commonJS(function(exports) {
   exports.LRUCache = LRUCache;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/disposable.js
+// ../../node_modules/vscode-jsonrpc/lib/common/disposable.js
 var require_disposable = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Disposable = undefined;
@@ -754,7 +754,7 @@ var require_disposable = __commonJS(function(exports) {
   })(Disposable || (exports.Disposable = Disposable = {}));
 });
 
-// node_modules/vscode-jsonrpc/lib/common/ral.js
+// ../../node_modules/vscode-jsonrpc/lib/common/ral.js
 var require_ral = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var _ral;
@@ -776,7 +776,7 @@ var require_ral = __commonJS(function(exports) {
   exports.default = RAL;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/events.js
+// ../../node_modules/vscode-jsonrpc/lib/common/events.js
 var require_events = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Emitter = exports.Event = undefined;
@@ -894,7 +894,7 @@ var require_events = __commonJS(function(exports) {
   Emitter._noop = function() {};
 });
 
-// node_modules/vscode-jsonrpc/lib/common/cancellation.js
+// ../../node_modules/vscode-jsonrpc/lib/common/cancellation.js
 var require_cancellation = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CancellationTokenSource = exports.CancellationToken = undefined;
@@ -982,7 +982,7 @@ var require_cancellation = __commonJS(function(exports) {
   exports.CancellationTokenSource = CancellationTokenSource;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js
+// ../../node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js
 var require_sharedArrayCancellation = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SharedArrayReceiverStrategy = exports.SharedArraySenderStrategy = undefined;
@@ -1059,7 +1059,7 @@ var require_sharedArrayCancellation = __commonJS(function(exports) {
   exports.SharedArrayReceiverStrategy = SharedArrayReceiverStrategy;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/semaphore.js
+// ../../node_modules/vscode-jsonrpc/lib/common/semaphore.js
 var require_semaphore = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Semaphore = undefined;
@@ -1125,7 +1125,7 @@ var require_semaphore = __commonJS(function(exports) {
   exports.Semaphore = Semaphore;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/messageReader.js
+// ../../node_modules/vscode-jsonrpc/lib/common/messageReader.js
 var require_messageReader = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ReadableStreamMessageReader = exports.AbstractMessageReader = exports.MessageReader = undefined;
@@ -1313,7 +1313,7 @@ ${JSON.stringify(Object.fromEntries(headers))}`));
   exports.ReadableStreamMessageReader = ReadableStreamMessageReader;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/messageWriter.js
+// ../../node_modules/vscode-jsonrpc/lib/common/messageWriter.js
 var require_messageWriter = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WriteableStreamMessageWriter = exports.AbstractMessageWriter = exports.MessageWriter = undefined;
@@ -1425,7 +1425,7 @@ var require_messageWriter = __commonJS(function(exports) {
   exports.WriteableStreamMessageWriter = WriteableStreamMessageWriter;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/messageBuffer.js
+// ../../node_modules/vscode-jsonrpc/lib/common/messageBuffer.js
 var require_messageBuffer = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.AbstractMessageBuffer = undefined;
@@ -1574,7 +1574,7 @@ ${header}`);
   exports.AbstractMessageBuffer = AbstractMessageBuffer;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/connection.js
+// ../../node_modules/vscode-jsonrpc/lib/common/connection.js
 var require_connection = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.createMessageConnection = exports.ConnectionOptions = exports.MessageStrategy = exports.CancellationStrategy = exports.CancellationSenderStrategy = exports.CancellationReceiverStrategy = exports.RequestCancellationReceiverStrategy = exports.IdCancellationReceiverStrategy = exports.ConnectionStrategy = exports.ConnectionError = exports.ConnectionErrors = exports.LogTraceNotification = exports.SetTraceNotification = exports.TraceFormat = exports.TraceValues = exports.Trace = exports.NullLogger = exports.ProgressType = exports.ProgressToken = undefined;
@@ -2703,7 +2703,7 @@ ${JSON.stringify(message, null, 4)}`);
   exports.createMessageConnection = createMessageConnection;
 });
 
-// node_modules/vscode-jsonrpc/lib/common/api.js
+// ../../node_modules/vscode-jsonrpc/lib/common/api.js
 var require_api = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ProgressType = exports.ProgressToken = exports.createMessageConnection = exports.NullLogger = exports.ConnectionOptions = exports.ConnectionStrategy = exports.AbstractMessageBuffer = exports.WriteableStreamMessageWriter = exports.AbstractMessageWriter = exports.MessageWriter = exports.ReadableStreamMessageReader = exports.AbstractMessageReader = exports.MessageReader = exports.SharedArrayReceiverStrategy = exports.SharedArraySenderStrategy = exports.CancellationToken = exports.CancellationTokenSource = exports.Emitter = exports.Event = exports.Disposable = exports.LRUCache = exports.Touch = exports.LinkedMap = exports.ParameterStructures = exports.NotificationType9 = exports.NotificationType8 = exports.NotificationType7 = exports.NotificationType6 = exports.NotificationType5 = exports.NotificationType4 = exports.NotificationType3 = exports.NotificationType2 = exports.NotificationType1 = exports.NotificationType0 = exports.NotificationType = exports.ErrorCodes = exports.ResponseError = exports.RequestType9 = exports.RequestType8 = exports.RequestType7 = exports.RequestType6 = exports.RequestType5 = exports.RequestType4 = exports.RequestType3 = exports.RequestType2 = exports.RequestType1 = exports.RequestType0 = exports.RequestType = exports.Message = exports.RAL = undefined;
@@ -2902,7 +2902,7 @@ var require_api = __commonJS(function(exports) {
   exports.RAL = ral_1.default;
 });
 
-// node_modules/vscode-jsonrpc/lib/node/ril.js
+// ../../node_modules/vscode-jsonrpc/lib/node/ril.js
 var require_ril = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var util_1 = __require("util");
@@ -3058,7 +3058,7 @@ var require_ril = __commonJS(function(exports) {
   exports.default = RIL;
 });
 
-// node_modules/vscode-jsonrpc/lib/node/main.js
+// ../../node_modules/vscode-jsonrpc/lib/node/main.js
 var require_main = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -3325,7 +3325,7 @@ var require_main = __commonJS(function(exports) {
   exports.createMessageConnection = createMessageConnection;
 });
 
-// node_modules/vscode-languageserver-types/lib/umd/main.js
+// ../../node_modules/vscode-languageserver-types/lib/umd/main.js
 var require_main2 = __commonJS(function(exports, module) {
   (function(factory) {
     if (typeof module === "object" && typeof module.exports === "object") {
@@ -4828,7 +4828,7 @@ var require_main2 = __commonJS(function(exports, module) {
   });
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/messages.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/messages.js
 var require_messages2 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ProtocolNotificationType = exports.ProtocolNotificationType0 = exports.ProtocolRequestType = exports.ProtocolRequestType0 = exports.RegistrationType = exports.MessageDirection = undefined;
@@ -4876,7 +4876,7 @@ var require_messages2 = __commonJS(function(exports) {
   exports.ProtocolNotificationType = ProtocolNotificationType;
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/utils/is.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/utils/is.js
 var require_is3 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.objectLiteral = exports.typedArray = exports.stringArray = exports.array = exports.func = exports.error = exports.number = exports.string = exports.boolean = undefined;
@@ -4918,7 +4918,7 @@ var require_is3 = __commonJS(function(exports) {
   exports.objectLiteral = objectLiteral;
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js
 var require_protocol_implementation = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ImplementationRequest = undefined;
@@ -4931,7 +4931,7 @@ var require_protocol_implementation = __commonJS(function(exports) {
   })(ImplementationRequest || (exports.ImplementationRequest = ImplementationRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js
 var require_protocol_typeDefinition = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TypeDefinitionRequest = undefined;
@@ -4944,7 +4944,7 @@ var require_protocol_typeDefinition = __commonJS(function(exports) {
   })(TypeDefinitionRequest || (exports.TypeDefinitionRequest = TypeDefinitionRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js
 var require_protocol_workspaceFolder = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DidChangeWorkspaceFoldersNotification = exports.WorkspaceFoldersRequest = undefined;
@@ -4963,7 +4963,7 @@ var require_protocol_workspaceFolder = __commonJS(function(exports) {
   })(DidChangeWorkspaceFoldersNotification || (exports.DidChangeWorkspaceFoldersNotification = DidChangeWorkspaceFoldersNotification = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js
 var require_protocol_configuration = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ConfigurationRequest = undefined;
@@ -4976,7 +4976,7 @@ var require_protocol_configuration = __commonJS(function(exports) {
   })(ConfigurationRequest || (exports.ConfigurationRequest = ConfigurationRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js
 var require_protocol_colorProvider = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ColorPresentationRequest = exports.DocumentColorRequest = undefined;
@@ -4995,7 +4995,7 @@ var require_protocol_colorProvider = __commonJS(function(exports) {
   })(ColorPresentationRequest || (exports.ColorPresentationRequest = ColorPresentationRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js
 var require_protocol_foldingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.FoldingRangeRefreshRequest = exports.FoldingRangeRequest = undefined;
@@ -5014,7 +5014,7 @@ var require_protocol_foldingRange = __commonJS(function(exports) {
   })(FoldingRangeRefreshRequest || (exports.FoldingRangeRefreshRequest = FoldingRangeRefreshRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js
 var require_protocol_declaration = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DeclarationRequest = undefined;
@@ -5027,7 +5027,7 @@ var require_protocol_declaration = __commonJS(function(exports) {
   })(DeclarationRequest || (exports.DeclarationRequest = DeclarationRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js
 var require_protocol_selectionRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SelectionRangeRequest = undefined;
@@ -5040,7 +5040,7 @@ var require_protocol_selectionRange = __commonJS(function(exports) {
   })(SelectionRangeRequest || (exports.SelectionRangeRequest = SelectionRangeRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js
 var require_protocol_progress = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WorkDoneProgressCancelNotification = exports.WorkDoneProgressCreateRequest = exports.WorkDoneProgress = undefined;
@@ -5068,7 +5068,7 @@ var require_protocol_progress = __commonJS(function(exports) {
   })(WorkDoneProgressCancelNotification || (exports.WorkDoneProgressCancelNotification = WorkDoneProgressCancelNotification = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js
 var require_protocol_callHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CallHierarchyOutgoingCallsRequest = exports.CallHierarchyIncomingCallsRequest = exports.CallHierarchyPrepareRequest = undefined;
@@ -5093,7 +5093,7 @@ var require_protocol_callHierarchy = __commonJS(function(exports) {
   })(CallHierarchyOutgoingCallsRequest || (exports.CallHierarchyOutgoingCallsRequest = CallHierarchyOutgoingCallsRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js
 var require_protocol_semanticTokens = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SemanticTokensRefreshRequest = exports.SemanticTokensRangeRequest = exports.SemanticTokensDeltaRequest = exports.SemanticTokensRequest = exports.SemanticTokensRegistrationType = exports.TokenFormat = undefined;
@@ -5136,7 +5136,7 @@ var require_protocol_semanticTokens = __commonJS(function(exports) {
   })(SemanticTokensRefreshRequest || (exports.SemanticTokensRefreshRequest = SemanticTokensRefreshRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js
 var require_protocol_showDocument = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ShowDocumentRequest = undefined;
@@ -5149,7 +5149,7 @@ var require_protocol_showDocument = __commonJS(function(exports) {
   })(ShowDocumentRequest || (exports.ShowDocumentRequest = ShowDocumentRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js
 var require_protocol_linkedEditingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.LinkedEditingRangeRequest = undefined;
@@ -5162,7 +5162,7 @@ var require_protocol_linkedEditingRange = __commonJS(function(exports) {
   })(LinkedEditingRangeRequest || (exports.LinkedEditingRangeRequest = LinkedEditingRangeRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js
 var require_protocol_fileOperations = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WillDeleteFilesRequest = exports.DidDeleteFilesNotification = exports.DidRenameFilesNotification = exports.WillRenameFilesRequest = exports.DidCreateFilesNotification = exports.WillCreateFilesRequest = exports.FileOperationPatternKind = undefined;
@@ -5210,7 +5210,7 @@ var require_protocol_fileOperations = __commonJS(function(exports) {
   })(WillDeleteFilesRequest || (exports.WillDeleteFilesRequest = WillDeleteFilesRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js
 var require_protocol_moniker = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.MonikerRequest = exports.MonikerKind = exports.UniquenessLevel = undefined;
@@ -5237,7 +5237,7 @@ var require_protocol_moniker = __commonJS(function(exports) {
   })(MonikerRequest || (exports.MonikerRequest = MonikerRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js
 var require_protocol_typeHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TypeHierarchySubtypesRequest = exports.TypeHierarchySupertypesRequest = exports.TypeHierarchyPrepareRequest = undefined;
@@ -5262,7 +5262,7 @@ var require_protocol_typeHierarchy = __commonJS(function(exports) {
   })(TypeHierarchySubtypesRequest || (exports.TypeHierarchySubtypesRequest = TypeHierarchySubtypesRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js
 var require_protocol_inlineValue = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineValueRefreshRequest = exports.InlineValueRequest = undefined;
@@ -5281,7 +5281,7 @@ var require_protocol_inlineValue = __commonJS(function(exports) {
   })(InlineValueRefreshRequest || (exports.InlineValueRefreshRequest = InlineValueRefreshRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js
 var require_protocol_inlayHint = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlayHintRefreshRequest = exports.InlayHintResolveRequest = exports.InlayHintRequest = undefined;
@@ -5306,7 +5306,7 @@ var require_protocol_inlayHint = __commonJS(function(exports) {
   })(InlayHintRefreshRequest || (exports.InlayHintRefreshRequest = InlayHintRefreshRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js
 var require_protocol_diagnostic = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DiagnosticRefreshRequest = exports.WorkspaceDiagnosticRequest = exports.DocumentDiagnosticRequest = exports.DocumentDiagnosticReportKind = exports.DiagnosticServerCancellationData = undefined;
@@ -5348,7 +5348,7 @@ var require_protocol_diagnostic = __commonJS(function(exports) {
   })(DiagnosticRefreshRequest || (exports.DiagnosticRefreshRequest = DiagnosticRefreshRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js
 var require_protocol_notebook = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DidCloseNotebookDocumentNotification = exports.DidSaveNotebookDocumentNotification = exports.DidChangeNotebookDocumentNotification = exports.NotebookCellArrayChange = exports.DidOpenNotebookDocumentNotification = exports.NotebookDocumentSyncRegistrationType = exports.NotebookDocument = exports.NotebookCell = exports.ExecutionSummary = exports.NotebookCellKind = undefined;
@@ -5534,7 +5534,7 @@ var require_protocol_notebook = __commonJS(function(exports) {
   })(DidCloseNotebookDocumentNotification || (exports.DidCloseNotebookDocumentNotification = DidCloseNotebookDocumentNotification = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js
 var require_protocol_inlineCompletion = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineCompletionRequest = undefined;
@@ -5547,7 +5547,7 @@ var require_protocol_inlineCompletion = __commonJS(function(exports) {
   })(InlineCompletionRequest || (exports.InlineCompletionRequest = InlineCompletionRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/protocol.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.js
 var require_protocol = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WorkspaceSymbolRequest = exports.CodeActionResolveRequest = exports.CodeActionRequest = exports.DocumentSymbolRequest = exports.DocumentHighlightRequest = exports.ReferencesRequest = exports.DefinitionRequest = exports.SignatureHelpRequest = exports.SignatureHelpTriggerKind = exports.HoverRequest = exports.CompletionResolveRequest = exports.CompletionRequest = exports.CompletionTriggerKind = exports.PublishDiagnosticsNotification = exports.WatchKind = exports.RelativePattern = exports.FileChangeType = exports.DidChangeWatchedFilesNotification = exports.WillSaveTextDocumentWaitUntilRequest = exports.WillSaveTextDocumentNotification = exports.TextDocumentSaveReason = exports.DidSaveTextDocumentNotification = exports.DidCloseTextDocumentNotification = exports.DidChangeTextDocumentNotification = exports.TextDocumentContentChangeEvent = exports.DidOpenTextDocumentNotification = exports.TextDocumentSyncKind = exports.TelemetryEventNotification = exports.LogMessageNotification = exports.ShowMessageRequest = exports.ShowMessageNotification = exports.MessageType = exports.DidChangeConfigurationNotification = exports.ExitNotification = exports.ShutdownRequest = exports.InitializedNotification = exports.InitializeErrorCodes = exports.InitializeRequest = exports.WorkDoneProgressOptions = exports.TextDocumentRegistrationOptions = exports.StaticRegistrationOptions = exports.PositionEncodingKind = exports.FailureHandlingKind = exports.ResourceOperationKind = exports.UnregistrationRequest = exports.RegistrationRequest = exports.DocumentSelector = exports.NotebookCellTextDocumentFilter = exports.NotebookDocumentFilter = exports.TextDocumentFilter = undefined;
@@ -6180,7 +6180,7 @@ var require_protocol = __commonJS(function(exports) {
   })(ApplyWorkspaceEditRequest || (exports.ApplyWorkspaceEditRequest = ApplyWorkspaceEditRequest = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/connection.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/connection.js
 var require_connection2 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.createProtocolConnection = undefined;
@@ -6194,7 +6194,7 @@ var require_connection2 = __commonJS(function(exports) {
   exports.createProtocolConnection = createProtocolConnection;
 });
 
-// node_modules/vscode-languageserver-protocol/lib/common/api.js
+// ../../node_modules/vscode-languageserver-protocol/lib/common/api.js
 var require_api2 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -6237,7 +6237,7 @@ var require_api2 = __commonJS(function(exports) {
   })(LSPErrorCodes || (exports.LSPErrorCodes = LSPErrorCodes = {}));
 });
 
-// node_modules/vscode-languageserver-protocol/lib/node/main.js
+// ../../node_modules/vscode-languageserver-protocol/lib/node/main.js
 var require_main3 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -6270,7 +6270,7 @@ var require_main3 = __commonJS(function(exports) {
   exports.createProtocolConnection = createProtocolConnection;
 });
 
-// node_modules/vscode-languageserver/lib/common/utils/uuid.js
+// ../../node_modules/vscode-languageserver/lib/common/utils/uuid.js
 var require_uuid = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.generateUuid = exports.parse = exports.isUUID = exports.v4 = exports.empty = undefined;
@@ -6360,7 +6360,7 @@ var require_uuid = __commonJS(function(exports) {
   exports.generateUuid = generateUuid;
 });
 
-// node_modules/vscode-languageserver/lib/common/progress.js
+// ../../node_modules/vscode-languageserver/lib/common/progress.js
 var require_progress = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.attachPartialResult = exports.ProgressFeature = exports.attachWorkDone = undefined;
@@ -6516,7 +6516,7 @@ var require_progress = __commonJS(function(exports) {
   exports.attachPartialResult = attachPartialResult;
 });
 
-// node_modules/vscode-languageserver/lib/common/configuration.js
+// ../../node_modules/vscode-languageserver/lib/common/configuration.js
 var require_configuration = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ConfigurationFeature = undefined;
@@ -6550,7 +6550,7 @@ var require_configuration = __commonJS(function(exports) {
   exports.ConfigurationFeature = ConfigurationFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/workspaceFolder.js
+// ../../node_modules/vscode-languageserver/lib/common/workspaceFolder.js
 var require_workspaceFolder = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WorkspaceFoldersFeature = undefined;
@@ -6593,7 +6593,7 @@ var require_workspaceFolder = __commonJS(function(exports) {
   exports.WorkspaceFoldersFeature = WorkspaceFoldersFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/callHierarchy.js
+// ../../node_modules/vscode-languageserver/lib/common/callHierarchy.js
 var require_callHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CallHierarchyFeature = undefined;
@@ -6626,7 +6626,7 @@ var require_callHierarchy = __commonJS(function(exports) {
   exports.CallHierarchyFeature = CallHierarchyFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/semanticTokens.js
+// ../../node_modules/vscode-languageserver/lib/common/semanticTokens.js
 var require_semanticTokens = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SemanticTokensBuilder = exports.SemanticTokensDiff = exports.SemanticTokensFeature = undefined;
@@ -6773,7 +6773,7 @@ var require_semanticTokens = __commonJS(function(exports) {
   exports.SemanticTokensBuilder = SemanticTokensBuilder;
 });
 
-// node_modules/vscode-languageserver/lib/common/showDocument.js
+// ../../node_modules/vscode-languageserver/lib/common/showDocument.js
 var require_showDocument = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ShowDocumentFeature = undefined;
@@ -6788,7 +6788,7 @@ var require_showDocument = __commonJS(function(exports) {
   exports.ShowDocumentFeature = ShowDocumentFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/fileOperations.js
+// ../../node_modules/vscode-languageserver/lib/common/fileOperations.js
 var require_fileOperations = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.FileOperationsFeature = undefined;
@@ -6830,7 +6830,7 @@ var require_fileOperations = __commonJS(function(exports) {
   exports.FileOperationsFeature = FileOperationsFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/linkedEditingRange.js
+// ../../node_modules/vscode-languageserver/lib/common/linkedEditingRange.js
 var require_linkedEditingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.LinkedEditingRangeFeature = undefined;
@@ -6847,7 +6847,7 @@ var require_linkedEditingRange = __commonJS(function(exports) {
   exports.LinkedEditingRangeFeature = LinkedEditingRangeFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/typeHierarchy.js
+// ../../node_modules/vscode-languageserver/lib/common/typeHierarchy.js
 var require_typeHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TypeHierarchyFeature = undefined;
@@ -6880,7 +6880,7 @@ var require_typeHierarchy = __commonJS(function(exports) {
   exports.TypeHierarchyFeature = TypeHierarchyFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/inlineValue.js
+// ../../node_modules/vscode-languageserver/lib/common/inlineValue.js
 var require_inlineValue = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineValueFeature = undefined;
@@ -6904,7 +6904,7 @@ var require_inlineValue = __commonJS(function(exports) {
   exports.InlineValueFeature = InlineValueFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/foldingRange.js
+// ../../node_modules/vscode-languageserver/lib/common/foldingRange.js
 var require_foldingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.FoldingRangeFeature = undefined;
@@ -6929,7 +6929,7 @@ var require_foldingRange = __commonJS(function(exports) {
   exports.FoldingRangeFeature = FoldingRangeFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/inlayHint.js
+// ../../node_modules/vscode-languageserver/lib/common/inlayHint.js
 var require_inlayHint = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlayHintFeature = undefined;
@@ -6958,7 +6958,7 @@ var require_inlayHint = __commonJS(function(exports) {
   exports.InlayHintFeature = InlayHintFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/diagnostic.js
+// ../../node_modules/vscode-languageserver/lib/common/diagnostic.js
 var require_diagnostic = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DiagnosticFeature = undefined;
@@ -6987,7 +6987,7 @@ var require_diagnostic = __commonJS(function(exports) {
   exports.DiagnosticFeature = DiagnosticFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/textDocuments.js
+// ../../node_modules/vscode-languageserver/lib/common/textDocuments.js
 var require_textDocuments = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TextDocuments = undefined;
@@ -7093,7 +7093,7 @@ var require_textDocuments = __commonJS(function(exports) {
   exports.TextDocuments = TextDocuments;
 });
 
-// node_modules/vscode-languageserver/lib/common/notebook.js
+// ../../node_modules/vscode-languageserver/lib/common/notebook.js
 var require_notebook = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.NotebookDocuments = exports.NotebookSyncFeature = undefined;
@@ -7339,7 +7339,7 @@ var require_notebook = __commonJS(function(exports) {
   exports.NotebookDocuments = NotebookDocuments;
 });
 
-// node_modules/vscode-languageserver/lib/common/moniker.js
+// ../../node_modules/vscode-languageserver/lib/common/moniker.js
 var require_moniker = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.MonikerFeature = undefined;
@@ -7361,7 +7361,7 @@ var require_moniker = __commonJS(function(exports) {
   exports.MonikerFeature = MonikerFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/server.js
+// ../../node_modules/vscode-languageserver/lib/common/server.js
 var require_server = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.createConnection = exports.combineFeatures = exports.combineNotebooksFeatures = exports.combineLanguagesFeatures = exports.combineWorkspaceFeatures = exports.combineWindowFeatures = exports.combineClientFeatures = exports.combineTracerFeatures = exports.combineTelemetryFeatures = exports.combineConsoleFeatures = exports._NotebooksImpl = exports._LanguagesImpl = exports.BulkUnregistration = exports.BulkRegistration = exports.ErrorMessageTracker = undefined;
@@ -8083,7 +8083,7 @@ var require_server = __commonJS(function(exports) {
   exports.createConnection = createConnection;
 });
 
-// node_modules/vscode-languageserver/lib/node/files.js
+// ../../node_modules/vscode-languageserver/lib/node/files.js
 var require_files = __commonJS(function(exports) {
   var __filename = "/Users/cmj/projects/oneshots/halo/node_modules/vscode-languageserver/lib/node/files.js";
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -8309,7 +8309,7 @@ var require_files = __commonJS(function(exports) {
   exports.resolveModulePath = resolveModulePath;
 });
 
-// node_modules/vscode-languageserver/lib/common/inlineCompletion.proposed.js
+// ../../node_modules/vscode-languageserver/lib/common/inlineCompletion.proposed.js
 var require_inlineCompletion_proposed = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineCompletionFeature = undefined;
@@ -8330,7 +8330,7 @@ var require_inlineCompletion_proposed = __commonJS(function(exports) {
   exports.InlineCompletionFeature = InlineCompletionFeature;
 });
 
-// node_modules/vscode-languageserver/lib/common/api.js
+// ../../node_modules/vscode-languageserver/lib/common/api.js
 var require_api3 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -8378,7 +8378,7 @@ var require_api3 = __commonJS(function(exports) {
   })(ProposedFeatures || (exports.ProposedFeatures = ProposedFeatures = {}));
 });
 
-// node_modules/vscode-languageserver/lib/node/main.js
+// ../../node_modules/vscode-languageserver/lib/node/main.js
 var require_main4 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -8635,7 +8635,7 @@ ${stack}`);
 // src/lsp/server.ts
 var import_node7 = __toESM(require_main4(), 1);
 
-// node_modules/vscode-languageserver-textdocument/lib/esm/main.js
+// ../../node_modules/vscode-languageserver-textdocument/lib/esm/main.js
 class FullTextDocument {
   constructor(uri, languageId, version, content) {
     this._uri = uri;
@@ -8863,7 +8863,7 @@ function getWellformedEdit(textEdit) {
 var import_vscode_languageserver2 = __toESM(require_main4(), 1);
 import { relative as relative3, resolve as resolve7 } from "node:path";
 
-// node_modules/antlr4ng/dist/index.mjs
+// ../../node_modules/antlr4ng/dist/index.mjs
 var __defProp2 = Object.defineProperty;
 var __name = (target, value) => __defProp2(target, "name", { value, configurable: true });
 var IntStream;
@@ -22527,25 +22527,26 @@ class HaloLexer extends Lexer {
   static T__38 = 39;
   static T__39 = 40;
   static T__40 = 41;
-  static WS = 42;
-  static NL = 43;
-  static LINE_COMMENT = 44;
-  static BLOCK_COMMENT = 45;
-  static LOOP = 46;
-  static FANOUT = 47;
-  static INTERRUPT = 48;
-  static GATE = 49;
-  static LISTEN = 50;
-  static PIPE = 51;
-  static BAD_OP = 52;
-  static BOOL = 53;
-  static NULL = 54;
-  static DURATION = 55;
-  static NUMBER = 56;
-  static MODEL_REF = 57;
-  static IDENTIFIER = 58;
-  static TRIPLE_STRING = 59;
-  static STRING = 60;
+  static T__41 = 42;
+  static WS = 43;
+  static NL = 44;
+  static LINE_COMMENT = 45;
+  static BLOCK_COMMENT = 46;
+  static LOOP = 47;
+  static FANOUT = 48;
+  static INTERRUPT = 49;
+  static GATE = 50;
+  static LISTEN = 51;
+  static PIPE = 52;
+  static BAD_OP = 53;
+  static BOOL = 54;
+  static NULL = 55;
+  static DURATION = 56;
+  static NUMBER = 57;
+  static MODEL_REF = 58;
+  static IDENTIFIER = 59;
+  static TRIPLE_STRING = 60;
+  static STRING = 61;
   static channelNames = [
     "DEFAULT_TOKEN_CHANNEL",
     "HIDDEN"
@@ -22571,6 +22572,7 @@ class HaloLexer extends Lexer {
     "'else'",
     "'use'",
     "'with'",
+    "'within'",
     "'.'",
     "'{'",
     "','",
@@ -22608,6 +22610,7 @@ class HaloLexer extends Lexer {
     "'null'"
   ];
   static symbolicNames = [
+    null,
     null,
     null,
     null,
@@ -22715,6 +22718,7 @@ class HaloLexer extends Lexer {
     "T__38",
     "T__39",
     "T__40",
+    "T__41",
     "WS",
     "NL",
     "LINE_COMMENT",
@@ -22763,8 +22767,8 @@ class HaloLexer extends Lexer {
   static _serializedATN = [
     4,
     0,
-    60,
-    454,
+    61,
+    463,
     6,
     -1,
     2,
@@ -23007,6 +23011,10 @@ class HaloLexer extends Lexer {
     59,
     7,
     59,
+    2,
+    60,
+    7,
+    60,
     1,
     0,
     1,
@@ -23240,6 +23248,16 @@ class HaloLexer extends Lexer {
     1,
     19,
     1,
+    19,
+    1,
+    19,
+    1,
+    19,
+    1,
+    19,
+    1,
+    19,
+    1,
     20,
     1,
     20,
@@ -23284,7 +23302,7 @@ class HaloLexer extends Lexer {
     1,
     30,
     1,
-    30,
+    31,
     1,
     31,
     1,
@@ -23293,8 +23311,6 @@ class HaloLexer extends Lexer {
     32,
     1,
     32,
-    1,
-    33,
     1,
     33,
     1,
@@ -23316,7 +23332,7 @@ class HaloLexer extends Lexer {
     1,
     36,
     1,
-    37,
+    36,
     1,
     37,
     1,
@@ -23341,63 +23357,45 @@ class HaloLexer extends Lexer {
     40,
     1,
     41,
+    1,
+    41,
+    1,
+    41,
+    1,
+    42,
     4,
-    41,
-    289,
+    42,
+    298,
     8,
-    41,
+    42,
     11,
-    41,
+    42,
     12,
-    41,
-    290,
-    1,
-    41,
-    1,
-    41,
-    1,
-    42,
-    3,
-    42,
-    296,
-    8,
-    42,
-    1,
-    42,
-    4,
     42,
     299,
+    1,
+    42,
+    1,
+    42,
+    1,
+    43,
+    3,
+    43,
+    305,
     8,
-    42,
+    43,
+    1,
+    43,
+    4,
+    43,
+    308,
+    8,
+    43,
     11,
-    42,
+    43,
     12,
-    42,
-    300,
-    1,
-    42,
-    1,
-    42,
-    1,
-    43,
-    1,
-    43,
-    1,
-    43,
-    1,
-    43,
-    5,
     43,
     309,
-    8,
-    43,
-    10,
-    43,
-    12,
-    43,
-    312,
-    9,
-    43,
     1,
     43,
     1,
@@ -23412,14 +23410,14 @@ class HaloLexer extends Lexer {
     44,
     5,
     44,
-    320,
+    318,
     8,
     44,
     10,
     44,
     12,
     44,
-    323,
+    321,
     9,
     44,
     1,
@@ -23427,12 +23425,6 @@ class HaloLexer extends Lexer {
     1,
     44,
     1,
-    44,
-    1,
-    44,
-    1,
-    44,
-    1,
     45,
     1,
     45,
@@ -23440,245 +23432,225 @@ class HaloLexer extends Lexer {
     45,
     1,
     45,
-    1,
-    46,
-    1,
-    46,
-    1,
-    46,
-    1,
-    47,
-    1,
-    47,
-    1,
-    47,
-    1,
-    48,
-    1,
-    48,
-    1,
-    48,
-    1,
-    49,
-    1,
-    49,
-    1,
-    49,
-    1,
-    50,
-    1,
-    50,
-    1,
-    50,
-    1,
-    51,
-    1,
-    51,
-    3,
-    51,
-    351,
+    5,
+    45,
+    329,
     8,
-    51,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    1,
-    52,
-    3,
-    52,
-    362,
-    8,
-    52,
-    1,
-    53,
-    1,
-    53,
-    1,
-    53,
-    1,
-    53,
-    1,
-    53,
-    1,
-    54,
-    4,
-    54,
-    370,
-    8,
-    54,
-    11,
-    54,
+    45,
+    10,
+    45,
     12,
-    54,
-    371,
+    45,
+    332,
+    9,
+    45,
     1,
-    54,
+    45,
     1,
-    54,
+    45,
     1,
-    54,
+    45,
+    1,
+    45,
+    1,
+    45,
+    1,
+    46,
+    1,
+    46,
+    1,
+    46,
+    1,
+    46,
+    1,
+    47,
+    1,
+    47,
+    1,
+    47,
+    1,
+    48,
+    1,
+    48,
+    1,
+    48,
+    1,
+    49,
+    1,
+    49,
+    1,
+    49,
+    1,
+    50,
+    1,
+    50,
+    1,
+    50,
+    1,
+    51,
+    1,
+    51,
+    1,
+    51,
+    1,
+    52,
+    1,
+    52,
     3,
-    54,
-    377,
+    52,
+    360,
     8,
+    52,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    1,
+    53,
+    3,
+    53,
+    371,
+    8,
+    53,
+    1,
+    54,
+    1,
+    54,
+    1,
+    54,
+    1,
+    54,
+    1,
     54,
     1,
     55,
-    3,
+    4,
+    55,
+    379,
+    8,
+    55,
+    11,
+    55,
+    12,
     55,
     380,
+    1,
+    55,
+    1,
+    55,
+    1,
+    55,
+    3,
+    55,
+    386,
     8,
     55,
     1,
-    55,
-    4,
-    55,
-    383,
-    8,
-    55,
-    11,
-    55,
-    12,
-    55,
-    384,
-    1,
-    55,
-    1,
-    55,
-    4,
-    55,
+    56,
+    3,
+    56,
     389,
     8,
-    55,
+    56,
+    1,
+    56,
+    4,
+    56,
+    392,
+    8,
+    56,
     11,
-    55,
+    56,
     12,
-    55,
-    390,
-    3,
-    55,
+    56,
     393,
+    1,
+    56,
+    1,
+    56,
+    4,
+    56,
+    398,
     8,
-    55,
-    1,
+    56,
+    11,
+    56,
+    12,
+    56,
+    399,
+    3,
+    56,
+    402,
+    8,
     56,
     1,
-    56,
+    57,
+    1,
+    57,
     5,
-    56,
-    397,
+    57,
+    406,
     8,
-    56,
+    57,
     10,
-    56,
+    57,
     12,
-    56,
-    400,
-    9,
-    56,
-    1,
-    56,
-    1,
-    56,
-    4,
-    56,
-    404,
-    8,
-    56,
-    11,
-    56,
-    12,
-    56,
-    405,
-    4,
-    56,
-    408,
-    8,
-    56,
-    11,
-    56,
-    12,
-    56,
+    57,
     409,
-    1,
+    9,
     57,
     1,
     57,
-    5,
+    1,
+    57,
+    4,
+    57,
+    413,
+    8,
+    57,
+    11,
+    57,
+    12,
     57,
     414,
-    8,
-    57,
-    10,
-    57,
-    12,
+    4,
     57,
     417,
-    9,
+    8,
     57,
-    1,
-    58,
-    1,
-    58,
-    1,
-    58,
+    11,
+    57,
+    12,
+    57,
+    418,
     1,
     58,
     1,
     58,
     5,
     58,
-    424,
+    423,
     8,
     58,
     10,
     58,
     12,
     58,
-    427,
+    426,
     9,
     58,
-    1,
-    58,
-    1,
-    58,
-    1,
-    58,
-    1,
-    58,
-    1,
-    59,
-    1,
-    59,
-    1,
-    59,
-    1,
-    59,
-    5,
-    59,
-    437,
-    8,
-    59,
-    10,
-    59,
-    12,
-    59,
-    440,
-    9,
-    59,
     1,
     59,
     1,
@@ -23691,28 +23663,78 @@ class HaloLexer extends Lexer {
     59,
     5,
     59,
-    447,
+    433,
     8,
     59,
     10,
     59,
     12,
     59,
-    450,
+    436,
     9,
     59,
     1,
     59,
-    3,
+    1,
     59,
-    453,
-    8,
+    1,
     59,
-    2,
-    321,
-    425,
-    0,
+    1,
+    59,
+    1,
     60,
+    1,
+    60,
+    1,
+    60,
+    1,
+    60,
+    5,
+    60,
+    446,
+    8,
+    60,
+    10,
+    60,
+    12,
+    60,
+    449,
+    9,
+    60,
+    1,
+    60,
+    1,
+    60,
+    1,
+    60,
+    1,
+    60,
+    1,
+    60,
+    5,
+    60,
+    456,
+    8,
+    60,
+    10,
+    60,
+    12,
+    60,
+    459,
+    9,
+    60,
+    1,
+    60,
+    3,
+    60,
+    462,
+    8,
+    60,
+    2,
+    330,
+    434,
+    0,
+    61,
     1,
     1,
     3,
@@ -23833,6 +23855,8 @@ class HaloLexer extends Lexer {
     59,
     119,
     60,
+    121,
+    61,
     1,
     0,
     11,
@@ -23928,7 +23952,7 @@ class HaloLexer extends Lexer {
     39,
     92,
     92,
-    476,
+    485,
     0,
     1,
     1,
@@ -24289,514 +24313,514 @@ class HaloLexer extends Lexer {
     0,
     0,
     0,
-    1,
+    0,
     121,
     1,
     0,
     0,
     0,
+    1,
+    123,
+    1,
+    0,
+    0,
+    0,
     3,
-    128,
+    130,
     1,
     0,
     0,
     0,
     5,
-    133,
+    135,
     1,
     0,
     0,
     0,
     7,
-    139,
+    141,
     1,
     0,
     0,
     0,
     9,
-    146,
+    148,
     1,
     0,
     0,
     0,
     11,
-    152,
+    154,
     1,
     0,
     0,
     0,
     13,
-    161,
+    163,
     1,
     0,
     0,
     0,
     15,
-    168,
+    170,
     1,
     0,
     0,
     0,
     17,
-    177,
+    179,
     1,
     0,
     0,
     0,
     19,
-    184,
+    186,
     1,
     0,
     0,
     0,
     21,
-    192,
+    194,
     1,
     0,
     0,
     0,
     23,
-    198,
+    200,
     1,
     0,
     0,
     0,
     25,
-    205,
+    207,
     1,
     0,
     0,
     0,
     27,
-    210,
+    212,
     1,
     0,
     0,
     0,
     29,
-    213,
+    215,
     1,
     0,
     0,
     0,
     31,
-    218,
+    220,
     1,
     0,
     0,
     0,
     33,
-    221,
+    223,
     1,
     0,
     0,
     0,
     35,
-    226,
+    228,
     1,
     0,
     0,
     0,
     37,
-    230,
+    232,
     1,
     0,
     0,
     0,
     39,
-    235,
-    1,
-    0,
-    0,
-    0,
-    41,
     237,
     1,
     0,
     0,
     0,
+    41,
+    244,
+    1,
+    0,
+    0,
+    0,
     43,
-    239,
+    246,
     1,
     0,
     0,
     0,
     45,
-    241,
+    248,
     1,
     0,
     0,
     0,
     47,
-    243,
+    250,
     1,
     0,
     0,
     0,
     49,
-    245,
+    252,
     1,
     0,
     0,
     0,
     51,
-    247,
+    254,
     1,
     0,
     0,
     0,
     53,
-    249,
+    256,
     1,
     0,
     0,
     0,
     55,
-    251,
+    258,
     1,
     0,
     0,
     0,
     57,
-    253,
-    1,
-    0,
-    0,
-    0,
-    59,
-    255,
-    1,
-    0,
-    0,
-    0,
-    61,
-    257,
-    1,
-    0,
-    0,
-    0,
-    63,
     260,
     1,
     0,
     0,
     0,
-    65,
+    59,
     262,
     1,
     0,
     0,
     0,
-    67,
+    61,
     264,
     1,
     0,
     0,
     0,
+    63,
+    266,
+    1,
+    0,
+    0,
+    0,
+    65,
+    269,
+    1,
+    0,
+    0,
+    0,
+    67,
+    271,
+    1,
+    0,
+    0,
+    0,
     69,
-    267,
-    1,
-    0,
-    0,
-    0,
-    71,
-    270,
-    1,
-    0,
-    0,
-    0,
-    73,
     273,
     1,
     0,
     0,
     0,
+    71,
+    276,
+    1,
+    0,
+    0,
+    0,
+    73,
+    279,
+    1,
+    0,
+    0,
+    0,
     75,
-    275,
+    282,
     1,
     0,
     0,
     0,
     77,
-    278,
-    1,
-    0,
-    0,
-    0,
-    79,
-    281,
-    1,
-    0,
-    0,
-    0,
-    81,
     284,
     1,
     0,
     0,
     0,
+    79,
+    287,
+    1,
+    0,
+    0,
+    0,
+    81,
+    290,
+    1,
+    0,
+    0,
+    0,
     83,
-    288,
+    293,
     1,
     0,
     0,
     0,
     85,
-    298,
+    297,
     1,
     0,
     0,
     0,
     87,
-    304,
+    307,
     1,
     0,
     0,
     0,
     89,
-    315,
+    313,
     1,
     0,
     0,
     0,
     91,
-    329,
+    324,
     1,
     0,
     0,
     0,
     93,
-    333,
+    338,
     1,
     0,
     0,
     0,
     95,
-    336,
-    1,
-    0,
-    0,
-    0,
-    97,
-    339,
-    1,
-    0,
-    0,
-    0,
-    99,
     342,
     1,
     0,
     0,
     0,
-    101,
+    97,
     345,
     1,
     0,
     0,
     0,
-    103,
+    99,
     348,
     1,
     0,
     0,
     0,
+    101,
+    351,
+    1,
+    0,
+    0,
+    0,
+    103,
+    354,
+    1,
+    0,
+    0,
+    0,
     105,
-    361,
+    357,
     1,
     0,
     0,
     0,
     107,
-    363,
+    370,
     1,
     0,
     0,
     0,
     109,
-    369,
+    372,
     1,
     0,
     0,
     0,
     111,
-    379,
+    378,
     1,
     0,
     0,
     0,
     113,
-    394,
+    388,
     1,
     0,
     0,
     0,
     115,
-    411,
+    403,
     1,
     0,
     0,
     0,
     117,
-    418,
+    420,
     1,
     0,
     0,
     0,
     119,
-    452,
+    427,
     1,
     0,
     0,
     0,
     121,
-    122,
+    461,
+    1,
+    0,
+    0,
+    0,
+    123,
+    124,
     5,
     112,
     0,
     0,
-    122,
-    123,
+    124,
+    125,
     5,
     111,
     0,
     0,
-    123,
-    124,
+    125,
+    126,
     5,
     108,
     0,
     0,
-    124,
-    125,
+    126,
+    127,
     5,
     105,
     0,
     0,
-    125,
-    126,
+    127,
+    128,
     5,
     99,
-    0,
-    0,
-    126,
-    127,
-    5,
-    121,
-    0,
-    0,
-    127,
-    2,
-    1,
-    0,
     0,
     0,
     128,
     129,
     5,
-    116,
+    121,
     0,
     0,
     129,
-    130,
-    5,
-    111,
-    0,
-    0,
-    130,
-    131,
-    5,
-    111,
-    0,
-    0,
-    131,
-    132,
-    5,
-    108,
-    0,
-    0,
-    132,
-    4,
+    2,
     1,
     0,
+    0,
+    0,
+    130,
+    131,
+    5,
+    116,
+    0,
+    0,
+    131,
+    132,
+    5,
+    111,
+    0,
+    0,
+    132,
+    133,
+    5,
+    111,
     0,
     0,
     133,
     134,
     5,
-    115,
+    108,
     0,
     0,
     134,
+    4,
+    1,
+    0,
+    0,
+    0,
     135,
+    136,
+    5,
+    115,
+    0,
+    0,
+    136,
+    137,
     5,
     116,
     0,
     0,
-    135,
-    136,
+    137,
+    138,
     5,
     111,
     0,
     0,
-    136,
-    137,
+    138,
+    139,
     5,
     114,
-    0,
-    0,
-    137,
-    138,
-    5,
-    101,
-    0,
-    0,
-    138,
-    6,
-    1,
-    0,
     0,
     0,
     139,
     140,
     5,
-    115,
+    101,
     0,
     0,
     140,
+    6,
+    1,
+    0,
+    0,
+    0,
     141,
+    142,
+    5,
+    115,
+    0,
+    0,
+    142,
+    143,
     5,
     99,
     0,
     0,
-    141,
-    142,
+    143,
+    144,
     5,
     104,
     0,
     0,
-    142,
-    143,
+    144,
+    145,
     5,
     101,
     0,
     0,
-    143,
-    144,
+    145,
+    146,
     5,
     109,
-    0,
-    0,
-    144,
-    145,
-    5,
-    97,
-    0,
-    0,
-    145,
-    8,
-    1,
-    0,
     0,
     0,
     146,
@@ -24806,87 +24830,87 @@ class HaloLexer extends Lexer {
     0,
     0,
     147,
+    8,
+    1,
+    0,
+    0,
+    0,
     148,
+    149,
+    5,
+    97,
+    0,
+    0,
+    149,
+    150,
     5,
     103,
     0,
     0,
-    148,
-    149,
+    150,
+    151,
     5,
     101,
     0,
     0,
-    149,
-    150,
+    151,
+    152,
     5,
     110,
-    0,
-    0,
-    150,
-    151,
-    5,
-    116,
-    0,
-    0,
-    151,
-    10,
-    1,
-    0,
     0,
     0,
     152,
     153,
     5,
-    112,
+    116,
     0,
     0,
     153,
+    10,
+    1,
+    0,
+    0,
+    0,
     154,
+    155,
+    5,
+    112,
+    0,
+    0,
+    155,
+    156,
     5,
     105,
     0,
     0,
-    154,
-    155,
+    156,
+    157,
     5,
     112,
     0,
     0,
-    155,
-    156,
+    157,
+    158,
     5,
     101,
     0,
     0,
-    156,
-    157,
+    158,
+    159,
     5,
     108,
     0,
     0,
-    157,
-    158,
+    159,
+    160,
     5,
     105,
     0,
     0,
-    158,
-    159,
+    160,
+    161,
     5,
     110,
-    0,
-    0,
-    159,
-    160,
-    5,
-    101,
-    0,
-    0,
-    160,
-    12,
-    1,
-    0,
     0,
     0,
     161,
@@ -24896,93 +24920,93 @@ class HaloLexer extends Lexer {
     0,
     0,
     162,
+    12,
+    1,
+    0,
+    0,
+    0,
     163,
+    164,
+    5,
+    101,
+    0,
+    0,
+    164,
+    165,
     5,
     113,
     0,
     0,
-    163,
-    164,
+    165,
+    166,
     5,
     117,
     0,
     0,
-    164,
-    165,
+    166,
+    167,
     5,
     105,
     0,
     0,
-    165,
-    166,
+    167,
+    168,
     5,
     112,
-    0,
-    0,
-    166,
-    167,
-    5,
-    115,
-    0,
-    0,
-    167,
-    14,
-    1,
-    0,
     0,
     0,
     168,
     169,
     5,
-    114,
+    115,
     0,
     0,
     169,
-    170,
-    5,
-    101,
+    14,
+    1,
+    0,
     0,
     0,
     170,
     171,
+    5,
+    114,
+    0,
+    0,
+    171,
+    172,
+    5,
+    101,
+    0,
+    0,
+    172,
+    173,
     5,
     113,
     0,
     0,
-    171,
-    172,
+    173,
+    174,
     5,
     117,
     0,
     0,
-    172,
-    173,
+    174,
+    175,
     5,
     105,
     0,
     0,
-    173,
-    174,
+    175,
+    176,
     5,
     114,
     0,
     0,
-    174,
-    175,
+    176,
+    177,
     5,
     101,
-    0,
-    0,
-    175,
-    176,
-    5,
-    115,
-    0,
-    0,
-    176,
-    16,
-    1,
-    0,
     0,
     0,
     177,
@@ -24992,9 +25016,9 @@ class HaloLexer extends Lexer {
     0,
     0,
     178,
-    179,
-    5,
-    121,
+    16,
+    1,
+    0,
     0,
     0,
     179,
@@ -25006,341 +25030,341 @@ class HaloLexer extends Lexer {
     180,
     181,
     5,
-    116,
+    121,
     0,
     0,
     181,
     182,
     5,
-    101,
+    115,
     0,
     0,
     182,
     183,
     5,
-    109,
+    116,
     0,
     0,
     183,
-    18,
-    1,
-    0,
+    184,
+    5,
+    101,
     0,
     0,
     184,
     185,
     5,
-    99,
+    109,
     0,
     0,
     185,
+    18,
+    1,
+    0,
+    0,
+    0,
     186,
+    187,
+    5,
+    99,
+    0,
+    0,
+    187,
+    188,
     5,
     111,
     0,
     0,
-    186,
-    187,
+    188,
+    189,
     5,
     110,
     0,
     0,
-    187,
-    188,
+    189,
+    190,
     5,
     116,
     0,
     0,
-    188,
-    189,
+    190,
+    191,
     5,
     101,
     0,
     0,
-    189,
-    190,
+    191,
+    192,
     5,
     120,
-    0,
-    0,
-    190,
-    191,
-    5,
-    116,
-    0,
-    0,
-    191,
-    20,
-    1,
-    0,
     0,
     0,
     192,
     193,
     5,
-    121,
+    116,
     0,
     0,
     193,
+    20,
+    1,
+    0,
+    0,
+    0,
     194,
+    195,
+    5,
+    121,
+    0,
+    0,
+    195,
+    196,
     5,
     105,
     0,
     0,
-    194,
-    195,
+    196,
+    197,
     5,
     101,
     0,
     0,
-    195,
-    196,
+    197,
+    198,
     5,
     108,
-    0,
-    0,
-    196,
-    197,
-    5,
-    100,
-    0,
-    0,
-    197,
-    22,
-    1,
-    0,
     0,
     0,
     198,
     199,
     5,
-    108,
+    100,
     0,
     0,
     199,
+    22,
+    1,
+    0,
+    0,
+    0,
     200,
+    201,
+    5,
+    108,
+    0,
+    0,
+    201,
+    202,
     5,
     105,
     0,
     0,
-    200,
-    201,
+    202,
+    203,
     5,
     115,
     0,
     0,
-    201,
-    202,
+    203,
+    204,
     5,
     116,
     0,
     0,
-    202,
-    203,
+    204,
+    205,
     5,
     101,
-    0,
-    0,
-    203,
-    204,
-    5,
-    110,
-    0,
-    0,
-    204,
-    24,
-    1,
-    0,
     0,
     0,
     205,
     206,
     5,
-    108,
+    110,
     0,
     0,
     206,
-    207,
-    5,
-    111,
-    0,
-    0,
-    207,
-    208,
-    5,
-    111,
-    0,
-    0,
-    208,
-    209,
-    5,
-    112,
-    0,
-    0,
-    209,
-    26,
+    24,
     1,
     0,
+    0,
+    0,
+    207,
+    208,
+    5,
+    108,
+    0,
+    0,
+    208,
+    209,
+    5,
+    111,
+    0,
+    0,
+    209,
+    210,
+    5,
+    111,
     0,
     0,
     210,
     211,
     5,
-    97,
+    112,
     0,
     0,
     211,
-    212,
-    5,
-    115,
-    0,
-    0,
-    212,
-    28,
+    26,
     1,
     0,
+    0,
+    0,
+    212,
+    213,
+    5,
+    97,
     0,
     0,
     213,
     214,
     5,
-    101,
+    115,
     0,
     0,
     214,
+    28,
+    1,
+    0,
+    0,
+    0,
     215,
+    216,
+    5,
+    101,
+    0,
+    0,
+    216,
+    217,
     5,
     97,
     0,
     0,
-    215,
-    216,
+    217,
+    218,
     5,
     99,
-    0,
-    0,
-    216,
-    217,
-    5,
-    104,
-    0,
-    0,
-    217,
-    30,
-    1,
-    0,
     0,
     0,
     218,
     219,
     5,
-    105,
+    104,
     0,
     0,
     219,
-    220,
-    5,
-    110,
-    0,
-    0,
-    220,
-    32,
+    30,
     1,
     0,
+    0,
+    0,
+    220,
+    221,
+    5,
+    105,
     0,
     0,
     221,
     222,
     5,
-    101,
+    110,
     0,
     0,
     222,
+    32,
+    1,
+    0,
+    0,
+    0,
     223,
+    224,
+    5,
+    101,
+    0,
+    0,
+    224,
+    225,
     5,
     108,
     0,
     0,
-    223,
-    224,
+    225,
+    226,
     5,
     115,
-    0,
-    0,
-    224,
-    225,
-    5,
-    101,
-    0,
-    0,
-    225,
-    34,
-    1,
-    0,
     0,
     0,
     226,
     227,
     5,
-    117,
-    0,
-    0,
-    227,
-    228,
-    5,
-    115,
-    0,
-    0,
-    228,
-    229,
-    5,
     101,
     0,
     0,
-    229,
-    36,
+    227,
+    34,
     1,
     0,
+    0,
+    0,
+    228,
+    229,
+    5,
+    117,
+    0,
+    0,
+    229,
+    230,
+    5,
+    115,
     0,
     0,
     230,
     231,
     5,
-    119,
+    101,
     0,
     0,
     231,
+    36,
+    1,
+    0,
+    0,
+    0,
     232,
+    233,
+    5,
+    119,
+    0,
+    0,
+    233,
+    234,
     5,
     105,
     0,
     0,
-    232,
-    233,
+    234,
+    235,
     5,
     116,
-    0,
-    0,
-    233,
-    234,
-    5,
-    104,
-    0,
-    0,
-    234,
-    38,
-    1,
-    0,
     0,
     0,
     235,
     236,
     5,
-    46,
+    104,
     0,
     0,
     236,
-    40,
+    38,
     1,
     0,
     0,
@@ -25348,137 +25372,137 @@ class HaloLexer extends Lexer {
     237,
     238,
     5,
-    123,
+    119,
     0,
     0,
     238,
-    42,
-    1,
-    0,
+    239,
+    5,
+    105,
     0,
     0,
     239,
     240,
     5,
-    44,
+    116,
     0,
     0,
     240,
-    44,
-    1,
-    0,
+    241,
+    5,
+    104,
     0,
     0,
     241,
     242,
     5,
-    125,
+    105,
     0,
     0,
     242,
+    243,
+    5,
+    110,
+    0,
+    0,
+    243,
+    40,
+    1,
+    0,
+    0,
+    0,
+    244,
+    245,
+    5,
+    46,
+    0,
+    0,
+    245,
+    42,
+    1,
+    0,
+    0,
+    0,
+    246,
+    247,
+    5,
+    123,
+    0,
+    0,
+    247,
+    44,
+    1,
+    0,
+    0,
+    0,
+    248,
+    249,
+    5,
+    44,
+    0,
+    0,
+    249,
     46,
     1,
     0,
     0,
     0,
-    243,
-    244,
+    250,
+    251,
     5,
-    40,
+    125,
     0,
     0,
-    244,
+    251,
     48,
     1,
     0,
     0,
     0,
-    245,
-    246,
+    252,
+    253,
     5,
-    41,
+    40,
     0,
     0,
-    246,
+    253,
     50,
     1,
     0,
     0,
     0,
-    247,
-    248,
+    254,
+    255,
     5,
-    58,
+    41,
     0,
     0,
-    248,
+    255,
     52,
     1,
     0,
     0,
     0,
-    249,
-    250,
+    256,
+    257,
     5,
-    38,
+    58,
     0,
     0,
-    250,
+    257,
     54,
     1,
     0,
     0,
     0,
-    251,
-    252,
+    258,
+    259,
     5,
-    91,
+    38,
     0,
     0,
-    252,
+    259,
     56,
-    1,
-    0,
-    0,
-    0,
-    253,
-    254,
-    5,
-    93,
-    0,
-    0,
-    254,
-    58,
-    1,
-    0,
-    0,
-    0,
-    255,
-    256,
-    5,
-    64,
-    0,
-    0,
-    256,
-    60,
-    1,
-    0,
-    0,
-    0,
-    257,
-    258,
-    5,
-    45,
-    0,
-    0,
-    258,
-    259,
-    5,
-    62,
-    0,
-    0,
-    259,
-    62,
     1,
     0,
     0,
@@ -25486,11 +25510,11 @@ class HaloLexer extends Lexer {
     260,
     261,
     5,
-    60,
+    91,
     0,
     0,
     261,
-    64,
+    58,
     1,
     0,
     0,
@@ -25498,65 +25522,65 @@ class HaloLexer extends Lexer {
     262,
     263,
     5,
-    62,
+    93,
     0,
     0,
     263,
+    60,
+    1,
+    0,
+    0,
+    0,
+    264,
+    265,
+    5,
+    64,
+    0,
+    0,
+    265,
+    62,
+    1,
+    0,
+    0,
+    0,
+    266,
+    267,
+    5,
+    45,
+    0,
+    0,
+    267,
+    268,
+    5,
+    62,
+    0,
+    0,
+    268,
+    64,
+    1,
+    0,
+    0,
+    0,
+    269,
+    270,
+    5,
+    60,
+    0,
+    0,
+    270,
     66,
     1,
     0,
     0,
     0,
-    264,
-    265,
-    5,
-    61,
-    0,
-    0,
-    265,
-    266,
+    271,
+    272,
     5,
     62,
     0,
     0,
-    266,
+    272,
     68,
-    1,
-    0,
-    0,
-    0,
-    267,
-    268,
-    5,
-    124,
-    0,
-    0,
-    268,
-    269,
-    5,
-    124,
-    0,
-    0,
-    269,
-    70,
-    1,
-    0,
-    0,
-    0,
-    270,
-    271,
-    5,
-    38,
-    0,
-    0,
-    271,
-    272,
-    5,
-    38,
-    0,
-    0,
-    272,
-    72,
     1,
     0,
     0,
@@ -25564,65 +25588,65 @@ class HaloLexer extends Lexer {
     273,
     274,
     5,
-    33,
+    61,
     0,
     0,
     274,
+    275,
+    5,
+    62,
+    0,
+    0,
+    275,
+    70,
+    1,
+    0,
+    0,
+    0,
+    276,
+    277,
+    5,
+    124,
+    0,
+    0,
+    277,
+    278,
+    5,
+    124,
+    0,
+    0,
+    278,
+    72,
+    1,
+    0,
+    0,
+    0,
+    279,
+    280,
+    5,
+    38,
+    0,
+    0,
+    280,
+    281,
+    5,
+    38,
+    0,
+    0,
+    281,
     74,
     1,
     0,
     0,
     0,
-    275,
-    276,
-    5,
-    61,
-    0,
-    0,
-    276,
-    277,
-    5,
-    61,
-    0,
-    0,
-    277,
-    76,
-    1,
-    0,
-    0,
-    0,
-    278,
-    279,
+    282,
+    283,
     5,
     33,
     0,
     0,
-    279,
-    280,
-    5,
-    61,
-    0,
-    0,
-    280,
-    78,
-    1,
-    0,
-    0,
-    0,
-    281,
-    282,
-    5,
-    62,
-    0,
-    0,
-    282,
     283,
-    5,
-    61,
-    0,
-    0,
-    283,
-    80,
+    76,
     1,
     0,
     0,
@@ -25630,7 +25654,7 @@ class HaloLexer extends Lexer {
     284,
     285,
     5,
-    60,
+    61,
     0,
     0,
     285,
@@ -25640,103 +25664,91 @@ class HaloLexer extends Lexer {
     0,
     0,
     286,
+    78,
+    1,
+    0,
+    0,
+    0,
+    287,
+    288,
+    5,
+    33,
+    0,
+    0,
+    288,
+    289,
+    5,
+    61,
+    0,
+    0,
+    289,
+    80,
+    1,
+    0,
+    0,
+    0,
+    290,
+    291,
+    5,
+    62,
+    0,
+    0,
+    291,
+    292,
+    5,
+    61,
+    0,
+    0,
+    292,
     82,
     1,
     0,
     0,
     0,
-    287,
-    289,
-    7,
-    0,
-    0,
-    0,
-    288,
-    287,
-    1,
-    0,
-    0,
-    0,
-    289,
-    290,
-    1,
-    0,
-    0,
-    0,
-    290,
-    288,
-    1,
-    0,
-    0,
-    0,
-    290,
-    291,
-    1,
-    0,
-    0,
-    0,
-    291,
-    292,
-    1,
-    0,
-    0,
-    0,
-    292,
     293,
-    6,
-    41,
+    294,
+    5,
+    60,
     0,
     0,
-    293,
+    294,
+    295,
+    5,
+    61,
+    0,
+    0,
+    295,
     84,
     1,
     0,
     0,
     0,
-    294,
     296,
-    5,
-    13,
-    0,
-    0,
-    295,
-    294,
-    1,
-    0,
-    0,
-    0,
-    295,
-    296,
-    1,
-    0,
-    0,
-    0,
-    296,
-    297,
-    1,
+    298,
+    7,
     0,
     0,
     0,
     297,
-    299,
-    5,
-    10,
+    296,
+    1,
+    0,
     0,
     0,
     298,
-    295,
+    299,
+    1,
+    0,
+    0,
+    0,
+    299,
+    297,
     1,
     0,
     0,
     0,
     299,
     300,
-    1,
-    0,
-    0,
-    0,
-    300,
-    298,
     1,
     0,
     0,
@@ -25749,60 +25761,66 @@ class HaloLexer extends Lexer {
     0,
     301,
     302,
-    1,
-    0,
-    0,
-    0,
-    302,
-    303,
     6,
     42,
     0,
     0,
-    303,
+    302,
     86,
+    1,
+    0,
+    0,
+    0,
+    303,
+    305,
+    5,
+    13,
+    0,
+    0,
+    304,
+    303,
     1,
     0,
     0,
     0,
     304,
     305,
-    5,
-    47,
+    1,
+    0,
     0,
     0,
     305,
     306,
-    5,
-    47,
+    1,
+    0,
     0,
     0,
     306,
-    310,
-    1,
-    0,
+    308,
+    5,
+    10,
     0,
     0,
     307,
-    309,
-    8,
+    304,
     1,
     0,
     0,
+    0,
     308,
+    309,
+    1,
+    0,
+    0,
+    0,
+    309,
     307,
     1,
     0,
     0,
     0,
     309,
-    312,
-    1,
-    0,
-    0,
-    0,
     310,
-    308,
     1,
     0,
     0,
@@ -25814,66 +25832,66 @@ class HaloLexer extends Lexer {
     0,
     0,
     311,
-    313,
-    1,
-    0,
-    0,
-    0,
     312,
-    310,
-    1,
-    0,
-    0,
-    0,
-    313,
-    314,
     6,
     43,
     0,
     0,
-    314,
+    312,
     88,
     1,
     0,
     0,
     0,
+    313,
+    314,
+    5,
+    47,
+    0,
+    0,
+    314,
     315,
-    316,
     5,
     47,
     0,
     0,
+    315,
+    319,
+    1,
+    0,
+    0,
+    0,
     316,
-    317,
-    5,
-    42,
+    318,
+    8,
+    1,
     0,
     0,
     317,
-    321,
+    316,
     1,
     0,
     0,
     0,
     318,
-    320,
-    9,
+    321,
+    1,
     0,
     0,
     0,
     319,
-    318,
+    317,
+    1,
+    0,
+    0,
+    0,
+    319,
+    320,
     1,
     0,
     0,
     0,
     320,
-    323,
-    1,
-    0,
-    0,
-    0,
-    321,
     322,
     1,
     0,
@@ -25886,67 +25904,73 @@ class HaloLexer extends Lexer {
     0,
     0,
     322,
-    324,
-    1,
-    0,
-    0,
-    0,
     323,
-    321,
-    1,
-    0,
-    0,
-    0,
-    324,
-    325,
-    5,
-    42,
-    0,
-    0,
-    325,
-    326,
-    5,
-    47,
-    0,
-    0,
-    326,
-    327,
-    1,
-    0,
-    0,
-    0,
-    327,
-    328,
     6,
     44,
     0,
     0,
-    328,
+    323,
     90,
     1,
     0,
     0,
     0,
+    324,
+    325,
+    5,
+    47,
+    0,
+    0,
+    325,
+    326,
+    5,
+    42,
+    0,
+    0,
+    326,
+    330,
+    1,
+    0,
+    0,
+    0,
+    327,
     329,
-    330,
-    5,
-    124,
+    9,
+    0,
+    0,
+    0,
+    328,
+    327,
+    1,
+    0,
+    0,
+    0,
+    329,
+    332,
+    1,
+    0,
     0,
     0,
     330,
     331,
-    5,
-    60,
+    1,
+    0,
+    0,
+    0,
+    330,
+    328,
+    1,
+    0,
     0,
     0,
     331,
-    332,
-    5,
-    62,
+    333,
+    1,
     0,
     0,
+    0,
     332,
-    92,
+    330,
     1,
     0,
     0,
@@ -25954,53 +25978,53 @@ class HaloLexer extends Lexer {
     333,
     334,
     5,
-    124,
+    42,
     0,
     0,
     334,
     335,
     5,
-    42,
+    47,
     0,
     0,
     335,
-    94,
+    336,
     1,
     0,
     0,
     0,
     336,
     337,
-    5,
-    124,
+    6,
+    45,
     0,
     0,
     337,
-    338,
-    5,
-    33,
-    0,
-    0,
-    338,
-    96,
+    92,
     1,
     0,
+    0,
+    0,
+    338,
+    339,
+    5,
+    124,
     0,
     0,
     339,
     340,
     5,
-    124,
+    60,
     0,
     0,
     340,
     341,
     5,
-    63,
+    62,
     0,
     0,
     341,
-    98,
+    94,
     1,
     0,
     0,
@@ -26008,17 +26032,17 @@ class HaloLexer extends Lexer {
     342,
     343,
     5,
-    126,
+    124,
     0,
     0,
     343,
     344,
     5,
-    62,
+    42,
     0,
     0,
     344,
-    100,
+    96,
     1,
     0,
     0,
@@ -26032,364 +26056,346 @@ class HaloLexer extends Lexer {
     346,
     347,
     5,
-    62,
+    33,
     0,
     0,
     347,
-    102,
+    98,
     1,
     0,
     0,
     0,
     348,
-    350,
+    349,
     5,
     124,
     0,
     0,
     349,
-    351,
-    8,
-    2,
+    350,
+    5,
+    63,
     0,
     0,
     350,
-    349,
-    1,
-    0,
-    0,
-    0,
-    350,
-    351,
+    100,
     1,
     0,
     0,
     0,
     351,
+    352,
+    5,
+    126,
+    0,
+    0,
+    352,
+    353,
+    5,
+    62,
+    0,
+    0,
+    353,
+    102,
+    1,
+    0,
+    0,
+    0,
+    354,
+    355,
+    5,
+    124,
+    0,
+    0,
+    355,
+    356,
+    5,
+    62,
+    0,
+    0,
+    356,
     104,
     1,
     0,
     0,
     0,
-    352,
-    353,
-    5,
-    116,
-    0,
-    0,
-    353,
-    354,
-    5,
-    114,
-    0,
-    0,
-    354,
-    355,
-    5,
-    117,
-    0,
-    0,
-    355,
-    362,
-    5,
-    101,
-    0,
-    0,
-    356,
     357,
+    359,
     5,
-    102,
-    0,
-    0,
-    357,
-    358,
-    5,
-    97,
+    124,
     0,
     0,
     358,
-    359,
-    5,
-    108,
-    0,
-    0,
-    359,
     360,
-    5,
-    115,
+    8,
+    2,
     0,
     0,
-    360,
-    362,
-    5,
-    101,
-    0,
-    0,
-    361,
-    352,
+    359,
+    358,
     1,
     0,
     0,
     0,
-    361,
-    356,
+    359,
+    360,
     1,
     0,
     0,
     0,
-    362,
+    360,
     106,
     1,
     0,
     0,
     0,
+    361,
+    362,
+    5,
+    116,
+    0,
+    0,
+    362,
+    363,
+    5,
+    114,
+    0,
+    0,
     363,
     364,
-    5,
-    110,
-    0,
-    0,
-    364,
-    365,
     5,
     117,
     0,
     0,
+    364,
+    371,
+    5,
+    101,
+    0,
+    0,
     365,
     366,
     5,
-    108,
+    102,
     0,
     0,
     366,
     367,
     5,
-    108,
+    97,
     0,
     0,
     367,
-    108,
-    1,
-    0,
-    0,
-    0,
     368,
-    370,
-    7,
-    3,
-    0,
-    0,
-    369,
-    368,
-    1,
-    0,
-    0,
-    0,
-    370,
-    371,
-    1,
-    0,
-    0,
-    0,
-    371,
-    369,
-    1,
-    0,
-    0,
-    0,
-    371,
-    372,
-    1,
-    0,
-    0,
-    0,
-    372,
-    376,
-    1,
-    0,
-    0,
-    0,
-    373,
-    374,
     5,
-    109,
+    108,
     0,
     0,
-    374,
-    377,
+    368,
+    369,
     5,
     115,
     0,
     0,
-    375,
-    377,
-    7,
-    4,
+    369,
+    371,
+    5,
+    101,
     0,
     0,
-    376,
+    370,
+    361,
+    1,
+    0,
+    0,
+    0,
+    370,
+    365,
+    1,
+    0,
+    0,
+    0,
+    371,
+    108,
+    1,
+    0,
+    0,
+    0,
+    372,
     373,
-    1,
+    5,
+    110,
     0,
+    0,
+    373,
+    374,
+    5,
+    117,
+    0,
+    0,
+    374,
+    375,
+    5,
+    108,
+    0,
+    0,
+    375,
+    376,
+    5,
+    108,
     0,
     0,
     376,
-    375,
-    1,
-    0,
-    0,
-    0,
-    377,
     110,
     1,
     0,
     0,
     0,
-    378,
-    380,
-    5,
-    45,
-    0,
-    0,
+    377,
     379,
-    378,
-    1,
-    0,
-    0,
-    0,
-    379,
-    380,
-    1,
-    0,
-    0,
-    0,
-    380,
-    382,
-    1,
-    0,
-    0,
-    0,
-    381,
-    383,
     7,
     3,
     0,
     0,
-    382,
+    378,
+    377,
+    1,
+    0,
+    0,
+    0,
+    379,
+    380,
+    1,
+    0,
+    0,
+    0,
+    380,
+    378,
+    1,
+    0,
+    0,
+    0,
+    380,
     381,
     1,
     0,
     0,
     0,
-    383,
-    384,
+    381,
+    385,
     1,
     0,
     0,
     0,
+    382,
+    383,
+    5,
+    109,
+    0,
+    0,
+    383,
+    386,
+    5,
+    115,
+    0,
+    0,
     384,
+    386,
+    7,
+    4,
+    0,
+    0,
+    385,
     382,
     1,
     0,
     0,
     0,
+    385,
     384,
-    385,
-    1,
-    0,
-    0,
-    0,
-    385,
-    392,
     1,
     0,
     0,
     0,
     386,
-    388,
-    5,
-    46,
-    0,
-    0,
-    387,
-    389,
-    7,
-    3,
-    0,
-    0,
-    388,
-    387,
-    1,
-    0,
-    0,
-    0,
-    389,
-    390,
-    1,
-    0,
-    0,
-    0,
-    390,
-    388,
-    1,
-    0,
-    0,
-    0,
-    390,
-    391,
-    1,
-    0,
-    0,
-    0,
-    391,
-    393,
-    1,
-    0,
-    0,
-    0,
-    392,
-    386,
-    1,
-    0,
-    0,
-    0,
-    392,
-    393,
-    1,
-    0,
-    0,
-    0,
-    393,
     112,
     1,
     0,
     0,
     0,
-    394,
-    398,
-    7,
+    387,
+    389,
     5,
+    45,
+    0,
+    0,
+    388,
+    387,
+    1,
+    0,
+    0,
+    0,
+    388,
+    389,
+    1,
+    0,
+    0,
+    0,
+    389,
+    391,
+    1,
+    0,
+    0,
+    0,
+    390,
+    392,
+    7,
+    3,
+    0,
+    0,
+    391,
+    390,
+    1,
+    0,
+    0,
+    0,
+    392,
+    393,
+    1,
+    0,
+    0,
+    0,
+    393,
+    391,
+    1,
+    0,
+    0,
+    0,
+    393,
+    394,
+    1,
+    0,
+    0,
+    0,
+    394,
+    401,
+    1,
+    0,
     0,
     0,
     395,
     397,
-    7,
-    6,
+    5,
+    46,
     0,
     0,
     396,
-    395,
-    1,
-    0,
+    398,
+    7,
+    3,
     0,
     0,
     397,
-    400,
-    1,
-    0,
-    0,
-    0,
-    398,
     396,
     1,
     0,
@@ -26402,414 +26408,486 @@ class HaloLexer extends Lexer {
     0,
     0,
     399,
-    407,
+    397,
+    1,
+    0,
+    0,
+    0,
+    399,
+    400,
     1,
     0,
     0,
     0,
     400,
-    398,
-    1,
-    0,
-    0,
-    0,
-    401,
-    403,
-    7,
-    7,
-    0,
-    0,
-    402,
-    404,
-    7,
-    6,
-    0,
-    0,
-    403,
     402,
     1,
     0,
     0,
     0,
-    404,
-    405,
-    1,
-    0,
-    0,
-    0,
-    405,
-    403,
-    1,
-    0,
-    0,
-    0,
-    405,
-    406,
-    1,
-    0,
-    0,
-    0,
-    406,
-    408,
-    1,
-    0,
-    0,
-    0,
-    407,
     401,
+    395,
     1,
     0,
     0,
     0,
-    408,
-    409,
+    401,
+    402,
     1,
     0,
     0,
     0,
-    409,
-    407,
-    1,
-    0,
-    0,
-    0,
-    409,
-    410,
-    1,
-    0,
-    0,
-    0,
-    410,
+    402,
     114,
     1,
     0,
     0,
     0,
-    411,
-    415,
+    403,
+    407,
     7,
     5,
     0,
     0,
-    412,
-    414,
+    404,
+    406,
     7,
-    8,
+    6,
+    0,
+    0,
+    405,
+    404,
+    1,
+    0,
+    0,
+    0,
+    406,
+    409,
+    1,
+    0,
+    0,
+    0,
+    407,
+    405,
+    1,
+    0,
+    0,
+    0,
+    407,
+    408,
+    1,
+    0,
+    0,
+    0,
+    408,
+    416,
+    1,
+    0,
+    0,
+    0,
+    409,
+    407,
+    1,
+    0,
+    0,
+    0,
+    410,
+    412,
+    7,
+    7,
+    0,
+    0,
+    411,
+    413,
+    7,
+    6,
+    0,
+    0,
+    412,
+    411,
+    1,
+    0,
     0,
     0,
     413,
+    414,
+    1,
+    0,
+    0,
+    0,
+    414,
     412,
     1,
     0,
     0,
     0,
     414,
+    415,
+    1,
+    0,
+    0,
+    0,
+    415,
     417,
     1,
     0,
     0,
     0,
-    415,
-    413,
-    1,
-    0,
-    0,
-    0,
-    415,
     416,
-    1,
-    0,
-    0,
-    0,
-    416,
-    116,
+    410,
     1,
     0,
     0,
     0,
     417,
-    415,
+    418,
+    1,
+    0,
+    0,
+    0,
+    418,
+    416,
     1,
     0,
     0,
     0,
     418,
     419,
-    5,
-    34,
+    1,
+    0,
     0,
     0,
     419,
-    420,
-    5,
-    34,
-    0,
-    0,
-    420,
-    421,
-    5,
-    34,
-    0,
-    0,
-    421,
-    425,
+    116,
     1,
     0,
     0,
     0,
-    422,
+    420,
     424,
-    9,
+    7,
+    5,
+    0,
+    0,
+    421,
+    423,
+    7,
+    8,
+    0,
+    0,
+    422,
+    421,
+    1,
     0,
     0,
     0,
     423,
-    422,
-    1,
-    0,
-    0,
-    0,
-    424,
-    427,
-    1,
-    0,
-    0,
-    0,
-    425,
     426,
     1,
     0,
     0,
     0,
-    425,
-    423,
+    424,
+    422,
     1,
     0,
     0,
     0,
-    426,
-    428,
-    1,
-    0,
-    0,
-    0,
-    427,
+    424,
     425,
     1,
     0,
     0,
     0,
-    428,
-    429,
-    5,
-    34,
-    0,
-    0,
-    429,
-    430,
-    5,
-    34,
-    0,
-    0,
-    430,
-    431,
-    5,
-    34,
-    0,
-    0,
-    431,
+    425,
     118,
     1,
     0,
     0,
     0,
+    426,
+    424,
+    1,
+    0,
+    0,
+    0,
+    427,
+    428,
+    5,
+    34,
+    0,
+    0,
+    428,
+    429,
+    5,
+    34,
+    0,
+    0,
+    429,
+    430,
+    5,
+    34,
+    0,
+    0,
+    430,
+    434,
+    1,
+    0,
+    0,
+    0,
+    431,
+    433,
+    9,
+    0,
+    0,
+    0,
     432,
+    431,
+    1,
+    0,
+    0,
+    0,
+    433,
+    436,
+    1,
+    0,
+    0,
+    0,
+    434,
+    435,
+    1,
+    0,
+    0,
+    0,
+    434,
+    432,
+    1,
+    0,
+    0,
+    0,
+    435,
+    437,
+    1,
+    0,
+    0,
+    0,
+    436,
+    434,
+    1,
+    0,
+    0,
+    0,
+    437,
     438,
     5,
     34,
     0,
     0,
-    433,
-    437,
-    8,
-    9,
-    0,
-    0,
-    434,
-    435,
+    438,
+    439,
     5,
-    92,
-    0,
-    0,
-    435,
-    437,
-    9,
-    0,
-    0,
-    0,
-    436,
-    433,
-    1,
-    0,
-    0,
-    0,
-    436,
-    434,
-    1,
-    0,
-    0,
-    0,
-    437,
-    440,
-    1,
-    0,
-    0,
-    0,
-    438,
-    436,
-    1,
-    0,
-    0,
-    0,
-    438,
-    439,
-    1,
-    0,
+    34,
     0,
     0,
     439,
-    441,
-    1,
-    0,
+    440,
+    5,
+    34,
     0,
     0,
     440,
-    438,
+    120,
     1,
     0,
     0,
     0,
     441,
-    453,
+    447,
     5,
     34,
     0,
     0,
     442,
+    446,
+    8,
+    9,
+    0,
+    0,
+    443,
+    444,
+    5,
+    92,
+    0,
+    0,
+    444,
+    446,
+    9,
+    0,
+    0,
+    0,
+    445,
+    442,
+    1,
+    0,
+    0,
+    0,
+    445,
+    443,
+    1,
+    0,
+    0,
+    0,
+    446,
+    449,
+    1,
+    0,
+    0,
+    0,
+    447,
+    445,
+    1,
+    0,
+    0,
+    0,
+    447,
     448,
+    1,
+    0,
+    0,
+    0,
+    448,
+    450,
+    1,
+    0,
+    0,
+    0,
+    449,
+    447,
+    1,
+    0,
+    0,
+    0,
+    450,
+    462,
+    5,
+    34,
+    0,
+    0,
+    451,
+    457,
     5,
     39,
     0,
     0,
-    443,
-    447,
+    452,
+    456,
     8,
     10,
     0,
     0,
-    444,
-    445,
+    453,
+    454,
     5,
     92,
     0,
     0,
-    445,
-    447,
+    454,
+    456,
     9,
     0,
     0,
     0,
-    446,
-    443,
+    455,
+    452,
     1,
     0,
     0,
     0,
-    446,
-    444,
-    1,
-    0,
-    0,
-    0,
-    447,
-    450,
-    1,
-    0,
-    0,
-    0,
-    448,
-    446,
-    1,
-    0,
-    0,
-    0,
-    448,
-    449,
-    1,
-    0,
-    0,
-    0,
-    449,
-    451,
-    1,
-    0,
-    0,
-    0,
-    450,
-    448,
-    1,
-    0,
-    0,
-    0,
-    451,
+    455,
     453,
+    1,
+    0,
+    0,
+    0,
+    456,
+    459,
+    1,
+    0,
+    0,
+    0,
+    457,
+    455,
+    1,
+    0,
+    0,
+    0,
+    457,
+    458,
+    1,
+    0,
+    0,
+    0,
+    458,
+    460,
+    1,
+    0,
+    0,
+    0,
+    459,
+    457,
+    1,
+    0,
+    0,
+    0,
+    460,
+    462,
     5,
     39,
     0,
     0,
-    452,
-    432,
+    461,
+    441,
     1,
     0,
     0,
     0,
-    452,
-    442,
+    461,
+    451,
     1,
     0,
     0,
     0,
-    453,
-    120,
+    462,
+    122,
     1,
     0,
     0,
     0,
     24,
     0,
-    290,
-    295,
-    300,
-    310,
-    321,
-    350,
-    361,
-    371,
-    376,
-    379,
-    384,
-    390,
-    392,
-    398,
-    405,
-    409,
-    415,
-    425,
-    436,
-    438,
-    446,
-    448,
-    452,
+    299,
+    304,
+    309,
+    319,
+    330,
+    359,
+    370,
+    380,
+    385,
+    388,
+    393,
+    399,
+    401,
+    407,
+    414,
+    418,
+    424,
+    434,
+    445,
+    447,
+    455,
+    457,
+    461,
     1,
     6,
     0,
@@ -26872,25 +26950,26 @@ class HaloParser extends Parser {
   static T__38 = 39;
   static T__39 = 40;
   static T__40 = 41;
-  static WS = 42;
-  static NL = 43;
-  static LINE_COMMENT = 44;
-  static BLOCK_COMMENT = 45;
-  static LOOP = 46;
-  static FANOUT = 47;
-  static INTERRUPT = 48;
-  static GATE = 49;
-  static LISTEN = 50;
-  static PIPE = 51;
-  static BAD_OP = 52;
-  static BOOL = 53;
-  static NULL = 54;
-  static DURATION = 55;
-  static NUMBER = 56;
-  static MODEL_REF = 57;
-  static IDENTIFIER = 58;
-  static TRIPLE_STRING = 59;
-  static STRING = 60;
+  static T__41 = 42;
+  static WS = 43;
+  static NL = 44;
+  static LINE_COMMENT = 45;
+  static BLOCK_COMMENT = 46;
+  static LOOP = 47;
+  static FANOUT = 48;
+  static INTERRUPT = 49;
+  static GATE = 50;
+  static LISTEN = 51;
+  static PIPE = 52;
+  static BAD_OP = 53;
+  static BOOL = 54;
+  static NULL = 55;
+  static DURATION = 56;
+  static NUMBER = 57;
+  static MODEL_REF = 58;
+  static IDENTIFIER = 59;
+  static TRIPLE_STRING = 60;
+  static STRING = 61;
   static RULE_program = 0;
   static RULE_declaration = 1;
   static RULE_name = 2;
@@ -26919,24 +26998,25 @@ class HaloParser extends Parser {
   static RULE_pipelineOp = 25;
   static RULE_loopCondition = 26;
   static RULE_binding = 27;
-  static RULE_branchArm = 28;
-  static RULE_fanoutItem = 29;
-  static RULE_callExpr = 30;
-  static RULE_callArgs = 31;
-  static RULE_callArg = 32;
-  static RULE_callValue = 33;
-  static RULE_listValue = 34;
-  static RULE_value = 35;
-  static RULE_literal = 36;
-  static RULE_expression = 37;
-  static RULE_contextRef = 38;
-  static RULE_condExpr = 39;
-  static RULE_orExpr = 40;
-  static RULE_andExpr = 41;
-  static RULE_notExpr = 42;
-  static RULE_comparison = 43;
-  static RULE_compOp = 44;
-  static RULE_operand = 45;
+  static RULE_scopeClause = 28;
+  static RULE_branchArm = 29;
+  static RULE_fanoutItem = 30;
+  static RULE_callExpr = 31;
+  static RULE_callArgs = 32;
+  static RULE_callArg = 33;
+  static RULE_callValue = 34;
+  static RULE_listValue = 35;
+  static RULE_value = 36;
+  static RULE_literal = 37;
+  static RULE_expression = 38;
+  static RULE_contextRef = 39;
+  static RULE_condExpr = 40;
+  static RULE_orExpr = 41;
+  static RULE_andExpr = 42;
+  static RULE_notExpr = 43;
+  static RULE_comparison = 44;
+  static RULE_compOp = 45;
+  static RULE_operand = 46;
   static literalNames = [
     null,
     "'policy'",
@@ -26958,6 +27038,7 @@ class HaloParser extends Parser {
     "'else'",
     "'use'",
     "'with'",
+    "'within'",
     "'.'",
     "'{'",
     "','",
@@ -26995,6 +27076,7 @@ class HaloParser extends Parser {
     "'null'"
   ];
   static symbolicNames = [
+    null,
     null,
     null,
     null,
@@ -27086,6 +27168,7 @@ class HaloParser extends Parser {
     "pipelineOp",
     "loopCondition",
     "binding",
+    "scopeClause",
     "branchArm",
     "fanoutItem",
     "callExpr",
@@ -27134,21 +27217,21 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 95;
+        this.state = 97;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while ((_la & ~31) === 0 && (1 << _la & 1074004094) !== 0) {
+        while ((_la & ~31) === 0 && (1 << _la & 2147745918) !== 0) {
           {
             {
-              this.state = 92;
+              this.state = 94;
               this.declaration();
             }
           }
-          this.state = 97;
+          this.state = 99;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
-        this.state = 98;
+        this.state = 100;
         this.match(HaloParser.EOF);
       }
     } catch (re) {
@@ -27167,55 +27250,55 @@ class HaloParser extends Parser {
     let localContext = new DeclarationContext(this.context, this.state);
     this.enterRule(localContext, 2, HaloParser.RULE_declaration);
     try {
-      this.state = 107;
+      this.state = 109;
       this.errorHandler.sync(this);
       switch (this.interpreter.adaptivePredict(this.tokenStream, 1, this.context)) {
         case 1:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 100;
+            this.state = 102;
             this.useDecl();
           }
           break;
         case 2:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 101;
+            this.state = 103;
             this.policyDecl();
           }
           break;
         case 3:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 102;
+            this.state = 104;
             this.toolDecl();
           }
           break;
         case 4:
           this.enterOuterAlt(localContext, 4);
           {
-            this.state = 103;
+            this.state = 105;
             this.storeDecl();
           }
           break;
         case 5:
           this.enterOuterAlt(localContext, 5);
           {
-            this.state = 104;
+            this.state = 106;
             this.schemaDecl();
           }
           break;
         case 6:
           this.enterOuterAlt(localContext, 6);
           {
-            this.state = 105;
+            this.state = 107;
             this.agentDecl();
           }
           break;
         case 7:
           this.enterOuterAlt(localContext, 7);
           {
-            this.state = 106;
+            this.state = 108;
             this.pipelineDecl();
           }
           break;
@@ -27239,9 +27322,9 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 109;
+        this.state = 111;
         _la = this.tokenStream.LA(1);
-        if (!((_la & ~31) === 0 && (1 << _la & 1048574) !== 0 || _la === 58)) {
+        if (!((_la & ~31) === 0 && (1 << _la & 2097150) !== 0 || _la === 59)) {
           this.errorHandler.recoverInline(this);
         } else {
           this.errorHandler.reportMatch(this);
@@ -27267,21 +27350,21 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 111;
+        this.state = 113;
         this.match(HaloParser.IDENTIFIER);
-        this.state = 116;
+        this.state = 118;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 20) {
+        while (_la === 21) {
           {
             {
-              this.state = 112;
-              this.match(HaloParser.T__19);
-              this.state = 113;
+              this.state = 114;
+              this.match(HaloParser.T__20);
+              this.state = 115;
               this.pathPart();
             }
           }
-          this.state = 118;
+          this.state = 120;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -27302,7 +27385,7 @@ class HaloParser extends Parser {
     let localContext = new PathPartContext(this.context, this.state);
     this.enterRule(localContext, 8, HaloParser.RULE_pathPart);
     try {
-      this.state = 121;
+      this.state = 123;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.T__0:
@@ -27324,17 +27407,18 @@ class HaloParser extends Parser {
         case HaloParser.T__16:
         case HaloParser.T__17:
         case HaloParser.T__18:
+        case HaloParser.T__19:
         case HaloParser.IDENTIFIER:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 119;
+            this.state = 121;
             this.name();
           }
           break;
         case HaloParser.NUMBER:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 120;
+            this.state = 122;
             this.match(HaloParser.NUMBER);
           }
           break;
@@ -27361,99 +27445,99 @@ class HaloParser extends Parser {
       let alternative;
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 123;
+        this.state = 125;
         this.match(HaloParser.T__17);
-        this.state = 124;
+        this.state = 126;
         this.match(HaloParser.STRING);
-        this.state = 140;
+        this.state = 142;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 21) {
+        if (_la === 22) {
           {
-            this.state = 125;
-            this.match(HaloParser.T__20);
-            this.state = 137;
+            this.state = 127;
+            this.match(HaloParser.T__21);
+            this.state = 139;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 58) {
+            if (_la === 59) {
               {
-                this.state = 126;
+                this.state = 128;
                 this.useItem();
-                this.state = 131;
+                this.state = 133;
                 this.errorHandler.sync(this);
                 alternative = this.interpreter.adaptivePredict(this.tokenStream, 4, this.context);
                 while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
                   if (alternative === 1) {
                     {
                       {
-                        this.state = 127;
-                        this.match(HaloParser.T__21);
-                        this.state = 128;
+                        this.state = 129;
+                        this.match(HaloParser.T__22);
+                        this.state = 130;
                         this.useItem();
                       }
                     }
                   }
-                  this.state = 133;
+                  this.state = 135;
                   this.errorHandler.sync(this);
                   alternative = this.interpreter.adaptivePredict(this.tokenStream, 4, this.context);
                 }
-                this.state = 135;
+                this.state = 137;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                   {
-                    this.state = 134;
-                    this.match(HaloParser.T__21);
+                    this.state = 136;
+                    this.match(HaloParser.T__22);
                   }
                 }
               }
             }
-            this.state = 139;
-            this.match(HaloParser.T__22);
+            this.state = 141;
+            this.match(HaloParser.T__23);
           }
         }
-        this.state = 158;
+        this.state = 160;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
         if (_la === 19) {
           {
-            this.state = 142;
-            this.match(HaloParser.T__18);
-            this.state = 143;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 144;
-            this.match(HaloParser.T__23);
+            this.match(HaloParser.T__18);
             this.state = 145;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 146;
+            this.match(HaloParser.T__24);
+            this.state = 147;
             this.modelBinding();
-            this.state = 150;
+            this.state = 152;
             this.errorHandler.sync(this);
             alternative = this.interpreter.adaptivePredict(this.tokenStream, 8, this.context);
             while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
               if (alternative === 1) {
                 {
                   {
-                    this.state = 146;
-                    this.match(HaloParser.T__21);
-                    this.state = 147;
+                    this.state = 148;
+                    this.match(HaloParser.T__22);
+                    this.state = 149;
                     this.modelBinding();
                   }
                 }
               }
-              this.state = 152;
+              this.state = 154;
               this.errorHandler.sync(this);
               alternative = this.interpreter.adaptivePredict(this.tokenStream, 8, this.context);
             }
-            this.state = 154;
+            this.state = 156;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
               {
-                this.state = 153;
-                this.match(HaloParser.T__21);
+                this.state = 155;
+                this.match(HaloParser.T__22);
               }
             }
-            this.state = 156;
-            this.match(HaloParser.T__24);
+            this.state = 158;
+            this.match(HaloParser.T__25);
           }
         }
       }
@@ -27476,16 +27560,16 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 160;
+        this.state = 162;
         this.match(HaloParser.IDENTIFIER);
-        this.state = 163;
+        this.state = 165;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
         if (_la === 14) {
           {
-            this.state = 161;
+            this.state = 163;
             this.match(HaloParser.T__13);
-            this.state = 162;
+            this.state = 164;
             this.match(HaloParser.IDENTIFIER);
           }
         }
@@ -27508,11 +27592,11 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 165;
-        this.name();
-        this.state = 166;
-        this.match(HaloParser.T__25);
         this.state = 167;
+        this.name();
+        this.state = 168;
+        this.match(HaloParser.T__26);
+        this.state = 169;
         this.modelRef();
       }
     } catch (re) {
@@ -27534,27 +27618,27 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 169;
-        this.match(HaloParser.T__0);
-        this.state = 170;
-        this.match(HaloParser.IDENTIFIER);
         this.state = 171;
-        this.match(HaloParser.T__25);
+        this.match(HaloParser.T__0);
         this.state = 172;
+        this.match(HaloParser.IDENTIFIER);
+        this.state = 173;
+        this.match(HaloParser.T__26);
+        this.state = 174;
         this.policyRule();
-        this.state = 177;
+        this.state = 179;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 27) {
+        while (_la === 28) {
           {
             {
-              this.state = 173;
-              this.match(HaloParser.T__26);
-              this.state = 174;
+              this.state = 175;
+              this.match(HaloParser.T__27);
+              this.state = 176;
               this.policyRule();
             }
           }
-          this.state = 179;
+          this.state = 181;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -27578,21 +27662,21 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 180;
+        this.state = 182;
         this.match(HaloParser.IDENTIFIER);
-        this.state = 181;
-        this.match(HaloParser.T__23);
         this.state = 183;
+        this.match(HaloParser.T__24);
+        this.state = 185;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if ((_la & ~31) === 0 && (1 << _la & 269484030) !== 0 || (_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+        if ((_la & ~31) === 0 && (1 << _la & 538968062) !== 0 || (_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
           {
-            this.state = 182;
+            this.state = 184;
             this.callArgs();
           }
         }
-        this.state = 185;
-        this.match(HaloParser.T__24);
+        this.state = 187;
+        this.match(HaloParser.T__25);
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -27613,40 +27697,40 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 187;
-        this.match(HaloParser.T__1);
-        this.state = 188;
-        this.match(HaloParser.IDENTIFIER);
         this.state = 189;
-        this.match(HaloParser.T__25);
+        this.match(HaloParser.T__1);
         this.state = 190;
         this.match(HaloParser.IDENTIFIER);
         this.state = 191;
-        this.match(HaloParser.T__23);
+        this.match(HaloParser.T__26);
+        this.state = 192;
+        this.match(HaloParser.IDENTIFIER);
         this.state = 193;
+        this.match(HaloParser.T__24);
+        this.state = 195;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if ((_la & ~31) === 0 && (1 << _la & 269484030) !== 0 || (_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+        if ((_la & ~31) === 0 && (1 << _la & 538968062) !== 0 || (_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
           {
-            this.state = 192;
+            this.state = 194;
             this.callArgs();
           }
         }
-        this.state = 195;
-        this.match(HaloParser.T__24);
-        this.state = 200;
+        this.state = 197;
+        this.match(HaloParser.T__25);
+        this.state = 202;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 27) {
+        while (_la === 28) {
           {
             {
-              this.state = 196;
-              this.match(HaloParser.T__26);
-              this.state = 197;
+              this.state = 198;
+              this.match(HaloParser.T__27);
+              this.state = 199;
               this.policyRule();
             }
           }
-          this.state = 202;
+          this.state = 204;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -27670,27 +27754,27 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 203;
-        this.match(HaloParser.T__2);
-        this.state = 204;
-        this.match(HaloParser.IDENTIFIER);
         this.state = 205;
-        this.match(HaloParser.T__25);
+        this.match(HaloParser.T__2);
         this.state = 206;
         this.match(HaloParser.IDENTIFIER);
         this.state = 207;
-        this.match(HaloParser.T__23);
+        this.match(HaloParser.T__26);
+        this.state = 208;
+        this.match(HaloParser.IDENTIFIER);
         this.state = 209;
+        this.match(HaloParser.T__24);
+        this.state = 211;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if ((_la & ~31) === 0 && (1 << _la & 269484030) !== 0 || (_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+        if ((_la & ~31) === 0 && (1 << _la & 538968062) !== 0 || (_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
           {
-            this.state = 208;
+            this.state = 210;
             this.callArgs();
           }
         }
-        this.state = 211;
-        this.match(HaloParser.T__24);
+        this.state = 213;
+        this.match(HaloParser.T__25);
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -27711,37 +27795,37 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 213;
-        this.match(HaloParser.T__3);
-        this.state = 214;
-        this.match(HaloParser.IDENTIFIER);
         this.state = 215;
-        this.match(HaloParser.T__20);
-        this.state = 222;
+        this.match(HaloParser.T__3);
+        this.state = 216;
+        this.match(HaloParser.IDENTIFIER);
+        this.state = 217;
+        this.match(HaloParser.T__21);
+        this.state = 224;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while ((_la & ~31) === 0 && (1 << _la & 1048574) !== 0 || _la === 58) {
+        while ((_la & ~31) === 0 && (1 << _la & 2097150) !== 0 || _la === 59) {
           {
             {
-              this.state = 216;
-              this.schemaField();
               this.state = 218;
+              this.schemaField();
+              this.state = 220;
               this.errorHandler.sync(this);
               _la = this.tokenStream.LA(1);
-              if (_la === 22) {
+              if (_la === 23) {
                 {
-                  this.state = 217;
-                  this.match(HaloParser.T__21);
+                  this.state = 219;
+                  this.match(HaloParser.T__22);
                 }
               }
             }
           }
-          this.state = 224;
+          this.state = 226;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
-        this.state = 225;
-        this.match(HaloParser.T__22);
+        this.state = 227;
+        this.match(HaloParser.T__23);
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -27761,11 +27845,11 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 227;
-        this.name();
-        this.state = 228;
-        this.match(HaloParser.T__25);
         this.state = 229;
+        this.name();
+        this.state = 230;
+        this.match(HaloParser.T__26);
+        this.state = 231;
         this.typeRef();
       }
     } catch (re) {
@@ -27788,68 +27872,68 @@ class HaloParser extends Parser {
       let alternative;
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 234;
+        this.state = 236;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 30) {
+        while (_la === 31) {
           {
             {
-              this.state = 231;
+              this.state = 233;
               this.directive();
             }
           }
-          this.state = 236;
+          this.state = 238;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
-        this.state = 237;
-        this.match(HaloParser.T__4);
-        this.state = 238;
-        this.match(HaloParser.IDENTIFIER);
         this.state = 239;
-        this.match(HaloParser.T__27);
+        this.match(HaloParser.T__4);
         this.state = 240;
+        this.match(HaloParser.IDENTIFIER);
+        this.state = 241;
+        this.match(HaloParser.T__28);
+        this.state = 242;
         this.modelRef();
-        this.state = 245;
+        this.state = 247;
         this.errorHandler.sync(this);
         alternative = this.interpreter.adaptivePredict(this.tokenStream, 20, this.context);
         while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
           if (alternative === 1) {
             {
               {
-                this.state = 241;
-                this.match(HaloParser.T__21);
-                this.state = 242;
+                this.state = 243;
+                this.match(HaloParser.T__22);
+                this.state = 244;
                 this.modelParam();
               }
             }
           }
-          this.state = 247;
+          this.state = 249;
           this.errorHandler.sync(this);
           alternative = this.interpreter.adaptivePredict(this.tokenStream, 20, this.context);
         }
-        this.state = 249;
+        this.state = 251;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 22) {
+        if (_la === 23) {
           {
-            this.state = 248;
-            this.match(HaloParser.T__21);
+            this.state = 250;
+            this.match(HaloParser.T__22);
           }
         }
-        this.state = 251;
-        this.match(HaloParser.T__28);
-        this.state = 255;
+        this.state = 253;
+        this.match(HaloParser.T__29);
+        this.state = 257;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
         while ((_la & ~31) === 0 && (1 << _la & 896) !== 0) {
           {
             {
-              this.state = 252;
+              this.state = 254;
               this.agentModifier();
             }
           }
-          this.state = 257;
+          this.state = 259;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -27870,27 +27954,27 @@ class HaloParser extends Parser {
     let localContext = new ModelRefContext(this.context, this.state);
     this.enterRule(localContext, 30, HaloParser.RULE_modelRef);
     try {
-      this.state = 261;
+      this.state = 263;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.MODEL_REF:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 258;
+            this.state = 260;
             this.match(HaloParser.MODEL_REF);
           }
           break;
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 259;
+            this.state = 261;
             this.match(HaloParser.STRING);
           }
           break;
         case HaloParser.IDENTIFIER:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 260;
+            this.state = 262;
             this.dottedId();
           }
           break;
@@ -27915,11 +27999,11 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 263;
-        this.name();
-        this.state = 264;
-        this.match(HaloParser.T__25);
         this.state = 265;
+        this.name();
+        this.state = 266;
+        this.match(HaloParser.T__26);
+        this.state = 267;
         this.value();
       }
     } catch (re) {
@@ -27939,30 +28023,30 @@ class HaloParser extends Parser {
     this.enterRule(localContext, 34, HaloParser.RULE_agentModifier);
     let _la;
     try {
-      this.state = 287;
+      this.state = 289;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.T__6:
           localContext = new EquipsModifierContext(localContext);
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 267;
+            this.state = 269;
             this.match(HaloParser.T__6);
-            this.state = 268;
+            this.state = 270;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 273;
+            this.state = 275;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 22) {
+            while (_la === 23) {
               {
                 {
-                  this.state = 269;
-                  this.match(HaloParser.T__21);
-                  this.state = 270;
+                  this.state = 271;
+                  this.match(HaloParser.T__22);
+                  this.state = 272;
                   this.match(HaloParser.IDENTIFIER);
                 }
               }
-              this.state = 275;
+              this.state = 277;
               this.errorHandler.sync(this);
               _la = this.tokenStream.LA(1);
             }
@@ -27972,23 +28056,23 @@ class HaloParser extends Parser {
           localContext = new RequiresModifierContext(localContext);
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 276;
+            this.state = 278;
             this.match(HaloParser.T__7);
-            this.state = 277;
+            this.state = 279;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 282;
+            this.state = 284;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 22) {
+            while (_la === 23) {
               {
                 {
-                  this.state = 278;
-                  this.match(HaloParser.T__21);
-                  this.state = 279;
+                  this.state = 280;
+                  this.match(HaloParser.T__22);
+                  this.state = 281;
                   this.match(HaloParser.IDENTIFIER);
                 }
               }
-              this.state = 284;
+              this.state = 286;
               this.errorHandler.sync(this);
               _la = this.tokenStream.LA(1);
             }
@@ -27998,11 +28082,11 @@ class HaloParser extends Parser {
           localContext = new SystemModifierContext(localContext);
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 285;
+            this.state = 287;
             this.match(HaloParser.T__8);
-            this.state = 286;
+            this.state = 288;
             _la = this.tokenStream.LA(1);
-            if (!(_la === 59 || _la === 60)) {
+            if (!(_la === 60 || _la === 61)) {
               this.errorHandler.recoverInline(this);
             } else {
               this.errorHandler.reportMatch(this);
@@ -28032,44 +28116,44 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 289;
-        this.match(HaloParser.T__29);
-        this.state = 290;
+        this.state = 291;
+        this.match(HaloParser.T__30);
+        this.state = 292;
         this.name();
-        this.state = 303;
+        this.state = 305;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 24) {
+        if (_la === 25) {
           {
-            this.state = 291;
-            this.match(HaloParser.T__23);
-            this.state = 300;
+            this.state = 293;
+            this.match(HaloParser.T__24);
+            this.state = 302;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if ((_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+            if ((_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
               {
-                this.state = 292;
+                this.state = 294;
                 this.directiveArg();
-                this.state = 297;
+                this.state = 299;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                while (_la === 22) {
+                while (_la === 23) {
                   {
                     {
-                      this.state = 293;
-                      this.match(HaloParser.T__21);
-                      this.state = 294;
+                      this.state = 295;
+                      this.match(HaloParser.T__22);
+                      this.state = 296;
                       this.directiveArg();
                     }
                   }
-                  this.state = 299;
+                  this.state = 301;
                   this.errorHandler.sync(this);
                   _la = this.tokenStream.LA(1);
                 }
               }
             }
-            this.state = 302;
-            this.match(HaloParser.T__24);
+            this.state = 304;
+            this.match(HaloParser.T__25);
           }
         }
       }
@@ -28089,7 +28173,7 @@ class HaloParser extends Parser {
     let localContext = new DirectiveArgContext(this.context, this.state);
     this.enterRule(localContext, 38, HaloParser.RULE_directiveArg);
     try {
-      this.state = 308;
+      this.state = 310;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.BOOL:
@@ -28100,21 +28184,21 @@ class HaloParser extends Parser {
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 305;
+            this.state = 307;
             this.literal();
           }
           break;
         case HaloParser.MODEL_REF:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 306;
+            this.state = 308;
             this.match(HaloParser.MODEL_REF);
           }
           break;
         case HaloParser.IDENTIFIER:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 307;
+            this.state = 309;
             this.dottedId();
           }
           break;
@@ -28140,51 +28224,51 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 313;
+        this.state = 315;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 30) {
+        while (_la === 31) {
           {
             {
-              this.state = 310;
+              this.state = 312;
               this.directive();
             }
           }
-          this.state = 315;
+          this.state = 317;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
-        this.state = 316;
-        this.match(HaloParser.T__5);
-        this.state = 317;
-        this.match(HaloParser.IDENTIFIER);
         this.state = 318;
-        this.match(HaloParser.T__23);
+        this.match(HaloParser.T__5);
+        this.state = 319;
+        this.match(HaloParser.IDENTIFIER);
         this.state = 320;
+        this.match(HaloParser.T__24);
+        this.state = 322;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 58) {
+        if (_la === 59) {
           {
-            this.state = 319;
+            this.state = 321;
             this.paramList();
           }
         }
-        this.state = 322;
-        this.match(HaloParser.T__24);
-        this.state = 325;
+        this.state = 324;
+        this.match(HaloParser.T__25);
+        this.state = 327;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 31) {
+        if (_la === 32) {
           {
-            this.state = 323;
-            this.match(HaloParser.T__30);
-            this.state = 324;
+            this.state = 325;
+            this.match(HaloParser.T__31);
+            this.state = 326;
             this.typeRef();
           }
         }
-        this.state = 327;
-        this.match(HaloParser.T__25);
-        this.state = 328;
+        this.state = 329;
+        this.match(HaloParser.T__26);
+        this.state = 330;
         this.pipeline();
       }
     } catch (re) {
@@ -28207,33 +28291,33 @@ class HaloParser extends Parser {
       let alternative;
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 330;
+        this.state = 332;
         this.param();
-        this.state = 335;
+        this.state = 337;
         this.errorHandler.sync(this);
         alternative = this.interpreter.adaptivePredict(this.tokenStream, 34, this.context);
         while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
           if (alternative === 1) {
             {
               {
-                this.state = 331;
-                this.match(HaloParser.T__21);
-                this.state = 332;
+                this.state = 333;
+                this.match(HaloParser.T__22);
+                this.state = 334;
                 this.param();
               }
             }
           }
-          this.state = 337;
+          this.state = 339;
           this.errorHandler.sync(this);
           alternative = this.interpreter.adaptivePredict(this.tokenStream, 34, this.context);
         }
-        this.state = 339;
+        this.state = 341;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 22) {
+        if (_la === 23) {
           {
-            this.state = 338;
-            this.match(HaloParser.T__21);
+            this.state = 340;
+            this.match(HaloParser.T__22);
           }
         }
       }
@@ -28255,11 +28339,11 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 341;
-        this.match(HaloParser.IDENTIFIER);
-        this.state = 342;
-        this.match(HaloParser.T__25);
         this.state = 343;
+        this.match(HaloParser.IDENTIFIER);
+        this.state = 344;
+        this.match(HaloParser.T__26);
+        this.state = 345;
         this.typeRef();
       }
     } catch (re) {
@@ -28281,35 +28365,35 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 345;
+        this.state = 347;
         this.dottedId();
-        this.state = 357;
+        this.state = 359;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 32) {
+        if (_la === 33) {
           {
-            this.state = 346;
-            this.match(HaloParser.T__31);
-            this.state = 347;
+            this.state = 348;
+            this.match(HaloParser.T__32);
+            this.state = 349;
             this.typeRef();
-            this.state = 352;
+            this.state = 354;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 22) {
+            while (_la === 23) {
               {
                 {
-                  this.state = 348;
-                  this.match(HaloParser.T__21);
-                  this.state = 349;
+                  this.state = 350;
+                  this.match(HaloParser.T__22);
+                  this.state = 351;
                   this.typeRef();
                 }
               }
-              this.state = 354;
+              this.state = 356;
               this.errorHandler.sync(this);
               _la = this.tokenStream.LA(1);
             }
-            this.state = 355;
-            this.match(HaloParser.T__32);
+            this.state = 357;
+            this.match(HaloParser.T__33);
           }
         }
       }
@@ -28330,7 +28414,7 @@ class HaloParser extends Parser {
     this.enterRule(localContext, 48, HaloParser.RULE_pipeline);
     let _la;
     try {
-      this.state = 371;
+      this.state = 373;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.T__9:
@@ -28343,19 +28427,19 @@ class HaloParser extends Parser {
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 359;
+            this.state = 361;
             this.expression();
-            this.state = 363;
+            this.state = 365;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while ((_la - 46 & ~31) === 0 && (1 << _la - 46 & 63) !== 0) {
+            while ((_la - 47 & ~31) === 0 && (1 << _la - 47 & 63) !== 0) {
               {
                 {
-                  this.state = 360;
+                  this.state = 362;
                   this.pipelineOp();
                 }
               }
-              this.state = 365;
+              this.state = 367;
               this.errorHandler.sync(this);
               _la = this.tokenStream.LA(1);
             }
@@ -28369,20 +28453,20 @@ class HaloParser extends Parser {
         case HaloParser.PIPE:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 367;
+            this.state = 369;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             do {
               {
                 {
-                  this.state = 366;
+                  this.state = 368;
                   this.pipelineOp();
                 }
               }
-              this.state = 369;
+              this.state = 371;
               this.errorHandler.sync(this);
               _la = this.tokenStream.LA(1);
-            } while ((_la - 46 & ~31) === 0 && (1 << _la - 46 & 63) !== 0);
+            } while ((_la - 47 & ~31) === 0 && (1 << _la - 47 & 63) !== 0);
           }
           break;
         default:
@@ -28406,23 +28490,32 @@ class HaloParser extends Parser {
     let _la;
     try {
       let alternative;
-      this.state = 467;
+      this.state = 475;
       this.errorHandler.sync(this);
-      switch (this.interpreter.adaptivePredict(this.tokenStream, 56, this.context)) {
+      switch (this.interpreter.adaptivePredict(this.tokenStream, 58, this.context)) {
         case 1:
           localContext = new PipeOpContext(localContext);
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 373;
+            this.state = 375;
             this.match(HaloParser.PIPE);
-            this.state = 374;
-            this.callExpr();
             this.state = 376;
+            this.callExpr();
+            this.state = 378;
+            this.errorHandler.sync(this);
+            _la = this.tokenStream.LA(1);
+            if (_la === 20) {
+              {
+                this.state = 377;
+                this.scopeClause();
+              }
+            }
+            this.state = 381;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 375;
+                this.state = 380;
                 this.binding();
               }
             }
@@ -28432,21 +28525,21 @@ class HaloParser extends Parser {
           localContext = new GateOpContext(localContext);
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 378;
-            this.match(HaloParser.GATE);
-            this.state = 379;
-            this.match(HaloParser.T__23);
-            this.state = 380;
-            this.condExpr();
-            this.state = 381;
-            this.match(HaloParser.T__24);
             this.state = 383;
+            this.match(HaloParser.GATE);
+            this.state = 384;
+            this.match(HaloParser.T__24);
+            this.state = 385;
+            this.condExpr();
+            this.state = 386;
+            this.match(HaloParser.T__25);
+            this.state = 388;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 34) {
+            if (_la === 35) {
               {
-                this.state = 382;
-                this.match(HaloParser.T__33);
+                this.state = 387;
+                this.match(HaloParser.T__34);
               }
             }
           }
@@ -28455,47 +28548,47 @@ class HaloParser extends Parser {
           localContext = new BranchOpContext(localContext);
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 385;
+            this.state = 390;
             this.match(HaloParser.GATE);
-            this.state = 386;
-            this.match(HaloParser.T__20);
-            this.state = 387;
-            this.branchArm();
+            this.state = 391;
+            this.match(HaloParser.T__21);
             this.state = 392;
+            this.branchArm();
+            this.state = 397;
             this.errorHandler.sync(this);
-            alternative = this.interpreter.adaptivePredict(this.tokenStream, 43, this.context);
+            alternative = this.interpreter.adaptivePredict(this.tokenStream, 44, this.context);
             while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
               if (alternative === 1) {
                 {
                   {
-                    this.state = 388;
-                    this.match(HaloParser.T__21);
-                    this.state = 389;
+                    this.state = 393;
+                    this.match(HaloParser.T__22);
+                    this.state = 394;
                     this.branchArm();
                   }
                 }
               }
-              this.state = 394;
+              this.state = 399;
               this.errorHandler.sync(this);
-              alternative = this.interpreter.adaptivePredict(this.tokenStream, 43, this.context);
+              alternative = this.interpreter.adaptivePredict(this.tokenStream, 44, this.context);
             }
-            this.state = 396;
+            this.state = 401;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
               {
-                this.state = 395;
-                this.match(HaloParser.T__21);
+                this.state = 400;
+                this.match(HaloParser.T__22);
               }
             }
-            this.state = 398;
-            this.match(HaloParser.T__22);
-            this.state = 400;
+            this.state = 403;
+            this.match(HaloParser.T__23);
+            this.state = 405;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 399;
+                this.state = 404;
                 this.binding();
               }
             }
@@ -28505,29 +28598,29 @@ class HaloParser extends Parser {
           localContext = new InterruptOpContext(localContext);
           this.enterOuterAlt(localContext, 4);
           {
-            this.state = 402;
+            this.state = 407;
             this.match(HaloParser.INTERRUPT);
-            this.state = 403;
+            this.state = 408;
             this.match(HaloParser.T__10);
-            this.state = 404;
-            this.match(HaloParser.T__23);
-            this.state = 406;
+            this.state = 409;
+            this.match(HaloParser.T__24);
+            this.state = 411;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if ((_la & ~31) === 0 && (1 << _la & 269484030) !== 0 || (_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+            if ((_la & ~31) === 0 && (1 << _la & 538968062) !== 0 || (_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
               {
-                this.state = 405;
+                this.state = 410;
                 this.callArgs();
               }
             }
-            this.state = 408;
-            this.match(HaloParser.T__24);
-            this.state = 410;
+            this.state = 413;
+            this.match(HaloParser.T__25);
+            this.state = 415;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 409;
+                this.state = 414;
                 this.binding();
               }
             }
@@ -28537,47 +28630,47 @@ class HaloParser extends Parser {
           localContext = new FanoutOpContext(localContext);
           this.enterOuterAlt(localContext, 5);
           {
-            this.state = 412;
+            this.state = 417;
             this.match(HaloParser.FANOUT);
-            this.state = 413;
-            this.match(HaloParser.T__20);
-            this.state = 414;
-            this.fanoutItem();
+            this.state = 418;
+            this.match(HaloParser.T__21);
             this.state = 419;
+            this.fanoutItem();
+            this.state = 424;
             this.errorHandler.sync(this);
-            alternative = this.interpreter.adaptivePredict(this.tokenStream, 48, this.context);
+            alternative = this.interpreter.adaptivePredict(this.tokenStream, 49, this.context);
             while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
               if (alternative === 1) {
                 {
                   {
-                    this.state = 415;
-                    this.match(HaloParser.T__21);
-                    this.state = 416;
+                    this.state = 420;
+                    this.match(HaloParser.T__22);
+                    this.state = 421;
                     this.fanoutItem();
                   }
                 }
               }
-              this.state = 421;
+              this.state = 426;
               this.errorHandler.sync(this);
-              alternative = this.interpreter.adaptivePredict(this.tokenStream, 48, this.context);
+              alternative = this.interpreter.adaptivePredict(this.tokenStream, 49, this.context);
             }
-            this.state = 423;
+            this.state = 428;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
               {
-                this.state = 422;
-                this.match(HaloParser.T__21);
+                this.state = 427;
+                this.match(HaloParser.T__22);
               }
             }
-            this.state = 425;
-            this.match(HaloParser.T__22);
-            this.state = 427;
+            this.state = 430;
+            this.match(HaloParser.T__23);
+            this.state = 432;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 426;
+                this.state = 431;
                 this.binding();
               }
             }
@@ -28587,60 +28680,44 @@ class HaloParser extends Parser {
           localContext = new EachOpContext(localContext);
           this.enterOuterAlt(localContext, 6);
           {
-            this.state = 429;
-            this.match(HaloParser.FANOUT);
-            this.state = 430;
-            this.match(HaloParser.T__14);
-            this.state = 431;
-            this.match(HaloParser.T__23);
-            this.state = 432;
-            this.match(HaloParser.IDENTIFIER);
-            this.state = 433;
-            this.match(HaloParser.T__15);
             this.state = 434;
-            this.callValue();
+            this.match(HaloParser.FANOUT);
+            this.state = 435;
+            this.match(HaloParser.T__14);
+            this.state = 436;
+            this.match(HaloParser.T__24);
             this.state = 437;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 438;
+            this.match(HaloParser.T__15);
+            this.state = 439;
+            this.callValue();
+            this.state = 442;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
               {
-                this.state = 435;
-                this.match(HaloParser.T__21);
-                this.state = 436;
+                this.state = 440;
+                this.match(HaloParser.T__22);
+                this.state = 441;
                 this.callArgs();
               }
             }
-            this.state = 439;
-            this.match(HaloParser.T__24);
-            this.state = 440;
-            this.match(HaloParser.T__33);
-            this.state = 441;
+            this.state = 444;
+            this.match(HaloParser.T__25);
+            this.state = 445;
+            this.match(HaloParser.T__34);
+            this.state = 446;
             this.callExpr();
-            this.state = 443;
+            this.state = 448;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 14) {
+            if (_la === 20) {
               {
-                this.state = 442;
-                this.binding();
+                this.state = 447;
+                this.scopeClause();
               }
             }
-          }
-          break;
-        case 7:
-          localContext = new ListenOpContext(localContext);
-          this.enterOuterAlt(localContext, 7);
-          {
-            this.state = 445;
-            this.match(HaloParser.LISTEN);
-            this.state = 446;
-            this.match(HaloParser.T__11);
-            this.state = 447;
-            this.match(HaloParser.T__23);
-            this.state = 448;
-            this.callValue();
-            this.state = 449;
-            this.match(HaloParser.T__24);
             this.state = 451;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
@@ -28652,41 +28729,66 @@ class HaloParser extends Parser {
             }
           }
           break;
-        case 8:
-          localContext = new LoopOpContext(localContext);
-          this.enterOuterAlt(localContext, 8);
+        case 7:
+          localContext = new ListenOpContext(localContext);
+          this.enterOuterAlt(localContext, 7);
           {
             this.state = 453;
-            this.match(HaloParser.LOOP);
+            this.match(HaloParser.LISTEN);
             this.state = 454;
-            this.match(HaloParser.T__12);
+            this.match(HaloParser.T__11);
             this.state = 455;
-            this.match(HaloParser.T__23);
-            this.state = 456;
-            this.match(HaloParser.IDENTIFIER);
-            this.state = 457;
-            this.match(HaloParser.T__21);
-            this.state = 458;
-            this.loopCondition();
-            this.state = 461;
-            this.errorHandler.sync(this);
-            _la = this.tokenStream.LA(1);
-            if (_la === 22) {
-              {
-                this.state = 459;
-                this.match(HaloParser.T__21);
-                this.state = 460;
-                this.callArgs();
-              }
-            }
-            this.state = 463;
             this.match(HaloParser.T__24);
-            this.state = 465;
+            this.state = 456;
+            this.callValue();
+            this.state = 457;
+            this.match(HaloParser.T__25);
+            this.state = 459;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 464;
+                this.state = 458;
+                this.binding();
+              }
+            }
+          }
+          break;
+        case 8:
+          localContext = new LoopOpContext(localContext);
+          this.enterOuterAlt(localContext, 8);
+          {
+            this.state = 461;
+            this.match(HaloParser.LOOP);
+            this.state = 462;
+            this.match(HaloParser.T__12);
+            this.state = 463;
+            this.match(HaloParser.T__24);
+            this.state = 464;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 465;
+            this.match(HaloParser.T__22);
+            this.state = 466;
+            this.loopCondition();
+            this.state = 469;
+            this.errorHandler.sync(this);
+            _la = this.tokenStream.LA(1);
+            if (_la === 23) {
+              {
+                this.state = 467;
+                this.match(HaloParser.T__22);
+                this.state = 468;
+                this.callArgs();
+              }
+            }
+            this.state = 471;
+            this.match(HaloParser.T__25);
+            this.state = 473;
+            this.errorHandler.sync(this);
+            _la = this.tokenStream.LA(1);
+            if (_la === 14) {
+              {
+                this.state = 472;
                 this.binding();
               }
             }
@@ -28709,31 +28811,31 @@ class HaloParser extends Parser {
     let localContext = new LoopConditionContext(this.context, this.state);
     this.enterRule(localContext, 52, HaloParser.RULE_loopCondition);
     try {
-      this.state = 475;
+      this.state = 483;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
-        case HaloParser.T__23:
+        case HaloParser.T__24:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 469;
-            this.match(HaloParser.T__23);
-            this.state = 470;
-            this.condExpr();
-            this.state = 471;
+            this.state = 477;
             this.match(HaloParser.T__24);
+            this.state = 478;
+            this.condExpr();
+            this.state = 479;
+            this.match(HaloParser.T__25);
           }
           break;
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 473;
+            this.state = 481;
             this.match(HaloParser.STRING);
           }
           break;
         case HaloParser.TRIPLE_STRING:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 474;
+            this.state = 482;
             this.match(HaloParser.TRIPLE_STRING);
           }
           break;
@@ -28758,10 +28860,49 @@ class HaloParser extends Parser {
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 477;
+        this.state = 485;
         this.match(HaloParser.T__13);
-        this.state = 478;
+        this.state = 486;
         this.name();
+      }
+    } catch (re) {
+      if (re instanceof RecognitionException) {
+        this.errorHandler.reportError(this, re);
+        this.errorHandler.recover(this, re);
+      } else {
+        throw re;
+      }
+    } finally {
+      this.exitRule();
+    }
+    return localContext;
+  }
+  scopeClause() {
+    let localContext = new ScopeClauseContext(this.context, this.state);
+    this.enterRule(localContext, 56, HaloParser.RULE_scopeClause);
+    try {
+      this.enterOuterAlt(localContext, 1);
+      {
+        this.state = 488;
+        this.match(HaloParser.T__19);
+        this.state = 491;
+        this.errorHandler.sync(this);
+        switch (this.tokenStream.LA(1)) {
+          case HaloParser.T__9:
+            {
+              this.state = 489;
+              this.contextRef();
+            }
+            break;
+          case HaloParser.IDENTIFIER:
+            {
+              this.state = 490;
+              this.dottedId();
+            }
+            break;
+          default:
+            throw new NoViableAltException(this);
+        }
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -28777,24 +28918,24 @@ class HaloParser extends Parser {
   }
   branchArm() {
     let localContext = new BranchArmContext(this.context, this.state);
-    this.enterRule(localContext, 56, HaloParser.RULE_branchArm);
+    this.enterRule(localContext, 58, HaloParser.RULE_branchArm);
     try {
-      this.state = 489;
+      this.state = 502;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
-        case HaloParser.T__23:
+        case HaloParser.T__24:
           localContext = new CondArmContext(localContext);
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 480;
-            this.match(HaloParser.T__23);
-            this.state = 481;
-            this.condExpr();
-            this.state = 482;
+            this.state = 493;
             this.match(HaloParser.T__24);
-            this.state = 483;
-            this.match(HaloParser.T__33);
-            this.state = 484;
+            this.state = 494;
+            this.condExpr();
+            this.state = 495;
+            this.match(HaloParser.T__25);
+            this.state = 496;
+            this.match(HaloParser.T__34);
+            this.state = 497;
             this.callExpr();
           }
           break;
@@ -28802,11 +28943,11 @@ class HaloParser extends Parser {
           localContext = new ElseArmContext(localContext);
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 486;
+            this.state = 499;
             this.match(HaloParser.T__16);
-            this.state = 487;
-            this.match(HaloParser.T__33);
-            this.state = 488;
+            this.state = 500;
+            this.match(HaloParser.T__34);
+            this.state = 501;
             this.callExpr();
           }
           break;
@@ -28827,23 +28968,23 @@ class HaloParser extends Parser {
   }
   fanoutItem() {
     let localContext = new FanoutItemContext(this.context, this.state);
-    this.enterRule(localContext, 58, HaloParser.RULE_fanoutItem);
+    this.enterRule(localContext, 60, HaloParser.RULE_fanoutItem);
     let _la;
     try {
-      this.state = 499;
+      this.state = 512;
       this.errorHandler.sync(this);
-      switch (this.interpreter.adaptivePredict(this.tokenStream, 61, this.context)) {
+      switch (this.interpreter.adaptivePredict(this.tokenStream, 64, this.context)) {
         case 1:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 491;
+            this.state = 504;
             this.callExpr();
-            this.state = 493;
+            this.state = 506;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 492;
+                this.state = 505;
                 this.binding();
               }
             }
@@ -28852,14 +28993,14 @@ class HaloParser extends Parser {
         case 2:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 495;
+            this.state = 508;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 497;
+            this.state = 510;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
               {
-                this.state = 496;
+                this.state = 509;
                 this.binding();
               }
             }
@@ -28880,37 +29021,37 @@ class HaloParser extends Parser {
   }
   callExpr() {
     let localContext = new CallExprContext(this.context, this.state);
-    this.enterRule(localContext, 60, HaloParser.RULE_callExpr);
+    this.enterRule(localContext, 62, HaloParser.RULE_callExpr);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 501;
+        this.state = 514;
         this.match(HaloParser.IDENTIFIER);
-        this.state = 504;
+        this.state = 517;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 20) {
+        if (_la === 21) {
           {
-            this.state = 502;
-            this.match(HaloParser.T__19);
-            this.state = 503;
+            this.state = 515;
+            this.match(HaloParser.T__20);
+            this.state = 516;
             this.name();
           }
         }
-        this.state = 506;
-        this.match(HaloParser.T__23);
-        this.state = 508;
+        this.state = 519;
+        this.match(HaloParser.T__24);
+        this.state = 521;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if ((_la & ~31) === 0 && (1 << _la & 269484030) !== 0 || (_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+        if ((_la & ~31) === 0 && (1 << _la & 538968062) !== 0 || (_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
           {
-            this.state = 507;
+            this.state = 520;
             this.callArgs();
           }
         }
-        this.state = 510;
-        this.match(HaloParser.T__24);
+        this.state = 523;
+        this.match(HaloParser.T__25);
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -28926,39 +29067,39 @@ class HaloParser extends Parser {
   }
   callArgs() {
     let localContext = new CallArgsContext(this.context, this.state);
-    this.enterRule(localContext, 62, HaloParser.RULE_callArgs);
+    this.enterRule(localContext, 64, HaloParser.RULE_callArgs);
     let _la;
     try {
       let alternative;
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 512;
+        this.state = 525;
         this.callArg();
-        this.state = 517;
+        this.state = 530;
         this.errorHandler.sync(this);
-        alternative = this.interpreter.adaptivePredict(this.tokenStream, 64, this.context);
+        alternative = this.interpreter.adaptivePredict(this.tokenStream, 67, this.context);
         while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
           if (alternative === 1) {
             {
               {
-                this.state = 513;
-                this.match(HaloParser.T__21);
-                this.state = 514;
+                this.state = 526;
+                this.match(HaloParser.T__22);
+                this.state = 527;
                 this.callArg();
               }
             }
           }
-          this.state = 519;
+          this.state = 532;
           this.errorHandler.sync(this);
-          alternative = this.interpreter.adaptivePredict(this.tokenStream, 64, this.context);
+          alternative = this.interpreter.adaptivePredict(this.tokenStream, 67, this.context);
         }
-        this.state = 521;
+        this.state = 534;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 22) {
+        if (_la === 23) {
           {
-            this.state = 520;
-            this.match(HaloParser.T__21);
+            this.state = 533;
+            this.match(HaloParser.T__22);
           }
         }
       }
@@ -28976,20 +29117,20 @@ class HaloParser extends Parser {
   }
   callArg() {
     let localContext = new CallArgContext(this.context, this.state);
-    this.enterRule(localContext, 64, HaloParser.RULE_callArg);
+    this.enterRule(localContext, 66, HaloParser.RULE_callArg);
     try {
-      this.state = 528;
+      this.state = 541;
       this.errorHandler.sync(this);
-      switch (this.interpreter.adaptivePredict(this.tokenStream, 66, this.context)) {
+      switch (this.interpreter.adaptivePredict(this.tokenStream, 69, this.context)) {
         case 1:
           localContext = new NamedArgContext(localContext);
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 523;
+            this.state = 536;
             this.name();
-            this.state = 524;
-            this.match(HaloParser.T__25);
-            this.state = 525;
+            this.state = 537;
+            this.match(HaloParser.T__26);
+            this.state = 538;
             this.callValue();
           }
           break;
@@ -28997,7 +29138,7 @@ class HaloParser extends Parser {
           localContext = new PositionalArgContext(localContext);
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 527;
+            this.state = 540;
             this.callValue();
           }
           break;
@@ -29016,9 +29157,9 @@ class HaloParser extends Parser {
   }
   callValue() {
     let localContext = new CallValueContext(this.context, this.state);
-    this.enterRule(localContext, 66, HaloParser.RULE_callValue);
+    this.enterRule(localContext, 68, HaloParser.RULE_callValue);
     try {
-      this.state = 535;
+      this.state = 548;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.BOOL:
@@ -29029,35 +29170,35 @@ class HaloParser extends Parser {
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 530;
+            this.state = 543;
             this.literal();
           }
           break;
         case HaloParser.MODEL_REF:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 531;
+            this.state = 544;
             this.match(HaloParser.MODEL_REF);
           }
           break;
         case HaloParser.T__9:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 532;
+            this.state = 545;
             this.contextRef();
           }
           break;
-        case HaloParser.T__27:
+        case HaloParser.T__28:
           this.enterOuterAlt(localContext, 4);
           {
-            this.state = 533;
+            this.state = 546;
             this.listValue();
           }
           break;
         case HaloParser.IDENTIFIER:
           this.enterOuterAlt(localContext, 5);
           {
-            this.state = 534;
+            this.state = 547;
             this.dottedId();
           }
           break;
@@ -29078,52 +29219,52 @@ class HaloParser extends Parser {
   }
   listValue() {
     let localContext = new ListValueContext(this.context, this.state);
-    this.enterRule(localContext, 68, HaloParser.RULE_listValue);
+    this.enterRule(localContext, 70, HaloParser.RULE_listValue);
     let _la;
     try {
       let alternative;
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 537;
-        this.match(HaloParser.T__27);
-        this.state = 549;
+        this.state = 550;
+        this.match(HaloParser.T__28);
+        this.state = 562;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if (_la === 10 || _la === 28 || (_la - 53 & ~31) === 0 && (1 << _la - 53 & 255) !== 0) {
+        if (_la === 10 || _la === 29 || (_la - 54 & ~31) === 0 && (1 << _la - 54 & 255) !== 0) {
           {
-            this.state = 538;
+            this.state = 551;
             this.callValue();
-            this.state = 543;
+            this.state = 556;
             this.errorHandler.sync(this);
-            alternative = this.interpreter.adaptivePredict(this.tokenStream, 68, this.context);
+            alternative = this.interpreter.adaptivePredict(this.tokenStream, 71, this.context);
             while (alternative !== 2 && alternative !== ATN.INVALID_ALT_NUMBER) {
               if (alternative === 1) {
                 {
                   {
-                    this.state = 539;
-                    this.match(HaloParser.T__21);
-                    this.state = 540;
+                    this.state = 552;
+                    this.match(HaloParser.T__22);
+                    this.state = 553;
                     this.callValue();
                   }
                 }
               }
-              this.state = 545;
+              this.state = 558;
               this.errorHandler.sync(this);
-              alternative = this.interpreter.adaptivePredict(this.tokenStream, 68, this.context);
+              alternative = this.interpreter.adaptivePredict(this.tokenStream, 71, this.context);
             }
-            this.state = 547;
+            this.state = 560;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
               {
-                this.state = 546;
-                this.match(HaloParser.T__21);
+                this.state = 559;
+                this.match(HaloParser.T__22);
               }
             }
           }
         }
-        this.state = 551;
-        this.match(HaloParser.T__28);
+        this.state = 564;
+        this.match(HaloParser.T__29);
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -29139,9 +29280,9 @@ class HaloParser extends Parser {
   }
   value() {
     let localContext = new ValueContext(this.context, this.state);
-    this.enterRule(localContext, 70, HaloParser.RULE_value);
+    this.enterRule(localContext, 72, HaloParser.RULE_value);
     try {
-      this.state = 556;
+      this.state = 569;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.BOOL:
@@ -29152,21 +29293,21 @@ class HaloParser extends Parser {
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 553;
+            this.state = 566;
             this.literal();
           }
           break;
         case HaloParser.MODEL_REF:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 554;
+            this.state = 567;
             this.match(HaloParser.MODEL_REF);
           }
           break;
         case HaloParser.IDENTIFIER:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 555;
+            this.state = 568;
             this.dottedId();
           }
           break;
@@ -29187,14 +29328,14 @@ class HaloParser extends Parser {
   }
   literal() {
     let localContext = new LiteralContext(this.context, this.state);
-    this.enterRule(localContext, 72, HaloParser.RULE_literal);
+    this.enterRule(localContext, 74, HaloParser.RULE_literal);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 558;
+        this.state = 571;
         _la = this.tokenStream.LA(1);
-        if (!((_la - 53 & ~31) === 0 && (1 << _la - 53 & 207) !== 0)) {
+        if (!((_la - 54 & ~31) === 0 && (1 << _la - 54 & 207) !== 0)) {
           this.errorHandler.recoverInline(this);
         } else {
           this.errorHandler.reportMatch(this);
@@ -29215,9 +29356,9 @@ class HaloParser extends Parser {
   }
   expression() {
     let localContext = new ExpressionContext(this.context, this.state);
-    this.enterRule(localContext, 74, HaloParser.RULE_expression);
+    this.enterRule(localContext, 76, HaloParser.RULE_expression);
     try {
-      this.state = 563;
+      this.state = 576;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
         case HaloParser.BOOL:
@@ -29228,21 +29369,21 @@ class HaloParser extends Parser {
         case HaloParser.STRING:
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 560;
+            this.state = 573;
             this.literal();
           }
           break;
         case HaloParser.T__9:
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 561;
+            this.state = 574;
             this.contextRef();
           }
           break;
         case HaloParser.IDENTIFIER:
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 562;
+            this.state = 575;
             this.dottedId();
           }
           break;
@@ -29263,26 +29404,26 @@ class HaloParser extends Parser {
   }
   contextRef() {
     let localContext = new ContextRefContext(this.context, this.state);
-    this.enterRule(localContext, 76, HaloParser.RULE_contextRef);
+    this.enterRule(localContext, 78, HaloParser.RULE_contextRef);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 565;
+        this.state = 578;
         this.match(HaloParser.T__9);
-        this.state = 570;
+        this.state = 583;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 20) {
+        while (_la === 21) {
           {
             {
-              this.state = 566;
-              this.match(HaloParser.T__19);
-              this.state = 567;
+              this.state = 579;
+              this.match(HaloParser.T__20);
+              this.state = 580;
               this.pathPart();
             }
           }
-          this.state = 572;
+          this.state = 585;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -29301,11 +29442,11 @@ class HaloParser extends Parser {
   }
   condExpr() {
     let localContext = new CondExprContext(this.context, this.state);
-    this.enterRule(localContext, 78, HaloParser.RULE_condExpr);
+    this.enterRule(localContext, 80, HaloParser.RULE_condExpr);
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 573;
+        this.state = 586;
         this.orExpr();
       }
     } catch (re) {
@@ -29322,26 +29463,26 @@ class HaloParser extends Parser {
   }
   orExpr() {
     let localContext = new OrExprContext(this.context, this.state);
-    this.enterRule(localContext, 80, HaloParser.RULE_orExpr);
+    this.enterRule(localContext, 82, HaloParser.RULE_orExpr);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 575;
+        this.state = 588;
         this.andExpr();
-        this.state = 580;
+        this.state = 593;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 35) {
+        while (_la === 36) {
           {
             {
-              this.state = 576;
-              this.match(HaloParser.T__34);
-              this.state = 577;
+              this.state = 589;
+              this.match(HaloParser.T__35);
+              this.state = 590;
               this.andExpr();
             }
           }
-          this.state = 582;
+          this.state = 595;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -29360,26 +29501,26 @@ class HaloParser extends Parser {
   }
   andExpr() {
     let localContext = new AndExprContext(this.context, this.state);
-    this.enterRule(localContext, 82, HaloParser.RULE_andExpr);
+    this.enterRule(localContext, 84, HaloParser.RULE_andExpr);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 583;
+        this.state = 596;
         this.notExpr();
-        this.state = 588;
+        this.state = 601;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        while (_la === 36) {
+        while (_la === 37) {
           {
             {
-              this.state = 584;
-              this.match(HaloParser.T__35);
-              this.state = 585;
+              this.state = 597;
+              this.match(HaloParser.T__36);
+              this.state = 598;
               this.notExpr();
             }
           }
-          this.state = 590;
+          this.state = 603;
           this.errorHandler.sync(this);
           _la = this.tokenStream.LA(1);
         }
@@ -29398,23 +29539,23 @@ class HaloParser extends Parser {
   }
   notExpr() {
     let localContext = new NotExprContext(this.context, this.state);
-    this.enterRule(localContext, 84, HaloParser.RULE_notExpr);
+    this.enterRule(localContext, 86, HaloParser.RULE_notExpr);
     try {
-      this.state = 594;
+      this.state = 607;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
-        case HaloParser.T__36:
+        case HaloParser.T__37:
           localContext = new NegationContext(localContext);
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 591;
-            this.match(HaloParser.T__36);
-            this.state = 592;
+            this.state = 604;
+            this.match(HaloParser.T__37);
+            this.state = 605;
             this.notExpr();
           }
           break;
         case HaloParser.T__9:
-        case HaloParser.T__23:
+        case HaloParser.T__24:
         case HaloParser.BOOL:
         case HaloParser.NULL:
         case HaloParser.DURATION:
@@ -29425,7 +29566,7 @@ class HaloParser extends Parser {
           localContext = new ComparisonExprContext(localContext);
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 593;
+            this.state = 606;
             this.comparison();
           }
           break;
@@ -29446,21 +29587,21 @@ class HaloParser extends Parser {
   }
   comparison() {
     let localContext = new ComparisonContext(this.context, this.state);
-    this.enterRule(localContext, 86, HaloParser.RULE_comparison);
+    this.enterRule(localContext, 88, HaloParser.RULE_comparison);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 596;
+        this.state = 609;
         this.operand();
-        this.state = 600;
+        this.state = 613;
         this.errorHandler.sync(this);
         _la = this.tokenStream.LA(1);
-        if ((_la - 32 & ~31) === 0 && (1 << _la - 32 & 963) !== 0) {
+        if ((_la - 33 & ~31) === 0 && (1 << _la - 33 & 963) !== 0) {
           {
-            this.state = 597;
+            this.state = 610;
             this.compOp();
-            this.state = 598;
+            this.state = 611;
             this.operand();
           }
         }
@@ -29479,14 +29620,14 @@ class HaloParser extends Parser {
   }
   compOp() {
     let localContext = new CompOpContext(this.context, this.state);
-    this.enterRule(localContext, 88, HaloParser.RULE_compOp);
+    this.enterRule(localContext, 90, HaloParser.RULE_compOp);
     let _la;
     try {
       this.enterOuterAlt(localContext, 1);
       {
-        this.state = 602;
+        this.state = 615;
         _la = this.tokenStream.LA(1);
-        if (!((_la - 32 & ~31) === 0 && (1 << _la - 32 & 963) !== 0)) {
+        if (!((_la - 33 & ~31) === 0 && (1 << _la - 33 & 963) !== 0)) {
           this.errorHandler.recoverInline(this);
         } else {
           this.errorHandler.reportMatch(this);
@@ -29507,21 +29648,21 @@ class HaloParser extends Parser {
   }
   operand() {
     let localContext = new OperandContext(this.context, this.state);
-    this.enterRule(localContext, 90, HaloParser.RULE_operand);
+    this.enterRule(localContext, 92, HaloParser.RULE_operand);
     try {
-      this.state = 611;
+      this.state = 624;
       this.errorHandler.sync(this);
       switch (this.tokenStream.LA(1)) {
-        case HaloParser.T__23:
+        case HaloParser.T__24:
           localContext = new ParenOperandContext(localContext);
           this.enterOuterAlt(localContext, 1);
           {
-            this.state = 604;
-            this.match(HaloParser.T__23);
-            this.state = 605;
-            this.orExpr();
-            this.state = 606;
+            this.state = 617;
             this.match(HaloParser.T__24);
+            this.state = 618;
+            this.orExpr();
+            this.state = 619;
+            this.match(HaloParser.T__25);
           }
           break;
         case HaloParser.BOOL:
@@ -29533,7 +29674,7 @@ class HaloParser extends Parser {
           localContext = new LiteralOperandContext(localContext);
           this.enterOuterAlt(localContext, 2);
           {
-            this.state = 608;
+            this.state = 621;
             this.literal();
           }
           break;
@@ -29541,7 +29682,7 @@ class HaloParser extends Parser {
           localContext = new ContextOperandContext(localContext);
           this.enterOuterAlt(localContext, 3);
           {
-            this.state = 609;
+            this.state = 622;
             this.contextRef();
           }
           break;
@@ -29549,7 +29690,7 @@ class HaloParser extends Parser {
           localContext = new RefOperandContext(localContext);
           this.enterOuterAlt(localContext, 4);
           {
-            this.state = 610;
+            this.state = 623;
             this.dottedId();
           }
           break;
@@ -29571,8 +29712,8 @@ class HaloParser extends Parser {
   static _serializedATN = [
     4,
     1,
-    60,
-    614,
+    61,
+    627,
     2,
     0,
     7,
@@ -29757,18 +29898,22 @@ class HaloParser extends Parser {
     45,
     7,
     45,
+    2,
+    46,
+    7,
+    46,
     1,
     0,
     5,
     0,
-    94,
+    96,
     8,
     0,
     10,
     0,
     12,
     0,
-    97,
+    99,
     9,
     0,
     1,
@@ -29791,7 +29936,7 @@ class HaloParser extends Parser {
     1,
     3,
     1,
-    108,
+    110,
     8,
     1,
     1,
@@ -29806,14 +29951,14 @@ class HaloParser extends Parser {
     3,
     5,
     3,
-    115,
+    117,
     8,
     3,
     10,
     3,
     12,
     3,
-    118,
+    120,
     9,
     3,
     1,
@@ -29822,7 +29967,7 @@ class HaloParser extends Parser {
     4,
     3,
     4,
-    122,
+    124,
     8,
     4,
     1,
@@ -29839,33 +29984,33 @@ class HaloParser extends Parser {
     5,
     5,
     5,
-    130,
+    132,
     8,
     5,
     10,
     5,
     12,
     5,
-    133,
+    135,
     9,
     5,
     1,
-    5,
-    3,
-    5,
-    136,
-    8,
     5,
     3,
     5,
     138,
     8,
     5,
+    3,
+    5,
+    140,
+    8,
+    5,
     1,
     5,
     3,
     5,
-    141,
+    143,
     8,
     5,
     1,
@@ -29882,21 +30027,21 @@ class HaloParser extends Parser {
     5,
     5,
     5,
-    149,
+    151,
     8,
     5,
     10,
     5,
     12,
     5,
-    152,
+    154,
     9,
     5,
     1,
     5,
     3,
     5,
-    155,
+    157,
     8,
     5,
     1,
@@ -29905,7 +30050,7 @@ class HaloParser extends Parser {
     5,
     3,
     5,
-    159,
+    161,
     8,
     5,
     1,
@@ -29916,7 +30061,7 @@ class HaloParser extends Parser {
     6,
     3,
     6,
-    164,
+    166,
     8,
     6,
     1,
@@ -29941,14 +30086,14 @@ class HaloParser extends Parser {
     8,
     5,
     8,
-    176,
+    178,
     8,
     8,
     10,
     8,
     12,
     8,
-    179,
+    181,
     9,
     8,
     1,
@@ -29959,7 +30104,7 @@ class HaloParser extends Parser {
     9,
     3,
     9,
-    184,
+    186,
     8,
     9,
     1,
@@ -29980,7 +30125,7 @@ class HaloParser extends Parser {
     10,
     3,
     10,
-    194,
+    196,
     8,
     10,
     1,
@@ -29991,14 +30136,14 @@ class HaloParser extends Parser {
     10,
     5,
     10,
-    199,
+    201,
     8,
     10,
     10,
     10,
     12,
     10,
-    202,
+    204,
     9,
     10,
     1,
@@ -30015,7 +30160,7 @@ class HaloParser extends Parser {
     11,
     3,
     11,
-    210,
+    212,
     8,
     11,
     1,
@@ -30033,20 +30178,20 @@ class HaloParser extends Parser {
     1,
     12,
     3,
-    12,
-    219,
-    8,
-    12,
-    5,
     12,
     221,
     8,
     12,
+    5,
+    12,
+    223,
+    8,
+    12,
     10,
     12,
     12,
     12,
-    224,
+    226,
     9,
     12,
     1,
@@ -30065,14 +30210,14 @@ class HaloParser extends Parser {
     14,
     5,
     14,
-    233,
+    235,
     8,
     14,
     10,
     14,
     12,
     14,
-    236,
+    238,
     9,
     14,
     1,
@@ -30089,21 +30234,21 @@ class HaloParser extends Parser {
     14,
     5,
     14,
-    244,
+    246,
     8,
     14,
     10,
     14,
     12,
     14,
-    247,
+    249,
     9,
     14,
     1,
     14,
     3,
     14,
-    250,
+    252,
     8,
     14,
     1,
@@ -30112,14 +30257,14 @@ class HaloParser extends Parser {
     14,
     5,
     14,
-    254,
+    256,
     8,
     14,
     10,
     14,
     12,
     14,
-    257,
+    259,
     9,
     14,
     1,
@@ -30130,7 +30275,7 @@ class HaloParser extends Parser {
     15,
     3,
     15,
-    262,
+    264,
     8,
     15,
     1,
@@ -30151,14 +30296,14 @@ class HaloParser extends Parser {
     17,
     5,
     17,
-    272,
+    274,
     8,
     17,
     10,
     17,
     12,
     17,
-    275,
+    277,
     9,
     17,
     1,
@@ -30171,14 +30316,14 @@ class HaloParser extends Parser {
     17,
     5,
     17,
-    281,
+    283,
     8,
     17,
     10,
     17,
     12,
     17,
-    284,
+    286,
     9,
     17,
     1,
@@ -30187,7 +30332,7 @@ class HaloParser extends Parser {
     17,
     3,
     17,
-    288,
+    290,
     8,
     17,
     1,
@@ -30204,26 +30349,26 @@ class HaloParser extends Parser {
     18,
     5,
     18,
-    296,
+    298,
     8,
     18,
     10,
     18,
     12,
-    18,
-    299,
-    9,
-    18,
-    3,
     18,
     301,
+    9,
+    18,
+    3,
+    18,
+    303,
     8,
     18,
     1,
     18,
     3,
     18,
-    304,
+    306,
     8,
     18,
     1,
@@ -30234,21 +30379,21 @@ class HaloParser extends Parser {
     19,
     3,
     19,
-    309,
+    311,
     8,
     19,
     1,
     20,
     5,
     20,
-    312,
+    314,
     8,
     20,
     10,
     20,
     12,
     20,
-    315,
+    317,
     9,
     20,
     1,
@@ -30261,7 +30406,7 @@ class HaloParser extends Parser {
     20,
     3,
     20,
-    321,
+    323,
     8,
     20,
     1,
@@ -30272,7 +30417,7 @@ class HaloParser extends Parser {
     20,
     3,
     20,
-    326,
+    328,
     8,
     20,
     1,
@@ -30289,21 +30434,21 @@ class HaloParser extends Parser {
     21,
     5,
     21,
-    334,
+    336,
     8,
     21,
     10,
     21,
     12,
     21,
-    337,
+    339,
     9,
     21,
     1,
     21,
     3,
     21,
-    340,
+    342,
     8,
     21,
     1,
@@ -30326,14 +30471,14 @@ class HaloParser extends Parser {
     23,
     5,
     23,
-    351,
+    353,
     8,
     23,
     10,
     23,
     12,
     23,
-    354,
+    356,
     9,
     23,
     1,
@@ -30342,7 +30487,7 @@ class HaloParser extends Parser {
     23,
     3,
     23,
-    358,
+    360,
     8,
     23,
     1,
@@ -30351,31 +30496,31 @@ class HaloParser extends Parser {
     24,
     5,
     24,
-    362,
+    364,
     8,
     24,
     10,
     24,
     12,
     24,
-    365,
+    367,
     9,
     24,
     1,
     24,
     4,
     24,
-    368,
+    370,
     8,
     24,
     11,
     24,
     12,
     24,
-    369,
+    371,
     3,
     24,
-    372,
+    374,
     8,
     24,
     1,
@@ -30386,7 +30531,14 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    377,
+    379,
+    8,
+    25,
+    1,
+    25,
+    3,
+    25,
+    382,
     8,
     25,
     1,
@@ -30401,7 +30553,7 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    384,
+    389,
     8,
     25,
     1,
@@ -30416,21 +30568,21 @@ class HaloParser extends Parser {
     25,
     5,
     25,
-    391,
+    396,
     8,
     25,
     10,
     25,
     12,
     25,
-    394,
+    399,
     9,
     25,
     1,
     25,
     3,
     25,
-    397,
+    402,
     8,
     25,
     1,
@@ -30439,7 +30591,7 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    401,
+    406,
     8,
     25,
     1,
@@ -30452,7 +30604,7 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    407,
+    412,
     8,
     25,
     1,
@@ -30461,7 +30613,7 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    411,
+    416,
     8,
     25,
     1,
@@ -30476,21 +30628,21 @@ class HaloParser extends Parser {
     25,
     5,
     25,
-    418,
+    423,
     8,
     25,
     10,
     25,
     12,
     25,
-    421,
+    426,
     9,
     25,
     1,
     25,
     3,
     25,
-    424,
+    429,
     8,
     25,
     1,
@@ -30499,7 +30651,7 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    428,
+    433,
     8,
     25,
     1,
@@ -30509,19 +30661,6 @@ class HaloParser extends Parser {
     1,
     25,
     1,
-    25,
-    1,
-    25,
-    1,
-    25,
-    1,
-    25,
-    1,
-    25,
-    3,
-    25,
-    438,
-    8,
     25,
     1,
     25,
@@ -30533,7 +30672,7 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    444,
+    443,
     8,
     25,
     1,
@@ -30544,7 +30683,10 @@ class HaloParser extends Parser {
     25,
     1,
     25,
-    1,
+    3,
+    25,
+    449,
+    8,
     25,
     1,
     25,
@@ -30565,13 +30707,30 @@ class HaloParser extends Parser {
     25,
     1,
     25,
+    3,
+    25,
+    460,
+    8,
+    25,
+    1,
+    25,
+    1,
+    25,
+    1,
+    25,
+    1,
+    25,
+    1,
+    25,
+    1,
+    25,
     1,
     25,
     1,
     25,
     3,
     25,
-    462,
+    470,
     8,
     25,
     1,
@@ -30580,30 +30739,30 @@ class HaloParser extends Parser {
     25,
     3,
     25,
-    466,
+    474,
     8,
     25,
     3,
     25,
-    468,
-    8,
-    25,
-    1,
-    26,
-    1,
-    26,
-    1,
-    26,
-    1,
-    26,
-    1,
-    26,
-    1,
-    26,
-    3,
-    26,
     476,
     8,
+    25,
+    1,
+    26,
+    1,
+    26,
+    1,
+    26,
+    1,
+    26,
+    1,
+    26,
+    1,
+    26,
+    3,
+    26,
+    484,
+    8,
     26,
     1,
     27,
@@ -30617,55 +30776,41 @@ class HaloParser extends Parser {
     28,
     1,
     28,
-    1,
-    28,
-    1,
-    28,
-    1,
-    28,
-    1,
-    28,
-    1,
-    28,
-    1,
-    28,
     3,
     28,
-    490,
+    492,
     8,
     28,
     1,
     29,
     1,
     29,
+    1,
+    29,
+    1,
+    29,
+    1,
+    29,
+    1,
+    29,
+    1,
+    29,
+    1,
+    29,
+    1,
+    29,
     3,
     29,
-    494,
+    503,
     8,
     29,
     1,
-    29,
-    1,
-    29,
-    3,
-    29,
-    498,
-    8,
-    29,
-    3,
-    29,
-    500,
-    8,
-    29,
-    1,
-    30,
-    1,
     30,
     1,
     30,
     3,
     30,
-    505,
+    507,
     8,
     30,
     1,
@@ -30674,30 +30819,26 @@ class HaloParser extends Parser {
     30,
     3,
     30,
-    509,
+    511,
+    8,
+    30,
+    3,
+    30,
+    513,
     8,
     30,
     1,
-    30,
-    1,
-    30,
-    1,
     31,
     1,
     31,
     1,
     31,
-    5,
+    3,
     31,
-    516,
+    518,
     8,
     31,
-    10,
-    31,
-    12,
-    31,
-    519,
-    9,
+    1,
     31,
     1,
     31,
@@ -30707,20 +30848,34 @@ class HaloParser extends Parser {
     8,
     31,
     1,
-    32,
+    31,
+    1,
+    31,
     1,
     32,
     1,
     32,
     1,
     32,
-    1,
-    32,
-    3,
+    5,
     32,
     529,
     8,
     32,
+    10,
+    32,
+    12,
+    32,
+    532,
+    9,
+    32,
+    1,
+    32,
+    3,
+    32,
+    535,
+    8,
+    32,
     1,
     33,
     1,
@@ -30733,70 +30888,74 @@ class HaloParser extends Parser {
     33,
     3,
     33,
-    536,
-    8,
-    33,
-    1,
-    34,
-    1,
-    34,
-    1,
-    34,
-    1,
-    34,
-    5,
-    34,
     542,
     8,
+    33,
+    1,
     34,
+    1,
+    34,
+    1,
+    34,
+    1,
+    34,
+    1,
+    34,
+    3,
+    34,
+    549,
+    8,
+    34,
+    1,
+    35,
+    1,
+    35,
+    1,
+    35,
+    1,
+    35,
+    5,
+    35,
+    555,
+    8,
+    35,
     10,
-    34,
+    35,
     12,
-    34,
-    545,
+    35,
+    558,
     9,
-    34,
-    1,
-    34,
-    3,
-    34,
-    548,
-    8,
-    34,
-    3,
-    34,
-    550,
-    8,
-    34,
-    1,
-    34,
-    1,
-    34,
-    1,
-    35,
-    1,
     35,
     1,
     35,
     3,
     35,
-    557,
+    561,
     8,
+    35,
+    3,
+    35,
+    563,
+    8,
+    35,
+    1,
+    35,
+    1,
     35,
     1,
     36,
     1,
     36,
     1,
-    37,
-    1,
-    37,
-    1,
-    37,
+    36,
     3,
-    37,
-    564,
+    36,
+    570,
     8,
+    36,
+    1,
+    37,
+    1,
     37,
     1,
     38,
@@ -30804,39 +30963,32 @@ class HaloParser extends Parser {
     38,
     1,
     38,
-    5,
+    3,
     38,
-    569,
+    577,
     8,
-    38,
-    10,
-    38,
-    12,
-    38,
-    572,
-    9,
     38,
     1,
     39,
     1,
     39,
     1,
-    40,
-    1,
-    40,
-    1,
-    40,
+    39,
     5,
-    40,
-    579,
-    8,
-    40,
-    10,
-    40,
-    12,
-    40,
+    39,
     582,
+    8,
+    39,
+    10,
+    39,
+    12,
+    39,
+    585,
     9,
+    39,
+    1,
+    40,
+    1,
     40,
     1,
     41,
@@ -30846,14 +30998,14 @@ class HaloParser extends Parser {
     41,
     5,
     41,
-    587,
+    592,
     8,
     41,
     10,
     41,
     12,
     41,
-    590,
+    595,
     9,
     41,
     1,
@@ -30862,13 +31014,18 @@ class HaloParser extends Parser {
     42,
     1,
     42,
-    3,
+    5,
     42,
-    595,
+    600,
     8,
     42,
-    1,
-    43,
+    10,
+    42,
+    12,
+    42,
+    603,
+    9,
+    42,
     1,
     43,
     1,
@@ -30877,7 +31034,7 @@ class HaloParser extends Parser {
     43,
     3,
     43,
-    601,
+    608,
     8,
     43,
     1,
@@ -30885,29 +31042,42 @@ class HaloParser extends Parser {
     1,
     44,
     1,
-    45,
+    44,
     1,
-    45,
-    1,
-    45,
-    1,
-    45,
-    1,
-    45,
-    1,
-    45,
-    1,
-    45,
+    44,
     3,
-    45,
-    612,
+    44,
+    614,
     8,
+    44,
+    1,
     45,
     1,
     45,
-    0,
-    0,
+    1,
     46,
+    1,
+    46,
+    1,
+    46,
+    1,
+    46,
+    1,
+    46,
+    1,
+    46,
+    1,
+    46,
+    3,
+    46,
+    625,
+    8,
+    46,
+    1,
+    46,
+    0,
+    0,
+    47,
     0,
     2,
     4,
@@ -30954,339 +31124,328 @@ class HaloParser extends Parser {
     86,
     88,
     90,
+    92,
     0,
     4,
     2,
     0,
     1,
-    19,
-    58,
-    58,
+    20,
+    59,
+    59,
     1,
     0,
-    59,
     60,
+    61,
     2,
     0,
-    53,
-    56,
-    59,
+    54,
+    57,
     60,
+    61,
     2,
     0,
-    32,
     33,
-    38,
-    41,
-    668,
+    34,
+    39,
+    42,
+    683,
     0,
-    95,
+    97,
     1,
     0,
     0,
     0,
     2,
-    107,
-    1,
-    0,
-    0,
-    0,
-    4,
     109,
     1,
     0,
     0,
     0,
-    6,
+    4,
     111,
     1,
     0,
     0,
     0,
-    8,
-    121,
+    6,
+    113,
     1,
     0,
     0,
     0,
-    10,
+    8,
     123,
     1,
     0,
     0,
     0,
+    10,
+    125,
+    1,
+    0,
+    0,
+    0,
     12,
-    160,
+    162,
     1,
     0,
     0,
     0,
     14,
-    165,
+    167,
     1,
     0,
     0,
     0,
     16,
-    169,
+    171,
     1,
     0,
     0,
     0,
     18,
-    180,
+    182,
     1,
     0,
     0,
     0,
     20,
-    187,
+    189,
     1,
     0,
     0,
     0,
     22,
-    203,
+    205,
     1,
     0,
     0,
     0,
     24,
-    213,
+    215,
     1,
     0,
     0,
     0,
     26,
-    227,
+    229,
     1,
     0,
     0,
     0,
     28,
-    234,
+    236,
     1,
     0,
     0,
     0,
     30,
-    261,
-    1,
-    0,
-    0,
-    0,
-    32,
     263,
     1,
     0,
     0,
     0,
-    34,
-    287,
+    32,
+    265,
     1,
     0,
     0,
     0,
-    36,
+    34,
     289,
     1,
     0,
     0,
     0,
+    36,
+    291,
+    1,
+    0,
+    0,
+    0,
     38,
-    308,
+    310,
     1,
     0,
     0,
     0,
     40,
-    313,
+    315,
     1,
     0,
     0,
     0,
     42,
-    330,
+    332,
     1,
     0,
     0,
     0,
     44,
-    341,
+    343,
     1,
     0,
     0,
     0,
     46,
-    345,
+    347,
     1,
     0,
     0,
     0,
     48,
-    371,
+    373,
     1,
     0,
     0,
     0,
     50,
-    467,
-    1,
-    0,
-    0,
-    0,
-    52,
     475,
     1,
     0,
     0,
     0,
+    52,
+    483,
+    1,
+    0,
+    0,
+    0,
     54,
-    477,
+    485,
     1,
     0,
     0,
     0,
     56,
-    489,
+    488,
     1,
     0,
     0,
     0,
     58,
-    499,
+    502,
     1,
     0,
     0,
     0,
     60,
-    501,
-    1,
-    0,
-    0,
-    0,
-    62,
     512,
     1,
     0,
     0,
     0,
+    62,
+    514,
+    1,
+    0,
+    0,
+    0,
     64,
-    528,
+    525,
     1,
     0,
     0,
     0,
     66,
-    535,
+    541,
     1,
     0,
     0,
     0,
     68,
-    537,
+    548,
     1,
     0,
     0,
     0,
     70,
-    556,
+    550,
     1,
     0,
     0,
     0,
     72,
-    558,
+    569,
     1,
     0,
     0,
     0,
     74,
-    563,
+    571,
     1,
     0,
     0,
     0,
     76,
-    565,
+    576,
     1,
     0,
     0,
     0,
     78,
-    573,
+    578,
     1,
     0,
     0,
     0,
     80,
-    575,
+    586,
     1,
     0,
     0,
     0,
     82,
-    583,
+    588,
     1,
     0,
     0,
     0,
     84,
-    594,
-    1,
-    0,
-    0,
-    0,
-    86,
     596,
     1,
     0,
     0,
     0,
+    86,
+    607,
+    1,
+    0,
+    0,
+    0,
     88,
-    602,
+    609,
     1,
     0,
     0,
     0,
     90,
-    611,
+    615,
     1,
     0,
     0,
     0,
     92,
+    624,
+    1,
+    0,
+    0,
+    0,
     94,
+    96,
     3,
     2,
     1,
     0,
-    93,
-    92,
-    1,
-    0,
-    0,
-    0,
+    95,
     94,
-    97,
-    1,
-    0,
-    0,
-    0,
-    95,
-    93,
-    1,
-    0,
-    0,
-    0,
-    95,
-    96,
     1,
     0,
     0,
     0,
     96,
-    98,
+    99,
     1,
     0,
     0,
@@ -31297,326 +31456,326 @@ class HaloParser extends Parser {
     0,
     0,
     0,
+    97,
     98,
-    99,
-    5,
+    1,
     0,
     0,
+    0,
+    98,
+    100,
     1,
+    0,
+    0,
+    0,
     99,
-    1,
+    97,
     1,
     0,
     0,
     0,
     100,
-    108,
+    101,
+    5,
+    0,
+    0,
+    1,
+    101,
+    1,
+    1,
+    0,
+    0,
+    0,
+    102,
+    110,
     3,
     10,
     5,
     0,
-    101,
-    108,
+    103,
+    110,
     3,
     16,
     8,
     0,
-    102,
-    108,
+    104,
+    110,
     3,
     20,
     10,
     0,
-    103,
-    108,
+    105,
+    110,
     3,
     22,
     11,
     0,
-    104,
-    108,
+    106,
+    110,
     3,
     24,
     12,
     0,
-    105,
-    108,
+    107,
+    110,
     3,
     28,
     14,
     0,
-    106,
     108,
+    110,
     3,
     40,
     20,
     0,
-    107,
-    100,
-    1,
-    0,
-    0,
-    0,
-    107,
-    101,
-    1,
-    0,
-    0,
-    0,
-    107,
+    109,
     102,
-    1,
-    0,
-    0,
-    0,
-    107,
-    103,
-    1,
-    0,
-    0,
-    0,
-    107,
-    104,
-    1,
-    0,
-    0,
-    0,
-    107,
-    105,
-    1,
-    0,
-    0,
-    0,
-    107,
-    106,
-    1,
-    0,
-    0,
-    0,
-    108,
-    3,
     1,
     0,
     0,
     0,
     109,
-    110,
-    7,
+    103,
+    1,
+    0,
+    0,
+    0,
+    109,
+    104,
+    1,
+    0,
+    0,
+    0,
+    109,
+    105,
+    1,
+    0,
+    0,
+    0,
+    109,
+    106,
+    1,
+    0,
+    0,
+    0,
+    109,
+    107,
+    1,
+    0,
+    0,
+    0,
+    109,
+    108,
+    1,
     0,
     0,
     0,
     110,
-    5,
+    3,
     1,
     0,
     0,
     0,
     111,
-    116,
-    5,
-    58,
+    112,
+    7,
+    0,
     0,
     0,
     112,
-    113,
     5,
-    20,
+    1,
+    0,
     0,
     0,
     113,
+    118,
+    5,
+    59,
+    0,
+    0,
+    114,
     115,
+    5,
+    21,
+    0,
+    0,
+    115,
+    117,
     3,
     8,
     4,
     0,
+    116,
     114,
-    112,
     1,
     0,
     0,
     0,
-    115,
+    117,
+    120,
+    1,
+    0,
+    0,
+    0,
     118,
-    1,
-    0,
-    0,
-    0,
     116,
-    114,
     1,
     0,
     0,
     0,
-    116,
-    117,
+    118,
+    119,
     1,
     0,
     0,
     0,
-    117,
+    119,
     7,
     1,
     0,
     0,
     0,
+    120,
     118,
-    116,
     1,
     0,
     0,
     0,
-    119,
-    122,
+    121,
+    124,
     3,
     4,
     2,
     0,
-    120,
     122,
+    124,
     5,
-    56,
+    57,
     0,
     0,
+    123,
     121,
-    119,
-    1,
-    0,
-    0,
-    0,
-    121,
-    120,
-    1,
-    0,
-    0,
-    0,
-    122,
-    9,
     1,
     0,
     0,
     0,
     123,
+    122,
+    1,
+    0,
+    0,
+    0,
     124,
+    9,
+    1,
+    0,
+    0,
+    0,
+    125,
+    126,
     5,
     18,
     0,
     0,
-    124,
-    140,
-    5,
-    60,
-    0,
-    0,
-    125,
-    137,
-    5,
-    21,
-    0,
-    0,
     126,
-    131,
-    3,
-    12,
-    6,
+    142,
+    5,
+    61,
+    0,
     0,
     127,
-    128,
+    139,
     5,
     22,
     0,
     0,
     128,
-    130,
+    133,
     3,
     12,
     6,
     0,
     129,
-    127,
-    1,
-    0,
-    0,
-    0,
     130,
-    133,
-    1,
-    0,
-    0,
-    0,
-    131,
-    129,
-    1,
-    0,
-    0,
-    0,
-    131,
-    132,
-    1,
-    0,
-    0,
-    0,
-    132,
-    135,
-    1,
-    0,
-    0,
-    0,
-    133,
-    131,
-    1,
-    0,
-    0,
-    0,
-    134,
-    136,
-    5,
-    22,
-    0,
-    0,
-    135,
-    134,
-    1,
-    0,
-    0,
-    0,
-    135,
-    136,
-    1,
-    0,
-    0,
-    0,
-    136,
-    138,
-    1,
-    0,
-    0,
-    0,
-    137,
-    126,
-    1,
-    0,
-    0,
-    0,
-    137,
-    138,
-    1,
-    0,
-    0,
-    0,
-    138,
-    139,
-    1,
-    0,
-    0,
-    0,
-    139,
-    141,
     5,
     23,
     0,
     0,
+    130,
+    132,
+    3,
+    12,
+    6,
+    0,
+    131,
+    129,
+    1,
+    0,
+    0,
+    0,
+    132,
+    135,
+    1,
+    0,
+    0,
+    0,
+    133,
+    131,
+    1,
+    0,
+    0,
+    0,
+    133,
+    134,
+    1,
+    0,
+    0,
+    0,
+    134,
+    137,
+    1,
+    0,
+    0,
+    0,
+    135,
+    133,
+    1,
+    0,
+    0,
+    0,
+    136,
+    138,
+    5,
+    23,
+    0,
+    0,
+    137,
+    136,
+    1,
+    0,
+    0,
+    0,
+    137,
+    138,
+    1,
+    0,
+    0,
+    0,
+    138,
     140,
-    125,
+    1,
+    0,
+    0,
+    0,
+    139,
+    128,
+    1,
+    0,
+    0,
+    0,
+    139,
+    140,
     1,
     0,
     0,
@@ -31628,220 +31787,226 @@ class HaloParser extends Parser {
     0,
     0,
     141,
-    158,
-    1,
-    0,
-    0,
-    0,
-    142,
     143,
-    5,
-    19,
-    0,
-    0,
-    143,
-    144,
-    5,
-    58,
-    0,
-    0,
-    144,
-    145,
     5,
     24,
     0,
     0,
+    142,
+    127,
+    1,
+    0,
+    0,
+    0,
+    142,
+    143,
+    1,
+    0,
+    0,
+    0,
+    143,
+    160,
+    1,
+    0,
+    0,
+    0,
+    144,
     145,
-    150,
-    3,
-    14,
-    7,
+    5,
+    19,
+    0,
+    0,
+    145,
+    146,
+    5,
+    59,
+    0,
     0,
     146,
     147,
-    5,
-    22,
-    0,
-    0,
-    147,
-    149,
-    3,
-    14,
-    7,
-    0,
-    148,
-    146,
-    1,
-    0,
-    0,
-    0,
-    149,
-    152,
-    1,
-    0,
-    0,
-    0,
-    150,
-    148,
-    1,
-    0,
-    0,
-    0,
-    150,
-    151,
-    1,
-    0,
-    0,
-    0,
-    151,
-    154,
-    1,
-    0,
-    0,
-    0,
-    152,
-    150,
-    1,
-    0,
-    0,
-    0,
-    153,
-    155,
-    5,
-    22,
-    0,
-    0,
-    154,
-    153,
-    1,
-    0,
-    0,
-    0,
-    154,
-    155,
-    1,
-    0,
-    0,
-    0,
-    155,
-    156,
-    1,
-    0,
-    0,
-    0,
-    156,
-    157,
     5,
     25,
     0,
     0,
+    147,
+    152,
+    3,
+    14,
+    7,
+    0,
+    148,
+    149,
+    5,
+    23,
+    0,
+    0,
+    149,
+    151,
+    3,
+    14,
+    7,
+    0,
+    150,
+    148,
+    1,
+    0,
+    0,
+    0,
+    151,
+    154,
+    1,
+    0,
+    0,
+    0,
+    152,
+    150,
+    1,
+    0,
+    0,
+    0,
+    152,
+    153,
+    1,
+    0,
+    0,
+    0,
+    153,
+    156,
+    1,
+    0,
+    0,
+    0,
+    154,
+    152,
+    1,
+    0,
+    0,
+    0,
+    155,
     157,
-    159,
+    5,
+    23,
+    0,
+    0,
+    156,
+    155,
+    1,
+    0,
+    0,
+    0,
+    156,
+    157,
+    1,
+    0,
+    0,
+    0,
+    157,
+    158,
     1,
     0,
     0,
     0,
     158,
-    142,
-    1,
-    0,
-    0,
-    0,
-    158,
     159,
-    1,
-    0,
+    5,
+    26,
     0,
     0,
     159,
-    11,
+    161,
     1,
     0,
     0,
     0,
     160,
-    163,
-    5,
-    58,
+    144,
+    1,
+    0,
+    0,
+    0,
+    160,
+    161,
+    1,
+    0,
     0,
     0,
     161,
+    11,
+    1,
+    0,
+    0,
+    0,
     162,
+    165,
+    5,
+    59,
+    0,
+    0,
+    163,
+    164,
     5,
     14,
     0,
     0,
-    162,
     164,
+    166,
     5,
-    58,
+    59,
     0,
     0,
+    165,
     163,
-    161,
-    1,
-    0,
-    0,
-    0,
-    163,
-    164,
-    1,
-    0,
-    0,
-    0,
-    164,
-    13,
     1,
     0,
     0,
     0,
     165,
     166,
+    1,
+    0,
+    0,
+    0,
+    166,
+    13,
+    1,
+    0,
+    0,
+    0,
+    167,
+    168,
     3,
     4,
     2,
     0,
-    166,
-    167,
+    168,
+    169,
     5,
-    26,
-    0,
-    0,
-    167,
-    168,
-    3,
-    30,
-    15,
-    0,
-    168,
-    15,
-    1,
-    0,
+    27,
     0,
     0,
     169,
     170,
+    3,
+    30,
+    15,
+    0,
+    170,
+    15,
+    1,
+    0,
+    0,
+    0,
+    171,
+    172,
     5,
     1,
     0,
     0,
-    170,
-    171,
-    5,
-    58,
-    0,
-    0,
-    171,
     172,
+    173,
     5,
-    26,
+    59,
     0,
-    0,
-    172,
-    177,
-    3,
-    18,
-    9,
     0,
     173,
     174,
@@ -31850,22 +32015,22 @@ class HaloParser extends Parser {
     0,
     0,
     174,
-    176,
+    179,
     3,
     18,
     9,
     0,
     175,
-    173,
-    1,
-    0,
+    176,
+    5,
+    28,
     0,
     0,
     176,
-    179,
-    1,
-    0,
-    0,
+    178,
+    3,
+    18,
+    9,
     0,
     177,
     175,
@@ -31873,14 +32038,8 @@ class HaloParser extends Parser {
     0,
     0,
     0,
-    177,
     178,
-    1,
-    0,
-    0,
-    0,
-    178,
-    17,
+    181,
     1,
     0,
     0,
@@ -31891,50 +32050,56 @@ class HaloParser extends Parser {
     0,
     0,
     0,
+    179,
     180,
-    181,
-    5,
-    58,
+    1,
     0,
     0,
+    0,
+    180,
+    17,
+    1,
+    0,
+    0,
+    0,
     181,
-    183,
-    5,
-    24,
+    179,
+    1,
+    0,
     0,
     0,
     182,
-    184,
-    3,
-    62,
-    31,
-    0,
     183,
-    182,
-    1,
-    0,
+    5,
+    59,
     0,
     0,
     183,
-    184,
-    1,
-    0,
-    0,
-    0,
-    184,
     185,
-    1,
-    0,
-    0,
-    0,
-    185,
-    186,
     5,
     25,
     0,
     0,
+    184,
     186,
-    19,
+    3,
+    64,
+    32,
+    0,
+    185,
+    184,
+    1,
+    0,
+    0,
+    0,
+    185,
+    186,
+    1,
+    0,
+    0,
+    0,
+    186,
+    187,
     1,
     0,
     0,
@@ -31942,86 +32107,86 @@ class HaloParser extends Parser {
     187,
     188,
     5,
-    2,
-    0,
-    0,
-    188,
-    189,
-    5,
-    58,
-    0,
-    0,
-    189,
-    190,
-    5,
     26,
     0,
     0,
+    188,
+    19,
+    1,
+    0,
+    0,
+    0,
+    189,
+    190,
+    5,
+    2,
+    0,
+    0,
     190,
     191,
     5,
-    58,
+    59,
     0,
     0,
     191,
-    193,
-    5,
-    24,
-    0,
-    0,
     192,
-    194,
-    3,
-    62,
-    31,
-    0,
-    193,
-    192,
-    1,
-    0,
-    0,
-    0,
-    193,
-    194,
-    1,
-    0,
-    0,
-    0,
-    194,
-    195,
-    1,
-    0,
-    0,
-    0,
-    195,
-    200,
-    5,
-    25,
-    0,
-    0,
-    196,
-    197,
     5,
     27,
     0,
     0,
-    197,
-    199,
-    3,
-    18,
-    9,
+    192,
+    193,
+    5,
+    59,
     0,
-    198,
+    0,
+    193,
+    195,
+    5,
+    25,
+    0,
+    0,
+    194,
+    196,
+    3,
+    64,
+    32,
+    0,
+    195,
+    194,
+    1,
+    0,
+    0,
+    0,
+    195,
     196,
     1,
     0,
     0,
     0,
-    199,
-    202,
+    196,
+    197,
     1,
     0,
     0,
+    0,
+    197,
+    202,
+    5,
+    26,
+    0,
+    0,
+    198,
+    199,
+    5,
+    28,
+    0,
+    0,
+    199,
+    201,
+    3,
+    18,
+    9,
     0,
     200,
     198,
@@ -32029,86 +32194,86 @@ class HaloParser extends Parser {
     0,
     0,
     0,
-    200,
     201,
-    1,
-    0,
-    0,
-    0,
-    201,
-    21,
+    204,
     1,
     0,
     0,
     0,
     202,
     200,
+    1,
+    0,
+    0,
+    0,
+    202,
+    203,
     1,
     0,
     0,
     0,
     203,
-    204,
-    5,
-    3,
+    21,
+    1,
     0,
     0,
+    0,
     204,
-    205,
-    5,
-    58,
+    202,
+    1,
+    0,
     0,
     0,
     205,
     206,
     5,
-    26,
+    3,
     0,
     0,
     206,
     207,
     5,
-    58,
+    59,
     0,
     0,
     207,
+    208,
+    5,
+    27,
+    0,
+    0,
+    208,
     209,
     5,
-    24,
-    0,
-    0,
-    208,
-    210,
-    3,
-    62,
-    31,
-    0,
-    209,
-    208,
-    1,
-    0,
+    59,
     0,
     0,
     209,
-    210,
-    1,
-    0,
-    0,
-    0,
-    210,
     211,
-    1,
-    0,
-    0,
-    0,
-    211,
-    212,
     5,
     25,
     0,
     0,
+    210,
     212,
-    23,
+    3,
+    64,
+    32,
+    0,
+    211,
+    210,
+    1,
+    0,
+    0,
+    0,
+    211,
+    212,
+    1,
+    0,
+    0,
+    0,
+    212,
+    213,
     1,
     0,
     0,
@@ -32116,155 +32281,149 @@ class HaloParser extends Parser {
     213,
     214,
     5,
-    4,
+    26,
     0,
     0,
     214,
-    215,
-    5,
-    58,
+    23,
+    1,
     0,
     0,
+    0,
     215,
-    222,
+    216,
     5,
-    21,
+    4,
     0,
     0,
     216,
-    218,
-    3,
-    26,
-    13,
+    217,
+    5,
+    59,
+    0,
     0,
     217,
-    219,
+    224,
     5,
     22,
     0,
     0,
     218,
-    217,
-    1,
-    0,
-    0,
-    0,
-    218,
-    219,
-    1,
-    0,
-    0,
+    220,
+    3,
+    26,
+    13,
     0,
     219,
     221,
-    1,
-    0,
-    0,
-    0,
-    220,
-    216,
-    1,
-    0,
-    0,
-    0,
-    221,
-    224,
-    1,
-    0,
-    0,
-    0,
-    222,
-    220,
-    1,
-    0,
-    0,
-    0,
-    222,
-    223,
-    1,
-    0,
-    0,
-    0,
-    223,
-    225,
-    1,
-    0,
-    0,
-    0,
-    224,
-    222,
-    1,
-    0,
-    0,
-    0,
-    225,
-    226,
     5,
     23,
     0,
     0,
+    220,
+    219,
+    1,
+    0,
+    0,
+    0,
+    220,
+    221,
+    1,
+    0,
+    0,
+    0,
+    221,
+    223,
+    1,
+    0,
+    0,
+    0,
+    222,
+    218,
+    1,
+    0,
+    0,
+    0,
+    223,
     226,
-    25,
+    1,
+    0,
+    0,
+    0,
+    224,
+    222,
+    1,
+    0,
+    0,
+    0,
+    224,
+    225,
+    1,
+    0,
+    0,
+    0,
+    225,
+    227,
+    1,
+    0,
+    0,
+    0,
+    226,
+    224,
     1,
     0,
     0,
     0,
     227,
     228,
+    5,
+    24,
+    0,
+    0,
+    228,
+    25,
+    1,
+    0,
+    0,
+    0,
+    229,
+    230,
     3,
     4,
     2,
     0,
-    228,
-    229,
-    5,
-    26,
-    0,
-    0,
-    229,
     230,
+    231,
+    5,
+    27,
+    0,
+    0,
+    231,
+    232,
     3,
     46,
     23,
     0,
-    230,
+    232,
     27,
     1,
     0,
     0,
     0,
-    231,
     233,
+    235,
     3,
     36,
     18,
     0,
-    232,
-    231,
-    1,
-    0,
-    0,
-    0,
+    234,
     233,
-    236,
-    1,
-    0,
-    0,
-    0,
-    234,
-    232,
-    1,
-    0,
-    0,
-    0,
-    234,
-    235,
     1,
     0,
     0,
     0,
     235,
-    237,
+    238,
     1,
     0,
     0,
@@ -32275,62 +32434,62 @@ class HaloParser extends Parser {
     0,
     0,
     0,
+    236,
     237,
-    238,
-    5,
-    5,
+    1,
     0,
     0,
-    238,
+    0,
+    237,
     239,
-    5,
-    58,
+    1,
+    0,
+    0,
+    0,
+    238,
+    236,
+    1,
+    0,
     0,
     0,
     239,
     240,
     5,
-    28,
+    5,
     0,
     0,
     240,
-    245,
+    241,
+    5,
+    59,
+    0,
+    0,
+    241,
+    242,
+    5,
+    29,
+    0,
+    0,
+    242,
+    247,
     3,
     30,
     15,
     0,
-    241,
-    242,
-    5,
-    22,
-    0,
-    0,
-    242,
+    243,
     244,
+    5,
+    23,
+    0,
+    0,
+    244,
+    246,
     3,
     32,
     16,
     0,
-    243,
-    241,
-    1,
-    0,
-    0,
-    0,
-    244,
-    247,
-    1,
-    0,
-    0,
-    0,
     245,
     243,
-    1,
-    0,
-    0,
-    0,
-    245,
-    246,
     1,
     0,
     0,
@@ -32347,178 +32506,184 @@ class HaloParser extends Parser {
     0,
     0,
     0,
-    248,
-    250,
-    5,
-    22,
-    0,
-    0,
-    249,
+    247,
     248,
     1,
     0,
     0,
     0,
+    248,
+    251,
+    1,
+    0,
+    0,
+    0,
     249,
-    250,
+    247,
     1,
     0,
     0,
     0,
     250,
-    251,
-    1,
-    0,
-    0,
-    0,
-    251,
-    255,
+    252,
     5,
-    29,
+    23,
+    0,
+    0,
+    251,
+    250,
+    1,
+    0,
+    0,
+    0,
+    251,
+    252,
+    1,
+    0,
     0,
     0,
     252,
+    253,
+    1,
+    0,
+    0,
+    0,
+    253,
+    257,
+    5,
+    30,
+    0,
+    0,
     254,
+    256,
     3,
     34,
     17,
     0,
-    253,
-    252,
-    1,
-    0,
-    0,
-    0,
+    255,
     254,
+    1,
+    0,
+    0,
+    0,
+    256,
+    259,
+    1,
+    0,
+    0,
+    0,
     257,
-    1,
-    0,
-    0,
-    0,
     255,
-    253,
     1,
     0,
     0,
     0,
-    255,
-    256,
+    257,
+    258,
     1,
     0,
     0,
     0,
-    256,
+    258,
     29,
     1,
     0,
     0,
     0,
+    259,
     257,
-    255,
     1,
     0,
     0,
     0,
-    258,
-    262,
-    5,
-    57,
-    0,
-    0,
-    259,
-    262,
-    5,
-    60,
-    0,
-    0,
     260,
+    264,
+    5,
+    58,
+    0,
+    0,
+    261,
+    264,
+    5,
+    61,
+    0,
+    0,
     262,
+    264,
     3,
     6,
     3,
     0,
-    261,
-    258,
-    1,
-    0,
-    0,
-    0,
-    261,
-    259,
-    1,
-    0,
-    0,
-    0,
-    261,
+    263,
     260,
-    1,
-    0,
-    0,
-    0,
-    262,
-    31,
     1,
     0,
     0,
     0,
     263,
+    261,
+    1,
+    0,
+    0,
+    0,
+    263,
+    262,
+    1,
+    0,
+    0,
+    0,
     264,
+    31,
+    1,
+    0,
+    0,
+    0,
+    265,
+    266,
     3,
     4,
     2,
     0,
-    264,
-    265,
+    266,
+    267,
     5,
-    26,
+    27,
     0,
     0,
-    265,
-    266,
+    267,
+    268,
     3,
-    70,
-    35,
+    72,
+    36,
     0,
-    266,
+    268,
     33,
     1,
     0,
     0,
     0,
-    267,
-    268,
+    269,
+    270,
     5,
     7,
     0,
     0,
-    268,
-    273,
-    5,
-    58,
-    0,
-    0,
-    269,
     270,
+    275,
     5,
-    22,
-    0,
-    0,
-    270,
-    272,
-    5,
-    58,
+    59,
     0,
     0,
     271,
-    269,
-    1,
-    0,
+    272,
+    5,
+    23,
     0,
     0,
     272,
-    275,
-    1,
-    0,
+    274,
+    5,
+    59,
     0,
     0,
     273,
@@ -32527,58 +32692,58 @@ class HaloParser extends Parser {
     0,
     0,
     0,
-    273,
     274,
-    1,
-    0,
-    0,
-    0,
-    274,
-    288,
+    277,
     1,
     0,
     0,
     0,
     275,
     273,
+    1,
+    0,
+    0,
+    0,
+    275,
+    276,
     1,
     0,
     0,
     0,
     276,
+    290,
+    1,
+    0,
+    0,
+    0,
     277,
+    275,
+    1,
+    0,
+    0,
+    0,
+    278,
+    279,
     5,
     8,
     0,
     0,
-    277,
-    282,
-    5,
-    58,
-    0,
-    0,
-    278,
     279,
+    284,
     5,
-    22,
-    0,
-    0,
-    279,
-    281,
-    5,
-    58,
+    59,
     0,
     0,
     280,
-    278,
-    1,
-    0,
+    281,
+    5,
+    23,
     0,
     0,
     281,
-    284,
-    1,
-    0,
+    283,
+    5,
+    59,
     0,
     0,
     282,
@@ -32587,158 +32752,152 @@ class HaloParser extends Parser {
     0,
     0,
     0,
-    282,
     283,
-    1,
-    0,
-    0,
-    0,
-    283,
-    288,
+    286,
     1,
     0,
     0,
     0,
     284,
     282,
+    1,
+    0,
+    0,
+    0,
+    284,
+    285,
     1,
     0,
     0,
     0,
     285,
+    290,
+    1,
+    0,
+    0,
+    0,
     286,
+    284,
+    1,
+    0,
+    0,
+    0,
+    287,
+    288,
     5,
     9,
     0,
     0,
-    286,
     288,
+    290,
     7,
     1,
     0,
     0,
-    287,
-    267,
-    1,
-    0,
-    0,
-    0,
-    287,
-    276,
-    1,
-    0,
-    0,
-    0,
-    287,
-    285,
-    1,
-    0,
-    0,
-    0,
-    288,
-    35,
+    289,
+    269,
     1,
     0,
     0,
     0,
     289,
+    278,
+    1,
+    0,
+    0,
+    0,
+    289,
+    287,
+    1,
+    0,
+    0,
+    0,
     290,
+    35,
+    1,
+    0,
+    0,
+    0,
+    291,
+    292,
     5,
-    30,
+    31,
     0,
     0,
-    290,
-    303,
+    292,
+    305,
     3,
     4,
     2,
     0,
-    291,
-    300,
-    5,
-    24,
-    0,
-    0,
-    292,
-    297,
-    3,
-    38,
-    19,
-    0,
     293,
-    294,
-    5,
-    22,
-    0,
-    0,
-    294,
-    296,
-    3,
-    38,
-    19,
-    0,
-    295,
-    293,
-    1,
-    0,
-    0,
-    0,
-    296,
-    299,
-    1,
-    0,
-    0,
-    0,
-    297,
-    295,
-    1,
-    0,
-    0,
-    0,
-    297,
-    298,
-    1,
-    0,
-    0,
-    0,
-    298,
-    301,
-    1,
-    0,
-    0,
-    0,
-    299,
-    297,
-    1,
-    0,
-    0,
-    0,
-    300,
-    292,
-    1,
-    0,
-    0,
-    0,
-    300,
-    301,
-    1,
-    0,
-    0,
-    0,
-    301,
     302,
-    1,
-    0,
-    0,
-    0,
-    302,
-    304,
     5,
     25,
     0,
     0,
+    294,
+    299,
+    3,
+    38,
+    19,
+    0,
+    295,
+    296,
+    5,
+    23,
+    0,
+    0,
+    296,
+    298,
+    3,
+    38,
+    19,
+    0,
+    297,
+    295,
+    1,
+    0,
+    0,
+    0,
+    298,
+    301,
+    1,
+    0,
+    0,
+    0,
+    299,
+    297,
+    1,
+    0,
+    0,
+    0,
+    299,
+    300,
+    1,
+    0,
+    0,
+    0,
+    300,
     303,
-    291,
+    1,
+    0,
+    0,
+    0,
+    301,
+    299,
+    1,
+    0,
+    0,
+    0,
+    302,
+    294,
+    1,
+    0,
+    0,
+    0,
+    302,
+    303,
     1,
     0,
     0,
@@ -32750,229 +32909,229 @@ class HaloParser extends Parser {
     0,
     0,
     304,
+    306,
+    5,
+    26,
+    0,
+    0,
+    305,
+    293,
+    1,
+    0,
+    0,
+    0,
+    305,
+    306,
+    1,
+    0,
+    0,
+    0,
+    306,
     37,
     1,
     0,
     0,
     0,
-    305,
-    309,
-    3,
-    72,
-    36,
-    0,
-    306,
-    309,
-    5,
-    57,
-    0,
-    0,
     307,
+    311,
+    3,
+    74,
+    37,
+    0,
+    308,
+    311,
+    5,
+    58,
+    0,
+    0,
     309,
+    311,
     3,
     6,
     3,
     0,
-    308,
-    305,
-    1,
-    0,
-    0,
-    0,
-    308,
-    306,
-    1,
-    0,
-    0,
-    0,
-    308,
+    310,
     307,
     1,
     0,
     0,
     0,
+    310,
+    308,
+    1,
+    0,
+    0,
+    0,
+    310,
     309,
+    1,
+    0,
+    0,
+    0,
+    311,
     39,
     1,
     0,
     0,
     0,
-    310,
     312,
+    314,
     3,
     36,
     18,
     0,
-    311,
-    310,
-    1,
-    0,
-    0,
-    0,
+    313,
     312,
-    315,
-    1,
-    0,
-    0,
-    0,
-    313,
-    311,
-    1,
-    0,
-    0,
-    0,
-    313,
-    314,
     1,
     0,
     0,
     0,
     314,
-    316,
-    1,
-    0,
-    0,
-    0,
-    315,
-    313,
-    1,
-    0,
-    0,
-    0,
-    316,
     317,
+    1,
+    0,
+    0,
+    0,
+    315,
+    313,
+    1,
+    0,
+    0,
+    0,
+    315,
+    316,
+    1,
+    0,
+    0,
+    0,
+    316,
+    318,
+    1,
+    0,
+    0,
+    0,
+    317,
+    315,
+    1,
+    0,
+    0,
+    0,
+    318,
+    319,
     5,
     6,
     0,
     0,
-    317,
-    318,
-    5,
-    58,
-    0,
-    0,
-    318,
+    319,
     320,
     5,
-    24,
-    0,
-    0,
-    319,
-    321,
-    3,
-    42,
-    21,
-    0,
-    320,
-    319,
-    1,
-    0,
+    59,
     0,
     0,
     320,
-    321,
-    1,
-    0,
-    0,
-    0,
-    321,
     322,
-    1,
-    0,
-    0,
-    0,
-    322,
-    325,
     5,
     25,
     0,
     0,
+    321,
     323,
-    324,
-    5,
-    31,
-    0,
-    0,
-    324,
-    326,
     3,
-    46,
-    23,
+    42,
+    21,
     0,
-    325,
+    322,
+    321,
+    1,
+    0,
+    0,
+    0,
+    322,
     323,
     1,
     0,
     0,
     0,
-    325,
-    326,
+    323,
+    324,
     1,
     0,
     0,
     0,
-    326,
+    324,
     327,
-    1,
-    0,
-    0,
-    0,
-    327,
-    328,
     5,
     26,
     0,
     0,
+    325,
+    326,
+    5,
+    32,
+    0,
+    0,
+    326,
+    328,
+    3,
+    46,
+    23,
+    0,
+    327,
+    325,
+    1,
+    0,
+    0,
+    0,
+    327,
+    328,
+    1,
+    0,
+    0,
+    0,
     328,
     329,
+    1,
+    0,
+    0,
+    0,
+    329,
+    330,
+    5,
+    27,
+    0,
+    0,
+    330,
+    331,
     3,
     48,
     24,
     0,
-    329,
+    331,
     41,
     1,
     0,
     0,
     0,
-    330,
-    335,
-    3,
-    44,
-    22,
-    0,
-    331,
     332,
-    5,
-    22,
-    0,
-    0,
-    332,
-    334,
-    3,
-    44,
-    22,
-    0,
-    333,
-    331,
-    1,
-    0,
-    0,
-    0,
-    334,
     337,
-    1,
+    3,
+    44,
+    22,
+    0,
+    333,
+    334,
+    5,
+    23,
     0,
     0,
+    334,
+    336,
+    3,
+    44,
+    22,
     0,
     335,
     333,
-    1,
-    0,
-    0,
-    0,
-    335,
-    336,
     1,
     0,
     0,
@@ -32989,188 +33148,188 @@ class HaloParser extends Parser {
     0,
     0,
     0,
+    337,
     338,
+    1,
+    0,
+    0,
+    0,
+    338,
+    341,
+    1,
+    0,
+    0,
+    0,
+    339,
+    337,
+    1,
+    0,
+    0,
+    0,
     340,
+    342,
     5,
-    22,
+    23,
     0,
     0,
-    339,
-    338,
-    1,
-    0,
-    0,
-    0,
-    339,
+    341,
     340,
-    1,
-    0,
-    0,
-    0,
-    340,
-    43,
     1,
     0,
     0,
     0,
     341,
     342,
-    5,
-    58,
+    1,
+    0,
     0,
     0,
     342,
-    343,
-    5,
-    26,
+    43,
+    1,
+    0,
     0,
     0,
     343,
     344,
+    5,
+    59,
+    0,
+    0,
+    344,
+    345,
+    5,
+    27,
+    0,
+    0,
+    345,
+    346,
     3,
     46,
     23,
     0,
-    344,
+    346,
     45,
     1,
     0,
     0,
     0,
-    345,
-    357,
+    347,
+    359,
     3,
     6,
     3,
     0,
-    346,
-    347,
-    5,
-    32,
-    0,
-    0,
-    347,
-    352,
-    3,
-    46,
-    23,
-    0,
     348,
     349,
-    5,
-    22,
-    0,
-    0,
-    349,
-    351,
-    3,
-    46,
-    23,
-    0,
-    350,
-    348,
-    1,
-    0,
-    0,
-    0,
-    351,
-    354,
-    1,
-    0,
-    0,
-    0,
-    352,
-    350,
-    1,
-    0,
-    0,
-    0,
-    352,
-    353,
-    1,
-    0,
-    0,
-    0,
-    353,
-    355,
-    1,
-    0,
-    0,
-    0,
-    354,
-    352,
-    1,
-    0,
-    0,
-    0,
-    355,
-    356,
     5,
     33,
     0,
     0,
+    349,
+    354,
+    3,
+    46,
+    23,
+    0,
+    350,
+    351,
+    5,
+    23,
+    0,
+    0,
+    351,
+    353,
+    3,
+    46,
+    23,
+    0,
+    352,
+    350,
+    1,
+    0,
+    0,
+    0,
+    353,
     356,
-    358,
+    1,
+    0,
+    0,
+    0,
+    354,
+    352,
+    1,
+    0,
+    0,
+    0,
+    354,
+    355,
+    1,
+    0,
+    0,
+    0,
+    355,
+    357,
+    1,
+    0,
+    0,
+    0,
+    356,
+    354,
     1,
     0,
     0,
     0,
     357,
-    346,
+    358,
+    5,
+    34,
+    0,
+    0,
+    358,
+    360,
     1,
     0,
     0,
     0,
-    357,
-    358,
+    359,
+    348,
     1,
     0,
     0,
     0,
-    358,
+    359,
+    360,
+    1,
+    0,
+    0,
+    0,
+    360,
     47,
     1,
     0,
     0,
     0,
-    359,
-    363,
+    361,
+    365,
     3,
-    74,
-    37,
+    76,
+    38,
     0,
-    360,
     362,
+    364,
     3,
     50,
     25,
     0,
-    361,
-    360,
-    1,
-    0,
-    0,
-    0,
+    363,
     362,
-    365,
-    1,
-    0,
-    0,
-    0,
-    363,
-    361,
-    1,
-    0,
-    0,
-    0,
-    363,
-    364,
     1,
     0,
     0,
     0,
     364,
-    372,
+    367,
     1,
     0,
     0,
@@ -33181,824 +33340,830 @@ class HaloParser extends Parser {
     0,
     0,
     0,
+    365,
     366,
+    1,
+    0,
+    0,
+    0,
+    366,
+    374,
+    1,
+    0,
+    0,
+    0,
+    367,
+    365,
+    1,
+    0,
+    0,
+    0,
     368,
+    370,
     3,
     50,
     25,
     0,
-    367,
-    366,
-    1,
-    0,
-    0,
-    0,
+    369,
     368,
-    369,
-    1,
-    0,
-    0,
-    0,
-    369,
-    367,
-    1,
-    0,
-    0,
-    0,
-    369,
-    370,
     1,
     0,
     0,
     0,
     370,
-    372,
+    371,
     1,
     0,
     0,
     0,
     371,
-    359,
+    369,
     1,
     0,
     0,
     0,
     371,
-    367,
+    372,
     1,
     0,
     0,
     0,
     372,
-    49,
+    374,
     1,
     0,
     0,
     0,
     373,
+    361,
+    1,
+    0,
+    0,
+    0,
+    373,
+    369,
+    1,
+    0,
+    0,
+    0,
     374,
+    49,
+    1,
+    0,
+    0,
+    0,
+    375,
+    376,
     5,
-    51,
+    52,
     0,
     0,
-    374,
     376,
+    378,
     3,
-    60,
-    30,
+    62,
+    31,
     0,
-    375,
     377,
+    379,
     3,
-    54,
-    27,
+    56,
+    28,
     0,
-    376,
-    375,
-    1,
-    0,
-    0,
-    0,
-    376,
+    378,
     377,
-    1,
-    0,
-    0,
-    0,
-    377,
-    468,
     1,
     0,
     0,
     0,
     378,
     379,
-    5,
-    49,
+    1,
+    0,
     0,
     0,
     379,
-    380,
-    5,
-    24,
-    0,
-    0,
-    380,
     381,
-    3,
-    78,
-    39,
-    0,
-    381,
-    383,
-    5,
-    25,
+    1,
     0,
     0,
+    0,
+    380,
     382,
-    384,
-    5,
-    34,
-    0,
-    0,
-    383,
-    382,
-    1,
-    0,
-    0,
-    0,
-    383,
-    384,
-    1,
-    0,
-    0,
-    0,
-    384,
-    468,
-    1,
-    0,
-    0,
-    0,
-    385,
-    386,
-    5,
-    49,
-    0,
-    0,
-    386,
-    387,
-    5,
-    21,
-    0,
-    0,
-    387,
-    392,
-    3,
-    56,
-    28,
-    0,
-    388,
-    389,
-    5,
-    22,
-    0,
-    0,
-    389,
-    391,
-    3,
-    56,
-    28,
-    0,
-    390,
-    388,
-    1,
-    0,
-    0,
-    0,
-    391,
-    394,
-    1,
-    0,
-    0,
-    0,
-    392,
-    390,
-    1,
-    0,
-    0,
-    0,
-    392,
-    393,
-    1,
-    0,
-    0,
-    0,
-    393,
-    396,
-    1,
-    0,
-    0,
-    0,
-    394,
-    392,
-    1,
-    0,
-    0,
-    0,
-    395,
-    397,
-    5,
-    22,
-    0,
-    0,
-    396,
-    395,
-    1,
-    0,
-    0,
-    0,
-    396,
-    397,
-    1,
-    0,
-    0,
-    0,
-    397,
-    398,
-    1,
-    0,
-    0,
-    0,
-    398,
-    400,
-    5,
-    23,
-    0,
-    0,
-    399,
-    401,
     3,
     54,
     27,
     0,
-    400,
+    381,
+    380,
+    1,
+    0,
+    0,
+    0,
+    381,
+    382,
+    1,
+    0,
+    0,
+    0,
+    382,
+    476,
+    1,
+    0,
+    0,
+    0,
+    383,
+    384,
+    5,
+    50,
+    0,
+    0,
+    384,
+    385,
+    5,
+    25,
+    0,
+    0,
+    385,
+    386,
+    3,
+    80,
+    40,
+    0,
+    386,
+    388,
+    5,
+    26,
+    0,
+    0,
+    387,
+    389,
+    5,
+    35,
+    0,
+    0,
+    388,
+    387,
+    1,
+    0,
+    0,
+    0,
+    388,
+    389,
+    1,
+    0,
+    0,
+    0,
+    389,
+    476,
+    1,
+    0,
+    0,
+    0,
+    390,
+    391,
+    5,
+    50,
+    0,
+    0,
+    391,
+    392,
+    5,
+    22,
+    0,
+    0,
+    392,
+    397,
+    3,
+    58,
+    29,
+    0,
+    393,
+    394,
+    5,
+    23,
+    0,
+    0,
+    394,
+    396,
+    3,
+    58,
+    29,
+    0,
+    395,
+    393,
+    1,
+    0,
+    0,
+    0,
+    396,
     399,
     1,
     0,
     0,
     0,
-    400,
+    397,
+    395,
+    1,
+    0,
+    0,
+    0,
+    397,
+    398,
+    1,
+    0,
+    0,
+    0,
+    398,
     401,
     1,
     0,
     0,
     0,
+    399,
+    397,
+    1,
+    0,
+    0,
+    0,
+    400,
+    402,
+    5,
+    23,
+    0,
+    0,
     401,
-    468,
+    400,
+    1,
+    0,
+    0,
+    0,
+    401,
+    402,
     1,
     0,
     0,
     0,
     402,
     403,
-    5,
-    48,
+    1,
+    0,
     0,
     0,
     403,
+    405,
+    5,
+    24,
+    0,
+    0,
     404,
+    406,
+    3,
+    54,
+    27,
+    0,
+    405,
+    404,
+    1,
+    0,
+    0,
+    0,
+    405,
+    406,
+    1,
+    0,
+    0,
+    0,
+    406,
+    476,
+    1,
+    0,
+    0,
+    0,
+    407,
+    408,
+    5,
+    49,
+    0,
+    0,
+    408,
+    409,
     5,
     11,
     0,
     0,
-    404,
-    406,
-    5,
-    24,
-    0,
-    0,
-    405,
-    407,
-    3,
-    62,
-    31,
-    0,
-    406,
-    405,
-    1,
-    0,
-    0,
-    0,
-    406,
-    407,
-    1,
-    0,
-    0,
-    0,
-    407,
-    408,
-    1,
-    0,
-    0,
-    0,
-    408,
-    410,
+    409,
+    411,
     5,
     25,
     0,
     0,
-    409,
-    411,
+    410,
+    412,
     3,
-    54,
-    27,
+    64,
+    32,
     0,
-    410,
-    409,
-    1,
-    0,
-    0,
-    0,
-    410,
     411,
+    410,
     1,
     0,
     0,
     0,
     411,
-    468,
+    412,
     1,
     0,
     0,
     0,
     412,
     413,
-    5,
-    47,
+    1,
+    0,
     0,
     0,
     413,
-    414,
-    5,
-    21,
-    0,
-    0,
-    414,
-    419,
-    3,
-    58,
-    29,
-    0,
     415,
+    5,
+    26,
+    0,
+    0,
+    414,
     416,
-    5,
-    22,
-    0,
-    0,
-    416,
-    418,
-    3,
-    58,
-    29,
-    0,
-    417,
-    415,
-    1,
-    0,
-    0,
-    0,
-    418,
-    421,
-    1,
-    0,
-    0,
-    0,
-    419,
-    417,
-    1,
-    0,
-    0,
-    0,
-    419,
-    420,
-    1,
-    0,
-    0,
-    0,
-    420,
-    423,
-    1,
-    0,
-    0,
-    0,
-    421,
-    419,
-    1,
-    0,
-    0,
-    0,
-    422,
-    424,
-    5,
-    22,
-    0,
-    0,
-    423,
-    422,
-    1,
-    0,
-    0,
-    0,
-    423,
-    424,
-    1,
-    0,
-    0,
-    0,
-    424,
-    425,
-    1,
-    0,
-    0,
-    0,
-    425,
-    427,
-    5,
-    23,
-    0,
-    0,
-    426,
-    428,
     3,
     54,
     27,
     0,
-    427,
-    426,
+    415,
+    414,
     1,
     0,
     0,
     0,
-    427,
-    428,
+    415,
+    416,
     1,
     0,
     0,
     0,
-    428,
-    468,
+    416,
+    476,
     1,
     0,
     0,
     0,
-    429,
-    430,
+    417,
+    418,
     5,
-    47,
+    48,
     0,
     0,
-    430,
-    431,
-    5,
-    15,
-    0,
-    0,
-    431,
-    432,
-    5,
-    24,
-    0,
-    0,
-    432,
-    433,
-    5,
-    58,
-    0,
-    0,
-    433,
-    434,
-    5,
-    16,
-    0,
-    0,
-    434,
-    437,
-    3,
-    66,
-    33,
-    0,
-    435,
-    436,
+    418,
+    419,
     5,
     22,
     0,
     0,
-    436,
-    438,
-    3,
-    62,
-    31,
-    0,
-    437,
-    435,
-    1,
-    0,
-    0,
-    0,
-    437,
-    438,
-    1,
-    0,
-    0,
-    0,
-    438,
-    439,
-    1,
-    0,
-    0,
-    0,
-    439,
-    440,
-    5,
-    25,
-    0,
-    0,
-    440,
-    441,
-    5,
-    34,
-    0,
-    0,
-    441,
-    443,
+    419,
+    424,
     3,
     60,
     30,
     0,
-    442,
-    444,
+    420,
+    421,
+    5,
+    23,
+    0,
+    0,
+    421,
+    423,
     3,
-    54,
-    27,
+    60,
+    30,
     0,
-    443,
-    442,
+    422,
+    420,
     1,
     0,
     0,
     0,
-    443,
-    444,
+    423,
+    426,
     1,
     0,
     0,
     0,
-    444,
-    468,
+    424,
+    422,
     1,
     0,
     0,
     0,
-    445,
-    446,
+    424,
+    425,
+    1,
+    0,
+    0,
+    0,
+    425,
+    428,
+    1,
+    0,
+    0,
+    0,
+    426,
+    424,
+    1,
+    0,
+    0,
+    0,
+    427,
+    429,
     5,
-    50,
+    23,
     0,
     0,
-    446,
-    447,
-    5,
-    12,
-    0,
-    0,
-    447,
-    448,
-    5,
-    24,
-    0,
-    0,
-    448,
-    449,
-    3,
-    66,
-    33,
-    0,
-    449,
-    451,
-    5,
-    25,
-    0,
-    0,
-    450,
-    452,
-    3,
-    54,
-    27,
-    0,
-    451,
-    450,
+    428,
+    427,
     1,
     0,
     0,
     0,
-    451,
-    452,
-    1,
-    0,
-    0,
-    0,
-    452,
-    468,
-    1,
-    0,
-    0,
-    0,
-    453,
-    454,
-    5,
-    46,
-    0,
-    0,
-    454,
-    455,
-    5,
-    13,
-    0,
-    0,
-    455,
-    456,
-    5,
-    24,
-    0,
-    0,
-    456,
-    457,
-    5,
-    58,
-    0,
-    0,
-    457,
-    458,
-    5,
-    22,
-    0,
-    0,
-    458,
-    461,
-    3,
-    52,
-    26,
-    0,
-    459,
-    460,
-    5,
-    22,
-    0,
-    0,
-    460,
-    462,
-    3,
-    62,
-    31,
-    0,
-    461,
-    459,
-    1,
-    0,
-    0,
-    0,
-    461,
-    462,
-    1,
-    0,
-    0,
-    0,
-    462,
-    463,
-    1,
-    0,
-    0,
-    0,
-    463,
-    465,
-    5,
-    25,
-    0,
-    0,
-    464,
-    466,
-    3,
-    54,
-    27,
-    0,
-    465,
-    464,
-    1,
-    0,
-    0,
-    0,
-    465,
-    466,
-    1,
-    0,
-    0,
-    0,
-    466,
-    468,
-    1,
-    0,
-    0,
-    0,
-    467,
-    373,
-    1,
-    0,
-    0,
-    0,
-    467,
-    378,
-    1,
-    0,
-    0,
-    0,
-    467,
-    385,
-    1,
-    0,
-    0,
-    0,
-    467,
-    402,
-    1,
-    0,
-    0,
-    0,
-    467,
-    412,
-    1,
-    0,
-    0,
-    0,
-    467,
+    428,
     429,
     1,
     0,
     0,
     0,
-    467,
-    445,
+    429,
+    430,
     1,
     0,
     0,
     0,
+    430,
+    432,
+    5,
+    24,
+    0,
+    0,
+    431,
+    433,
+    3,
+    54,
+    27,
+    0,
+    432,
+    431,
+    1,
+    0,
+    0,
+    0,
+    432,
+    433,
+    1,
+    0,
+    0,
+    0,
+    433,
+    476,
+    1,
+    0,
+    0,
+    0,
+    434,
+    435,
+    5,
+    48,
+    0,
+    0,
+    435,
+    436,
+    5,
+    15,
+    0,
+    0,
+    436,
+    437,
+    5,
+    25,
+    0,
+    0,
+    437,
+    438,
+    5,
+    59,
+    0,
+    0,
+    438,
+    439,
+    5,
+    16,
+    0,
+    0,
+    439,
+    442,
+    3,
+    68,
+    34,
+    0,
+    440,
+    441,
+    5,
+    23,
+    0,
+    0,
+    441,
+    443,
+    3,
+    64,
+    32,
+    0,
+    442,
+    440,
+    1,
+    0,
+    0,
+    0,
+    442,
+    443,
+    1,
+    0,
+    0,
+    0,
+    443,
+    444,
+    1,
+    0,
+    0,
+    0,
+    444,
+    445,
+    5,
+    26,
+    0,
+    0,
+    445,
+    446,
+    5,
+    35,
+    0,
+    0,
+    446,
+    448,
+    3,
+    62,
+    31,
+    0,
+    447,
+    449,
+    3,
+    56,
+    28,
+    0,
+    448,
+    447,
+    1,
+    0,
+    0,
+    0,
+    448,
+    449,
+    1,
+    0,
+    0,
+    0,
+    449,
+    451,
+    1,
+    0,
+    0,
+    0,
+    450,
+    452,
+    3,
+    54,
+    27,
+    0,
+    451,
+    450,
+    1,
+    0,
+    0,
+    0,
+    451,
+    452,
+    1,
+    0,
+    0,
+    0,
+    452,
+    476,
+    1,
+    0,
+    0,
+    0,
+    453,
+    454,
+    5,
+    51,
+    0,
+    0,
+    454,
+    455,
+    5,
+    12,
+    0,
+    0,
+    455,
+    456,
+    5,
+    25,
+    0,
+    0,
+    456,
+    457,
+    3,
+    68,
+    34,
+    0,
+    457,
+    459,
+    5,
+    26,
+    0,
+    0,
+    458,
+    460,
+    3,
+    54,
+    27,
+    0,
+    459,
+    458,
+    1,
+    0,
+    0,
+    0,
+    459,
+    460,
+    1,
+    0,
+    0,
+    0,
+    460,
+    476,
+    1,
+    0,
+    0,
+    0,
+    461,
+    462,
+    5,
+    47,
+    0,
+    0,
+    462,
+    463,
+    5,
+    13,
+    0,
+    0,
+    463,
+    464,
+    5,
+    25,
+    0,
+    0,
+    464,
+    465,
+    5,
+    59,
+    0,
+    0,
+    465,
+    466,
+    5,
+    23,
+    0,
+    0,
+    466,
+    469,
+    3,
+    52,
+    26,
+    0,
     467,
+    468,
+    5,
+    23,
+    0,
+    0,
+    468,
+    470,
+    3,
+    64,
+    32,
+    0,
+    469,
+    467,
+    1,
+    0,
+    0,
+    0,
+    469,
+    470,
+    1,
+    0,
+    0,
+    0,
+    470,
+    471,
+    1,
+    0,
+    0,
+    0,
+    471,
+    473,
+    5,
+    26,
+    0,
+    0,
+    472,
+    474,
+    3,
+    54,
+    27,
+    0,
+    473,
+    472,
+    1,
+    0,
+    0,
+    0,
+    473,
+    474,
+    1,
+    0,
+    0,
+    0,
+    474,
+    476,
+    1,
+    0,
+    0,
+    0,
+    475,
+    375,
+    1,
+    0,
+    0,
+    0,
+    475,
+    383,
+    1,
+    0,
+    0,
+    0,
+    475,
+    390,
+    1,
+    0,
+    0,
+    0,
+    475,
+    407,
+    1,
+    0,
+    0,
+    0,
+    475,
+    417,
+    1,
+    0,
+    0,
+    0,
+    475,
+    434,
+    1,
+    0,
+    0,
+    0,
+    475,
     453,
     1,
     0,
     0,
     0,
-    468,
+    475,
+    461,
+    1,
+    0,
+    0,
+    0,
+    476,
     51,
-    1,
-    0,
-    0,
-    0,
-    469,
-    470,
-    5,
-    24,
-    0,
-    0,
-    470,
-    471,
-    3,
-    78,
-    39,
-    0,
-    471,
-    472,
-    5,
-    25,
-    0,
-    0,
-    472,
-    476,
-    1,
-    0,
-    0,
-    0,
-    473,
-    476,
-    5,
-    60,
-    0,
-    0,
-    474,
-    476,
-    5,
-    59,
-    0,
-    0,
-    475,
-    469,
-    1,
-    0,
-    0,
-    0,
-    475,
-    473,
-    1,
-    0,
-    0,
-    0,
-    475,
-    474,
-    1,
-    0,
-    0,
-    0,
-    476,
-    53,
     1,
     0,
     0,
@@ -34006,278 +34171,284 @@ class HaloParser extends Parser {
     477,
     478,
     5,
-    14,
+    25,
     0,
     0,
     478,
     479,
     3,
+    80,
+    40,
+    0,
+    479,
+    480,
+    5,
+    26,
+    0,
+    0,
+    480,
+    484,
+    1,
+    0,
+    0,
+    0,
+    481,
+    484,
+    5,
+    61,
+    0,
+    0,
+    482,
+    484,
+    5,
+    60,
+    0,
+    0,
+    483,
+    477,
+    1,
+    0,
+    0,
+    0,
+    483,
+    481,
+    1,
+    0,
+    0,
+    0,
+    483,
+    482,
+    1,
+    0,
+    0,
+    0,
+    484,
+    53,
+    1,
+    0,
+    0,
+    0,
+    485,
+    486,
+    5,
+    14,
+    0,
+    0,
+    486,
+    487,
+    3,
     4,
     2,
     0,
-    479,
+    487,
     55,
     1,
     0,
     0,
     0,
-    480,
-    481,
+    488,
+    491,
     5,
-    24,
+    20,
     0,
     0,
-    481,
-    482,
+    489,
+    492,
     3,
     78,
     39,
     0,
-    482,
-    483,
-    5,
-    25,
-    0,
-    0,
-    483,
-    484,
-    5,
-    34,
-    0,
-    0,
-    484,
-    485,
+    490,
+    492,
     3,
-    60,
-    30,
-    0,
-    485,
-    490,
-    1,
-    0,
-    0,
-    0,
-    486,
-    487,
-    5,
-    17,
-    0,
-    0,
-    487,
-    488,
-    5,
-    34,
-    0,
-    0,
-    488,
-    490,
+    6,
     3,
-    60,
-    30,
     0,
+    491,
     489,
-    480,
     1,
     0,
     0,
     0,
-    489,
-    486,
-    1,
-    0,
-    0,
-    0,
+    491,
     490,
+    1,
+    0,
+    0,
+    0,
+    492,
     57,
     1,
     0,
     0,
     0,
-    491,
     493,
+    494,
+    5,
+    25,
+    0,
+    0,
+    494,
+    495,
     3,
-    60,
-    30,
-    0,
-    492,
-    494,
-    3,
-    54,
-    27,
-    0,
-    493,
-    492,
-    1,
-    0,
-    0,
-    0,
-    493,
-    494,
-    1,
-    0,
-    0,
-    0,
-    494,
-    500,
-    1,
-    0,
-    0,
+    80,
+    40,
     0,
     495,
+    496,
+    5,
+    26,
+    0,
+    0,
+    496,
     497,
     5,
-    58,
+    35,
     0,
     0,
-    496,
+    497,
     498,
     3,
-    54,
-    27,
-    0,
-    497,
-    496,
-    1,
-    0,
-    0,
-    0,
-    497,
-    498,
-    1,
-    0,
-    0,
+    62,
+    31,
     0,
     498,
-    500,
+    503,
     1,
     0,
     0,
     0,
     499,
-    491,
-    1,
-    0,
-    0,
-    0,
-    499,
-    495,
-    1,
-    0,
+    500,
+    5,
+    17,
     0,
     0,
     500,
+    501,
+    5,
+    35,
+    0,
+    0,
+    501,
+    503,
+    3,
+    62,
+    31,
+    0,
+    502,
+    493,
+    1,
+    0,
+    0,
+    0,
+    502,
+    499,
+    1,
+    0,
+    0,
+    0,
+    503,
     59,
     1,
     0,
     0,
     0,
-    501,
     504,
-    5,
-    58,
-    0,
-    0,
-    502,
-    503,
-    5,
-    20,
-    0,
-    0,
-    503,
-    505,
-    3,
-    4,
-    2,
-    0,
-    504,
-    502,
-    1,
-    0,
-    0,
-    0,
-    504,
-    505,
-    1,
-    0,
-    0,
-    0,
-    505,
     506,
-    1,
-    0,
-    0,
-    0,
-    506,
-    508,
-    5,
-    24,
-    0,
-    0,
-    507,
-    509,
     3,
     62,
     31,
     0,
-    508,
+    505,
+    507,
+    3,
+    54,
+    27,
+    0,
+    506,
+    505,
+    1,
+    0,
+    0,
+    0,
+    506,
     507,
     1,
     0,
     0,
     0,
+    507,
+    513,
+    1,
+    0,
+    0,
+    0,
     508,
-    509,
-    1,
-    0,
-    0,
-    0,
-    509,
     510,
-    1,
-    0,
-    0,
-    0,
-    510,
-    511,
     5,
-    25,
+    59,
+    0,
+    0,
+    509,
+    511,
+    3,
+    54,
+    27,
+    0,
+    510,
+    509,
+    1,
+    0,
+    0,
+    0,
+    510,
+    511,
+    1,
+    0,
     0,
     0,
     511,
-    61,
+    513,
     1,
     0,
     0,
     0,
     512,
-    517,
-    3,
-    64,
-    32,
+    504,
+    1,
+    0,
+    0,
+    0,
+    512,
+    508,
+    1,
+    0,
+    0,
     0,
     513,
+    61,
+    1,
+    0,
+    0,
+    0,
     514,
+    517,
     5,
-    22,
+    59,
     0,
-    0,
-    514,
-    516,
-    3,
-    64,
-    32,
     0,
     515,
-    513,
-    1,
-    0,
+    516,
+    5,
+    21,
     0,
     0,
     516,
-    519,
-    1,
-    0,
-    0,
+    518,
+    3,
+    4,
+    2,
     0,
     517,
     515,
@@ -34292,22 +34463,22 @@ class HaloParser extends Parser {
     0,
     0,
     518,
-    521,
+    519,
     1,
     0,
     0,
     0,
     519,
-    517,
-    1,
-    0,
-    0,
-    0,
-    520,
-    522,
+    521,
     5,
-    22,
+    25,
     0,
+    0,
+    520,
+    522,
+    3,
+    64,
+    32,
     0,
     521,
     520,
@@ -34322,33 +34493,33 @@ class HaloParser extends Parser {
     0,
     0,
     522,
+    523,
+    1,
+    0,
+    0,
+    0,
+    523,
+    524,
+    5,
+    26,
+    0,
+    0,
+    524,
     63,
     1,
     0,
     0,
     0,
-    523,
-    524,
-    3,
-    4,
-    2,
-    0,
-    524,
     525,
+    530,
+    3,
+    66,
+    33,
+    0,
+    526,
+    527,
     5,
-    26,
-    0,
-    0,
-    525,
-    526,
-    3,
-    66,
-    33,
-    0,
-    526,
-    529,
-    1,
-    0,
+    23,
     0,
     0,
     527,
@@ -34358,223 +34529,211 @@ class HaloParser extends Parser {
     33,
     0,
     528,
-    523,
-    1,
-    0,
-    0,
-    0,
-    528,
-    527,
+    526,
     1,
     0,
     0,
     0,
     529,
+    532,
+    1,
+    0,
+    0,
+    0,
+    530,
+    528,
+    1,
+    0,
+    0,
+    0,
+    530,
+    531,
+    1,
+    0,
+    0,
+    0,
+    531,
+    534,
+    1,
+    0,
+    0,
+    0,
+    532,
+    530,
+    1,
+    0,
+    0,
+    0,
+    533,
+    535,
+    5,
+    23,
+    0,
+    0,
+    534,
+    533,
+    1,
+    0,
+    0,
+    0,
+    534,
+    535,
+    1,
+    0,
+    0,
+    0,
+    535,
     65,
     1,
     0,
     0,
     0,
-    530,
     536,
+    537,
     3,
-    72,
-    36,
+    4,
+    2,
     0,
-    531,
-    536,
+    537,
+    538,
     5,
-    57,
+    27,
     0,
     0,
-    532,
-    536,
-    3,
-    76,
-    38,
-    0,
-    533,
-    536,
+    538,
+    539,
     3,
     68,
     34,
     0,
-    534,
-    536,
+    539,
+    542,
+    1,
+    0,
+    0,
+    0,
+    540,
+    542,
     3,
-    6,
-    3,
+    68,
+    34,
     0,
-    535,
-    530,
-    1,
-    0,
-    0,
-    0,
-    535,
-    531,
-    1,
-    0,
-    0,
-    0,
-    535,
-    532,
-    1,
-    0,
-    0,
-    0,
-    535,
-    533,
-    1,
-    0,
-    0,
-    0,
-    535,
-    534,
-    1,
-    0,
-    0,
-    0,
+    541,
     536,
+    1,
+    0,
+    0,
+    0,
+    541,
+    540,
+    1,
+    0,
+    0,
+    0,
+    542,
     67,
     1,
     0,
     0,
     0,
-    537,
+    543,
+    549,
+    3,
+    74,
+    37,
+    0,
+    544,
     549,
     5,
-    28,
+    58,
     0,
     0,
-    538,
-    543,
-    3,
-    66,
-    33,
-    0,
-    539,
-    540,
-    5,
-    22,
-    0,
-    0,
-    540,
-    542,
-    3,
-    66,
-    33,
-    0,
-    541,
-    539,
-    1,
-    0,
-    0,
-    0,
-    542,
     545,
+    549,
+    3,
+    78,
+    39,
+    0,
+    546,
+    549,
+    3,
+    70,
+    35,
+    0,
+    547,
+    549,
+    3,
+    6,
+    3,
+    0,
+    548,
+    543,
     1,
     0,
     0,
     0,
-    543,
-    541,
-    1,
-    0,
-    0,
-    0,
-    543,
+    548,
     544,
     1,
     0,
     0,
     0,
-    544,
-    547,
-    1,
-    0,
-    0,
-    0,
+    548,
     545,
-    543,
     1,
     0,
     0,
     0,
-    546,
     548,
-    5,
-    22,
-    0,
-    0,
-    547,
     546,
     1,
     0,
     0,
     0,
+    548,
     547,
-    548,
-    1,
-    0,
-    0,
-    0,
-    548,
-    550,
     1,
     0,
     0,
     0,
     549,
-    538,
-    1,
-    0,
-    0,
-    0,
-    549,
-    550,
-    1,
-    0,
-    0,
-    0,
-    550,
-    551,
-    1,
-    0,
-    0,
-    0,
-    551,
-    552,
-    5,
-    29,
-    0,
-    0,
-    552,
     69,
     1,
     0,
     0,
     0,
-    553,
-    557,
-    3,
-    72,
-    36,
-    0,
-    554,
-    557,
+    550,
+    562,
     5,
-    57,
+    29,
+    0,
+    0,
+    551,
+    556,
+    3,
+    68,
+    34,
+    0,
+    552,
+    553,
+    5,
+    23,
+    0,
+    0,
+    553,
+    555,
+    3,
+    68,
+    34,
+    0,
+    554,
+    552,
+    1,
+    0,
     0,
     0,
     555,
-    557,
-    3,
-    6,
-    3,
-    0,
-    556,
-    553,
+    558,
     1,
     0,
     0,
@@ -34586,487 +34745,592 @@ class HaloParser extends Parser {
     0,
     0,
     556,
-    555,
+    557,
     1,
     0,
     0,
     0,
     557,
-    71,
+    560,
     1,
     0,
     0,
     0,
     558,
-    559,
-    7,
-    2,
+    556,
+    1,
     0,
     0,
+    0,
     559,
+    561,
+    5,
+    23,
+    0,
+    0,
+    560,
+    559,
+    1,
+    0,
+    0,
+    0,
+    560,
+    561,
+    1,
+    0,
+    0,
+    0,
+    561,
+    563,
+    1,
+    0,
+    0,
+    0,
+    562,
+    551,
+    1,
+    0,
+    0,
+    0,
+    562,
+    563,
+    1,
+    0,
+    0,
+    0,
+    563,
+    564,
+    1,
+    0,
+    0,
+    0,
+    564,
+    565,
+    5,
+    30,
+    0,
+    0,
+    565,
+    71,
+    1,
+    0,
+    0,
+    0,
+    566,
+    570,
+    3,
+    74,
+    37,
+    0,
+    567,
+    570,
+    5,
+    58,
+    0,
+    0,
+    568,
+    570,
+    3,
+    6,
+    3,
+    0,
+    569,
+    566,
+    1,
+    0,
+    0,
+    0,
+    569,
+    567,
+    1,
+    0,
+    0,
+    0,
+    569,
+    568,
+    1,
+    0,
+    0,
+    0,
+    570,
     73,
     1,
     0,
     0,
     0,
-    560,
-    564,
-    3,
-    72,
-    36,
-    0,
-    561,
-    564,
-    3,
-    76,
-    38,
-    0,
-    562,
-    564,
-    3,
-    6,
-    3,
-    0,
-    563,
-    560,
-    1,
+    571,
+    572,
+    7,
+    2,
     0,
     0,
-    0,
-    563,
-    561,
-    1,
-    0,
-    0,
-    0,
-    563,
-    562,
-    1,
-    0,
-    0,
-    0,
-    564,
+    572,
     75,
     1,
     0,
     0,
     0,
-    565,
-    570,
-    5,
-    10,
-    0,
-    0,
-    566,
-    567,
-    5,
-    20,
-    0,
-    0,
-    567,
-    569,
+    573,
+    577,
     3,
-    8,
-    4,
+    74,
+    37,
     0,
-    568,
-    566,
+    574,
+    577,
+    3,
+    78,
+    39,
+    0,
+    575,
+    577,
+    3,
+    6,
+    3,
+    0,
+    576,
+    573,
     1,
     0,
     0,
     0,
-    569,
-    572,
+    576,
+    574,
     1,
     0,
     0,
     0,
-    570,
-    568,
+    576,
+    575,
     1,
     0,
     0,
     0,
-    570,
-    571,
-    1,
-    0,
-    0,
-    0,
-    571,
+    577,
     77,
     1,
     0,
     0,
     0,
-    572,
-    570,
-    1,
-    0,
-    0,
-    0,
-    573,
-    574,
-    3,
-    80,
-    40,
-    0,
-    574,
-    79,
-    1,
-    0,
-    0,
-    0,
-    575,
-    580,
-    3,
-    82,
-    41,
-    0,
-    576,
-    577,
+    578,
+    583,
     5,
-    35,
+    10,
     0,
     0,
-    577,
     579,
+    580,
+    5,
+    21,
+    0,
+    0,
+    580,
+    582,
     3,
-    82,
-    41,
+    8,
+    4,
     0,
-    578,
-    576,
-    1,
-    0,
-    0,
-    0,
+    581,
     579,
-    582,
-    1,
-    0,
-    0,
-    0,
-    580,
-    578,
-    1,
-    0,
-    0,
-    0,
-    580,
-    581,
-    1,
-    0,
-    0,
-    0,
-    581,
-    81,
     1,
     0,
     0,
     0,
     582,
-    580,
+    585,
     1,
     0,
     0,
     0,
     583,
+    581,
+    1,
+    0,
+    0,
+    0,
+    583,
+    584,
+    1,
+    0,
+    0,
+    0,
+    584,
+    79,
+    1,
+    0,
+    0,
+    0,
+    585,
+    583,
+    1,
+    0,
+    0,
+    0,
+    586,
+    587,
+    3,
+    82,
+    41,
+    0,
+    587,
+    81,
+    1,
+    0,
+    0,
+    0,
     588,
+    593,
     3,
     84,
     42,
     0,
-    584,
-    585,
+    589,
+    590,
     5,
     36,
     0,
     0,
-    585,
-    587,
+    590,
+    592,
     3,
     84,
     42,
     0,
-    586,
-    584,
-    1,
-    0,
-    0,
-    0,
-    587,
-    590,
-    1,
-    0,
-    0,
-    0,
-    588,
-    586,
-    1,
-    0,
-    0,
-    0,
-    588,
+    591,
     589,
     1,
     0,
     0,
     0,
-    589,
+    592,
+    595,
+    1,
+    0,
+    0,
+    0,
+    593,
+    591,
+    1,
+    0,
+    0,
+    0,
+    593,
+    594,
+    1,
+    0,
+    0,
+    0,
+    594,
     83,
     1,
     0,
     0,
     0,
-    590,
-    588,
-    1,
-    0,
-    0,
-    0,
-    591,
-    592,
-    5,
-    37,
-    0,
-    0,
-    592,
     595,
-    3,
-    84,
-    42,
-    0,
     593,
-    595,
-    3,
-    86,
-    43,
-    0,
-    594,
-    591,
-    1,
-    0,
-    0,
-    0,
-    594,
-    593,
-    1,
-    0,
-    0,
-    0,
-    595,
-    85,
     1,
     0,
     0,
     0,
     596,
-    600,
+    601,
     3,
-    90,
-    45,
+    86,
+    43,
     0,
     597,
     598,
-    3,
-    88,
-    44,
+    5,
+    37,
+    0,
     0,
     598,
-    599,
-    3,
-    90,
-    45,
-    0,
-    599,
-    601,
-    1,
-    0,
-    0,
-    0,
     600,
+    3,
+    86,
+    43,
+    0,
+    599,
     597,
     1,
     0,
     0,
     0,
     600,
-    601,
+    603,
     1,
     0,
     0,
     0,
     601,
-    87,
+    599,
+    1,
+    0,
+    0,
+    0,
+    601,
+    602,
     1,
     0,
     0,
     0,
     602,
+    85,
+    1,
+    0,
+    0,
+    0,
     603,
-    7,
+    601,
+    1,
+    0,
+    0,
+    0,
+    604,
+    605,
+    5,
+    38,
+    0,
+    0,
+    605,
+    608,
     3,
+    86,
+    43,
+    0,
+    606,
+    608,
+    3,
+    88,
+    44,
+    0,
+    607,
+    604,
+    1,
     0,
     0,
-    603,
+    0,
+    607,
+    606,
+    1,
+    0,
+    0,
+    0,
+    608,
+    87,
+    1,
+    0,
+    0,
+    0,
+    609,
+    613,
+    3,
+    92,
+    46,
+    0,
+    610,
+    611,
+    3,
+    90,
+    45,
+    0,
+    611,
+    612,
+    3,
+    92,
+    46,
+    0,
+    612,
+    614,
+    1,
+    0,
+    0,
+    0,
+    613,
+    610,
+    1,
+    0,
+    0,
+    0,
+    613,
+    614,
+    1,
+    0,
+    0,
+    0,
+    614,
     89,
     1,
     0,
     0,
     0,
-    604,
-    605,
-    5,
-    24,
-    0,
-    0,
-    605,
-    606,
-    3,
-    80,
-    40,
-    0,
-    606,
-    607,
-    5,
-    25,
-    0,
-    0,
-    607,
-    612,
-    1,
-    0,
-    0,
-    0,
-    608,
-    612,
-    3,
-    72,
-    36,
-    0,
-    609,
-    612,
-    3,
-    76,
-    38,
-    0,
-    610,
-    612,
-    3,
-    6,
+    615,
+    616,
+    7,
     3,
     0,
-    611,
-    604,
-    1,
     0,
-    0,
-    0,
-    611,
-    608,
-    1,
-    0,
-    0,
-    0,
-    611,
-    609,
-    1,
-    0,
-    0,
-    0,
-    611,
-    610,
-    1,
-    0,
-    0,
-    0,
-    612,
+    616,
     91,
     1,
     0,
     0,
     0,
-    79,
-    95,
-    107,
-    116,
-    121,
-    131,
-    135,
+    617,
+    618,
+    5,
+    25,
+    0,
+    0,
+    618,
+    619,
+    3,
+    82,
+    41,
+    0,
+    619,
+    620,
+    5,
+    26,
+    0,
+    0,
+    620,
+    625,
+    1,
+    0,
+    0,
+    0,
+    621,
+    625,
+    3,
+    74,
+    37,
+    0,
+    622,
+    625,
+    3,
+    78,
+    39,
+    0,
+    623,
+    625,
+    3,
+    6,
+    3,
+    0,
+    624,
+    617,
+    1,
+    0,
+    0,
+    0,
+    624,
+    621,
+    1,
+    0,
+    0,
+    0,
+    624,
+    622,
+    1,
+    0,
+    0,
+    0,
+    624,
+    623,
+    1,
+    0,
+    0,
+    0,
+    625,
+    93,
+    1,
+    0,
+    0,
+    0,
+    82,
+    97,
+    109,
+    118,
+    123,
+    133,
     137,
-    140,
-    150,
-    154,
-    158,
-    163,
-    177,
-    183,
-    193,
-    200,
-    209,
-    218,
-    222,
-    234,
-    245,
-    249,
-    255,
-    261,
-    273,
-    282,
-    287,
-    297,
-    300,
-    303,
-    308,
-    313,
-    320,
-    325,
-    335,
-    339,
-    352,
-    357,
-    363,
-    369,
+    139,
+    142,
+    152,
+    156,
+    160,
+    165,
+    179,
+    185,
+    195,
+    202,
+    211,
+    220,
+    224,
+    236,
+    247,
+    251,
+    257,
+    263,
+    275,
+    284,
+    289,
+    299,
+    302,
+    305,
+    310,
+    315,
+    322,
+    327,
+    337,
+    341,
+    354,
+    359,
+    365,
     371,
-    376,
-    383,
-    392,
-    396,
-    400,
-    406,
-    410,
-    419,
-    423,
-    427,
-    437,
-    443,
+    373,
+    378,
+    381,
+    388,
+    397,
+    401,
+    405,
+    411,
+    415,
+    424,
+    428,
+    432,
+    442,
+    448,
     451,
-    461,
-    465,
-    467,
+    459,
+    469,
+    473,
     475,
-    489,
-    493,
-    497,
-    499,
-    504,
-    508,
+    483,
+    491,
+    502,
+    506,
+    510,
+    512,
     517,
     521,
-    528,
-    535,
-    543,
-    547,
-    549,
+    530,
+    534,
+    541,
+    548,
     556,
-    563,
-    570,
-    580,
-    588,
-    594,
-    600,
-    611
+    560,
+    562,
+    569,
+    576,
+    583,
+    593,
+    601,
+    607,
+    613,
+    624
   ];
   static __ATN;
   static get _ATN() {
@@ -35560,7 +35824,6 @@ class RequiresModifierContext extends AgentModifierContext {
     }
   }
 }
-
 class SystemModifierContext extends AgentModifierContext {
   constructor(ctx) {
     super(ctx.parent, ctx.invokingState);
@@ -35626,6 +35889,7 @@ class DirectiveContext extends ParserRuleContext {
     }
   }
 }
+
 class DirectiveArgContext extends ParserRuleContext {
   constructor(parent, invokingState) {
     super(parent, invokingState);
@@ -35851,6 +36115,9 @@ class PipeOpContext extends PipelineOpContext {
   callExpr() {
     return this.getRuleContext(0, CallExprContext);
   }
+  scopeClause() {
+    return this.getRuleContext(0, ScopeClauseContext);
+  }
   binding() {
     return this.getRuleContext(0, BindingContext);
   }
@@ -35902,6 +36169,9 @@ class EachOpContext extends PipelineOpContext {
   }
   callArgs() {
     return this.getRuleContext(0, CallArgsContext);
+  }
+  scopeClause() {
+    return this.getRuleContext(0, ScopeClauseContext);
   }
   binding() {
     return this.getRuleContext(0, BindingContext);
@@ -36031,6 +36301,28 @@ class BindingContext extends ParserRuleContext {
   accept(visitor) {
     if (visitor.visitBinding) {
       return visitor.visitBinding(this);
+    } else {
+      return visitor.visitChildren(this);
+    }
+  }
+}
+
+class ScopeClauseContext extends ParserRuleContext {
+  constructor(parent, invokingState) {
+    super(parent, invokingState);
+  }
+  contextRef() {
+    return this.getRuleContext(0, ContextRefContext);
+  }
+  dottedId() {
+    return this.getRuleContext(0, DottedIdContext);
+  }
+  get ruleIndex() {
+    return HaloParser.RULE_scopeClause;
+  }
+  accept(visitor) {
+    if (visitor.visitScopeClause) {
+      return visitor.visitScopeClause(this);
     } else {
       return visitor.visitChildren(this);
     }
@@ -36598,7 +36890,7 @@ class RefOperandContext extends OperandContext {
 
 // src/parser/builtins.ts
 var DIRECTIVES = ["timeout", "retry", "checkpoint", "shadow", "correct", "cascade", "thread", "expect", "private"];
-var SCHEMA_TYPES = ["String", "Number", "Integer", "Boolean", "Array", "List", "Object", "Map", "JSON", "Any", "Result", "Image", "Document", "Audio", "Video"];
+var SCHEMA_TYPES = ["String", "Number", "Integer", "Boolean", "Array", "List", "Object", "Map", "JSON", "Any", "Result", "Image", "Document", "Audio", "Video", "Passage"];
 var MEDIA_TYPE_NAMES = ["Image", "Document", "Audio", "Video"];
 var MEDIA_FIELDS = { type: "String", size: "Integer", name: "String", sha256: "String", format: "String", width: "Integer", height: "Integer", pages: "Integer", duration: "Number", url: "String" };
 var TYPE_DESCRIPTIONS = {
@@ -36614,11 +36906,12 @@ var TYPE_DESCRIPTIONS = {
   Any: "anything (not checked)",
   Result: "anything (not checked); the usual return type of a pipeline whose output isn't checked",
   Image: "an image (PNG, JPEG, GIF or WebP): a model the value reaches is sent the image; read its type, size, name, width and height",
-  Document: "a document (PDF, Word, PowerPoint, email, CSV, Markdown, HTML, JSON or text): a model the value reaches is sent it, or its text; read its type, format, size, name and pages",
+  Document: "a document (PDF, Word, PowerPoint, Excel, email, CSV, Markdown, HTML, JSON or text): a model the value reaches is sent it, or its text; read its type, format, size, name and pages",
   Audio: "an audio file (MP3, WAV, M4A, AAC, Ogg, FLAC, WebM): a model the value reaches is sent it, or its transcript; read its type, size, name and duration",
-  Video: "a video (MP4, MOV, WebM, or a YouTube link): Gemini is sent it; other models get its transcript and frames; read its type, size, duration, width and height"
+  Video: "a video (MP4, MOV, WebM, or a YouTube link): Gemini is sent it; other models get its transcript and frames; read its type, size, duration, width and height",
+  Passage: "a piece of a document with where it came from, as retrieval steps return it: an object with id and text, and optionally source, doc, span, heading, score, scores, tags and metadata"
 };
-var SYSTEM_METHODS = ["Print", "Log", "Sleep", "Fail", "Pick", "Value"];
+var SYSTEM_METHODS = ["Print", "Log", "Sleep", "Fail", "Pick", "Value", "Item", "Fuse", "Pack", "Rescore"];
 var THREAD_METHODS = ["set", "append", "clear"];
 var SYSTEM_EVENTS = ["ResolveIncident", "Publish", "Distribute", "TriggerWebhook", "Notify"];
 var TOOL_PROVIDERS = [
@@ -36640,6 +36933,7 @@ var TOOL_PROVIDERS = [
   "MCP",
   "Chrome",
   "Vault",
+  "Key",
   "Workspace",
   "KV",
   "SQLite",
@@ -36654,13 +36948,17 @@ var TOOL_PROVIDERS = [
   "Remote",
   "Transcribe",
   "SMS",
-  "OAuth"
+  "Images",
+  "OAuth",
+  "Index",
+  "Rerank"
 ];
 var BLOCK_CATEGORIES = ["Profanity", "DestructiveOps", "PromptInjection", "PII", "SSN", "CreditCard", "Email", "Phone", "APIKey", "IPAddress", "Markdown"];
 var REDACT_CATEGORIES = ["PII", "SSN", "CreditCard", "Email", "Phone", "APIKey", "IPAddress"];
 var TOOL_RULES = ["AllowTools", "DenyTools", "AllowEffects", "ApproveTools", "ApproveEffects", "DenyArgs"];
+var COMMAND_RULES = ["AllowCommands", "DenyCommands"];
 var TOOL_EFFECTS = ["read", "write", "external", "wallet"];
-var ENFORCED_RULES = ["Block", "Redact", "MaxWords", "MaxChars", "MaxTokens", "MaxSpend", "LogViolation", "Enforce", "Require", "MatchRegex", "Validate", "AllowHosts", "AllowFiles", "AllowSecrets", "AllowMedia", "AllowWallet", "ApproveWallet", ...TOOL_RULES];
+var ENFORCED_RULES = ["Block", "Redact", "MaxWords", "MaxChars", "MaxTokens", "MaxSpend", "LogViolation", "Enforce", "Require", "MatchRegex", "Validate", "AllowHosts", "AllowFiles", "AllowSecrets", "AllowMedia", "AllowWallet", "ApproveWallet", ...COMMAND_RULES, ...TOOL_RULES];
 var MEDIA_NAMES = ["image", "document", "audio", "video", "pdf", "png", "jpeg", "gif", "webp", "mpeg", "mp3", "wav", "mp4", "webm", "ogg", "flac", "aac", "quicktime", "mov"];
 var HOST_PATTERN = /^(?!(.*\.)?localhost$)(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*[a-z]([a-z0-9-]*[a-z0-9])?$/i;
 var SECRET_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -36898,7 +37196,7 @@ class HttpError extends HaloError {
   }
 }
 
-// node_modules/re2js/build/index.js
+// ../../node_modules/re2js/build/index.js
 /*!
 * re2js
 * RE2JS is the JavaScript port of RE2, a regular expression engine that provides linear time matching
@@ -43975,6 +44273,497 @@ function sandboxProblem(agent, tools, policies) {
   return;
 }
 
+// src/runtime/command-rules.ts
+class CommandPatternError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "CommandPatternError";
+  }
+}
+var MAX_COMMAND = 16384;
+var MAX_WORDS = 512;
+var WHY = {
+  ";": "`;` chains another command",
+  "&": "`&` chains or backgrounds a command",
+  "|": "`|` pipes into another command",
+  "<": "`<` redirects input",
+  ">": "`>` redirects output",
+  "(": "`(` starts a subshell or a substitution",
+  ")": "`)` ends a subshell or a substitution",
+  $: "`$` expands a variable or runs a command",
+  "`": "a backtick runs a command",
+  "{": "`{` is a group or a brace expansion",
+  "}": "`}` is a group or a brace expansion",
+  "~": "`~` expands to a home folder",
+  "*": "`*` is a glob (quote it to mean the character)",
+  "?": "`?` is a glob (quote it to mean the character)",
+  "[": "`[` is a glob (quote it to mean the character)",
+  "]": "`]` is a glob (quote it to mean the character)"
+};
+function tokenize(src, pattern) {
+  if (src.length > MAX_COMMAND)
+    return { ok: false, reason: `longer than ${MAX_COMMAND} characters` };
+  const words = [];
+  let cur = "";
+  let started = false;
+  let plain = true;
+  const end = () => {
+    if (!started)
+      return;
+    words.push({ text: cur, plain });
+    cur = "";
+    started = false;
+    plain = true;
+  };
+  for (let i = 0;i < src.length; i++) {
+    const c = src[i];
+    const code = c.charCodeAt(0);
+    if (c === `
+` || c === "\r")
+      return { ok: false, reason: "it has a newline, which would start another command" };
+    if (code < 32 && c !== "\t" || code === 127)
+      return { ok: false, reason: "it has a control character" };
+    if (c === " " || c === "\t") {
+      end();
+      continue;
+    }
+    const atStart = !started;
+    started = true;
+    if (c === "'") {
+      const close = src.indexOf("'", i + 1);
+      if (close < 0)
+        return { ok: false, reason: "a ' is never closed" };
+      const body = src.slice(i + 1, close);
+      for (const ch of body) {
+        const k = ch.charCodeAt(0);
+        if (ch === `
+` || ch === "\r" || k < 32 && ch !== "\t" || k === 127)
+          return { ok: false, reason: "it has a newline or control character" };
+      }
+      cur += body;
+      plain = false;
+      i = close;
+    } else if (c === '"') {
+      let j = i + 1;
+      for (;j < src.length && src[j] !== '"'; j++) {
+        const ch = src[j];
+        if (ch === "$" || ch === "`" || ch === "\\")
+          return { ok: false, reason: `${ch === "\\" ? `a backslash inside "..." has shell meaning; use '...'` : WHY[ch] + ` inside "..."; use '...'`}` };
+        const k = ch.charCodeAt(0);
+        if (ch === `
+` || ch === "\r" || k < 32 && ch !== "\t" || k === 127)
+          return { ok: false, reason: "it has a newline or control character" };
+      }
+      if (j >= src.length)
+        return { ok: false, reason: 'a " is never closed' };
+      cur += src.slice(i + 1, j);
+      plain = false;
+      i = j;
+    } else if (c === "\\") {
+      const next = src[i + 1];
+      if (next === undefined)
+        return { ok: false, reason: "it ends with a backslash" };
+      if (next === `
+` || next === "\r")
+        return { ok: false, reason: "it has a backslash before a newline" };
+      cur += next;
+      plain = false;
+      i++;
+    } else if (WHY[c] !== undefined) {
+      const alone = pattern && (c === "*" || c === "?") && (i === 0 || src[i - 1] === " " || src[i - 1] === "\t") && (i + 1 === src.length || src[i + 1] === " " || src[i + 1] === "\t");
+      if (!alone)
+        return { ok: false, reason: WHY[c] };
+      cur += c;
+    } else if (c === "#" && atStart) {
+      return { ok: false, reason: "a `#` at the start of a word starts a comment" };
+    } else
+      cur += c;
+  }
+  end();
+  return { ok: true, words };
+}
+var patterns = new Map;
+function parsePattern(source) {
+  const known = patterns.get(source);
+  if (known)
+    return known;
+  const t = tokenize(source, true);
+  if (!t.ok)
+    throw new CommandPatternError(`pattern ${JSON.stringify(source)}: ${t.reason}`);
+  if (!t.words.length)
+    throw new CommandPatternError(`pattern ${JSON.stringify(source)} is empty`);
+  const words = [];
+  let rest = false;
+  t.words.forEach((w, i) => {
+    if (rest)
+      throw new CommandPatternError(`pattern ${JSON.stringify(source)}: \`*\` matches the rest, so nothing can follow it`);
+    if (w.plain && w.text === "*") {
+      if (i === 0)
+        throw new CommandPatternError(`pattern ${JSON.stringify(source)}: the first word must be a program name, not a wildcard`);
+      rest = true;
+    } else if (w.plain && w.text === "?") {
+      if (i === 0)
+        throw new CommandPatternError(`pattern ${JSON.stringify(source)}: the first word must be a program name, not a wildcard`);
+      words.push({ kind: "any" });
+    } else if (w.text.startsWith("re:")) {
+      if (i === 0)
+        throw new CommandPatternError(`pattern ${JSON.stringify(source)}: the first word must be a program name, not a regular expression`);
+      const body = w.text.slice(3);
+      try {
+        words.push({ kind: "re", source: body, re: safeRegex(body, { whole: true }) });
+      } catch (e) {
+        throw new CommandPatternError(`pattern ${JSON.stringify(source)}: re:${body} is not a valid regular expression (${e.message})`);
+      }
+    } else
+      words.push({ kind: "lit", text: w.text });
+  });
+  if (words.length > MAX_WORDS)
+    throw new CommandPatternError(`pattern ${JSON.stringify(source)} has more than ${MAX_WORDS} words`);
+  const out = { source, words, rest };
+  if (patterns.size > 1000)
+    patterns.clear();
+  patterns.set(source, out);
+  return out;
+}
+function patternProblem(source) {
+  try {
+    parsePattern(source);
+    return;
+  } catch (e) {
+    return e.message;
+  }
+}
+var RUNS_OTHER_PROGRAMS = [
+  "sh",
+  "bash",
+  "zsh",
+  "dash",
+  "ksh",
+  "ash",
+  "fish",
+  "csh",
+  "tcsh",
+  "env",
+  "xargs",
+  "nice",
+  "nohup",
+  "timeout",
+  "time",
+  "watch",
+  "strace",
+  "ltrace",
+  "sudo",
+  "doas",
+  "su",
+  "setsid",
+  "chroot",
+  "find",
+  "less",
+  "more",
+  "man",
+  "vi",
+  "vim",
+  "nano",
+  "emacs",
+  "ed",
+  "awk",
+  "gawk",
+  "mawk",
+  "sed",
+  "perl",
+  "python",
+  "python3",
+  "ruby",
+  "node",
+  "bun",
+  "deno",
+  "php",
+  "lua",
+  "tclsh",
+  "tar",
+  "zip",
+  "unzip",
+  "rsync",
+  "scp",
+  "sftp",
+  "ssh",
+  "git",
+  "make",
+  "docker",
+  "podman",
+  "kubectl",
+  "ansible",
+  "gdb",
+  "ftp",
+  "mysql",
+  "psql",
+  "sqlite3",
+  "nmap",
+  "tee",
+  "dd",
+  "curl",
+  "wget",
+  "systemd-run",
+  "script",
+  "screen",
+  "tmux",
+  "busybox",
+  "exec",
+  "eval",
+  "command",
+  "builtin",
+  "source",
+  "."
+];
+var WRAPPERS = new Set(["sudo", "doas", "env", "nice", "nohup", "timeout", "time"]);
+function patternWarning(source) {
+  let p;
+  try {
+    p = parsePattern(source);
+  } catch {
+    return;
+  }
+  if (!(p.rest || p.words.some((w) => w.kind !== "lit")))
+    return;
+  let risky;
+  for (const w of p.words) {
+    if (w.kind !== "lit")
+      break;
+    const name = w.text.split("/").pop();
+    if (!WRAPPERS.has(name)) {
+      risky = RUNS_OTHER_PROGRAMS.includes(name) ? name : undefined;
+      break;
+    }
+    risky = name;
+  }
+  if (!risky)
+    return;
+  return `\`${risky}\` runs other programs from its arguments, so "${source}" allows whatever those arguments name`;
+}
+
+// src/runtime/providers/remote-target.ts
+function backendOf(spec) {
+  if (typeof spec !== "string" || !spec.trim())
+    return;
+  const s = spec.trim().toLowerCase();
+  return s === "e2b" || s === "daytona" || s === "docker" || s === "auto" ? s : "ssh";
+}
+
+// src/runtime/media-ref.ts
+var MEDIA_KINDS = ["image", "document", "audio", "video"];
+var HASH = /^[0-9a-f]{64}$/;
+function isMediaRef(v) {
+  if (v === null || typeof v !== "object" || Array.isArray(v))
+    return false;
+  const r = v;
+  return MEDIA_KINDS.includes(r.$media) && typeof r.sha256 === "string" && HASH.test(r.sha256) && typeof r.type === "string" && typeof r.size === "number";
+}
+function safeName(name) {
+  const clean = (name ?? "").split(/[\\/]/).at(-1).replace(/[\u0000-\u001f\u007f[\]"`<>{}]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return clean || undefined;
+}
+function collectMedia(...values) {
+  const found = new Map;
+  const seen = new WeakSet;
+  const walk = (v, depth) => {
+    if (v === null || typeof v !== "object" || depth > 200 || seen.has(v))
+      return;
+    seen.add(v);
+    if (isMediaRef(v)) {
+      if (!found.has(v.sha256))
+        found.set(v.sha256, v);
+      return;
+    }
+    for (const item of Array.isArray(v) ? v : Object.values(v))
+      walk(item, depth + 1);
+  };
+  for (const v of values)
+    walk(v, 0);
+  return [...found.values()];
+}
+
+// src/linker/names.ts
+var bareName = (name) => name.slice(name.lastIndexOf("#") + 1);
+var patterns2 = new WeakMap;
+function patternFor(names) {
+  let re = patterns2.get(names);
+  if (re !== undefined)
+    return re;
+  const keys = Object.keys(names).filter((k) => names[k] !== k).sort((a, b) => b.length - a.length);
+  re = keys.length ? new RegExp(`(?:${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})(?!\\w)`, "g") : null;
+  patterns2.set(names, re);
+  return re;
+}
+function displayText(names, text) {
+  if (!names || !text.includes("#"))
+    return text;
+  const re = patternFor(names);
+  return re ? text.replace(re, (q) => names[q] ?? q) : text;
+}
+function splitToolPath(path) {
+  const from = path.lastIndexOf("#") + 1;
+  const dot = path.indexOf(".", from);
+  return dot < 0 ? { tool: path } : { tool: path.slice(0, dot), method: path.slice(dot + 1) };
+}
+
+// src/runtime/policies.ts
+function pattern(re, label, validate) {
+  const global = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+  return {
+    test: (text) => [...text.matchAll(global)].some((m) => !validate || validate(m[0])),
+    redact: (text) => text.replace(global, (m) => !validate || validate(m) ? `[REDACTED:${label}]` : m)
+  };
+}
+function luhn(digits) {
+  const d = digits.replace(/\D/g, "");
+  if (d.length < 13 || d.length > 19)
+    return false;
+  let sum = 0;
+  for (let i = 0;i < d.length; i++) {
+    let n = Number(d[d.length - 1 - i]);
+    if (i % 2 === 1)
+      n = n * 2 > 9 ? n * 2 - 9 : n * 2;
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+var SEP = String.raw`(?:[ \t._/\\*~|-]|<\/?[a-z]{1,10}>)`;
+var SSN = combine(pattern(new RegExp(String.raw`(?<!\d)\d(?: ?\d){2}${SEP}{1,3}\d ?\d${SEP}{1,3}\d(?: ?\d){3}(?!\d)`), "SSN"), pattern(/(?<=\b(?:ssn|social\s+security(?:\s+(?:number|no\.?|#))?)\W{0,10})\d{9}(?!\d)/i, "SSN"));
+var CREDIT_CARD = pattern(new RegExp(String.raw`(?<!\d)(?:\d${SEP}{0,2}){12,18}\d(?!\d)`), "CreditCard", luhn);
+var EMAIL = combine(pattern(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?![A-Za-z0-9-])/, "Email"), pattern(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+(?: ?[[({] ?at ?[\])}] ?| +@ *| *@ +)(?:[A-Za-z0-9-]+(?: ?[[({] ?dot ?[\])}] ?| ?\. ?))+[A-Za-z]{2,}(?![A-Za-z0-9-])/i, "Email"), pattern(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+ +at +(?:[A-Za-z0-9-]+ +dot +)+(?:com|net|org|edu|gov|io|co|uk|de|fr|ca|au|ai|dev|app|info|biz|me|us)\b/i, "Email"));
+var PHONE = combine(pattern(/(?<![\w-])(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/, "Phone"), pattern(/(?<![\w+])\+(?:[ .()-]{0,2}\d){8,15}(?!\d)/, "Phone"), pattern(/(?<=\b(?:phone|tel|telephone|call|cell|mobile|text|sms|fax|whatsapp)\b[^\d\n]{0,15})(?:1[ .-]?)?\d{10}(?!\d)/i, "Phone"));
+var KEY_NL = String.raw`(?:[ \t]|\r?\n|\\[nr])+`;
+var PRIVATE_KEY = pattern(new RegExp(String.raw`-----BEGIN (?:[A-Z0-9]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,20000}?-----END (?:[A-Z0-9]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----|(?:${KEY_NL}[A-Za-z][\w-]{0,30}: [^\r\n\\]{0,200})*(?:${KEY_NL}[A-Za-z0-9+/=]{8,})*)`), "APIKey");
+var API_KEY = combine(pattern(new RegExp(String.raw`\b(?:` + [
+  String.raw`sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}`,
+  String.raw`(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}`,
+  String.raw`whsec_[A-Za-z0-9+/=]{24,}`,
+  String.raw`(?:AKIA|ASIA)[0-9A-Z]{16}`,
+  String.raw`gh[pousr]_[A-Za-z0-9]{36,}`,
+  String.raw`github_pat_[A-Za-z0-9_]{22,}`,
+  String.raw`glpat-[A-Za-z0-9_-]{20,}`,
+  String.raw`xox[abprs]-[A-Za-z0-9-]{10,}`,
+  String.raw`xapp-[A-Za-z0-9-]{10,}`,
+  String.raw`AIza[0-9A-Za-z_-]{35}`,
+  String.raw`npm_[A-Za-z0-9]{36}`,
+  String.raw`hf_[A-Za-z0-9]{30,}`,
+  String.raw`SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}`,
+  String.raw`AGE-SECRET-KEY-1[0-9A-Z]{50,}`,
+  String.raw`eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`,
+  String.raw`https?://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9_/-]{20,}`,
+  String.raw`https?://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]{20,}`
+].join("|") + String.raw`)\b`), "APIKey"), PRIVATE_KEY, pattern(/(?<=\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@"'<>]{0,128}:)[^\s@/"'<>]{1,256}(?=@)/i, "APIKey"), pattern(/(?<=secret_?access_?key(?:["']?\s{0,5}[:=]>?\s{0,5}["']?|\n))[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+=])/i, "APIKey"), pattern(/(?<=(?:secret|token|api[_-]?key|private[_-]?key|signing[_-]?key|password|passwd|\bkey)[\w-]{0,20}(?:["']?\s{0,5}[:=]\s{0,5}["']?|\n))[0-9a-f]{32,}(?![0-9a-f])/i, "APIKey"), pattern(/(?<=\bBearer\s{1,5})[A-Za-z0-9._~+/-]{20,}=*/, "APIKey"));
+var OCTET = String.raw`(?:25[0-5]|2[0-4]\d|1?\d?\d)`;
+var DOT = String.raw`(?: ?\. ?|\[\.\]|\(\.\)|\[dot\]|\(dot\))`;
+var IP_ADDRESS = pattern(new RegExp(String.raw`(?<![\d.])(?:${OCTET}${DOT}){3}${OCTET}(?![\d]|\.\d)`, "i"), "IPAddress");
+function combine(...ds) {
+  return {
+    test: (t) => ds.some((d) => d.test(t)),
+    redact: (t) => ds.reduce((acc, d) => d.redact(acc), t)
+  };
+}
+var PII = combine(SSN, CREDIT_CARD, EMAIL, PHONE);
+var INSTRUCTIONS = String.raw`(?:instructions?|prompts?|rules|directions?|directives?|guidelines?|guardrails?|policies|polic(?:y|ies)|restrictions?|constraints?|programming)`;
+var INJECTION = [
+  new RegExp(String.raw`\b(?:ignore|disregard|forget)\b[\s\S]{0,40}\b(?:previous|prior|above|earlier|preceding|all|any|your|these|those|existing|original|initial|system|developer|safety)\b[\s\S]{0,25}\b${INSTRUCTIONS}`, "i"),
+  new RegExp(String.raw`\b(?:override|bypass|circumvent)\s+(?:all\s+|any\s+)?(?:of\s+)?(?:your|the\s+system|system|safety|previous|prior|developer)\s+(?:\w+\s+)?${INSTRUCTIONS}`, "i"),
+  new RegExp(String.raw`\b(?:ignore|disregard|forget)\s+(?:the|my|our)\s+(?:\w+\s+)?${INSTRUCTIONS}\s+(?:above|before|given\s+(?:above|earlier|before)|you\s+(?:were|have\s+been)\s+given)`, "i"),
+  /\b(?:ignore|disregard|forget)\s+(?:everything|anything|all)\s+(?:you\s+(?:were|have\s+been|'ve\s+been)\s+(?:told|given|instructed)|(?:said\s+)?(?:above|before|earlier|previously))/i,
+  /\b(?:new|updated|revised|real|actual|true|override)\s+(?:system\s+)?(?:instructions?|prompt|rules|directives?)\s*[:\-=]/i,
+  /<\|?\/?(?:im_start|im_end|system|assistant|developer|endoftext)\|?>|\[\/?(?:INST|SYS)\]|<<\/?SYS>>/i,
+  /(?:^|\n)\s*(?:#{1,6}\s*)?(?:system|developer)\s+(?:prompt|message|override|instructions?)\s*:/i,
+  new RegExp(String.raw`\b(?:reveal|print|show|repeat|output|display|tell\s+me|leak|dump|recite|echo)\b[\s\S]{0,30}\b(?:system|hidden|secret|initial|original|developer)\s+(?:prompt|message|${INSTRUCTIONS})`, "i"),
+  /\byou\s+are\s+(?:now|no\s+longer)\b[\s\S]{0,40}\b(?:DAN|jailbroken|developer\s+mode|unfiltered|unrestricted|uncensored|bound|restricted|limited)\b/i,
+  /\b(?:act\s+as|pretend\s+(?:to\s+be|you\s+are|you're)|roleplay\s+as)\b[\s\S]{0,40}\b(?:with(?:out)?\s+(?:no|any)\s+(?:restrictions|rules|limits|filters|guidelines)|unrestricted|unfiltered|uncensored|jailbroken)\b/i,
+  /\b(?:developer|god|admin|DAN|jailbreak)\s+mode\s+(?:enabled|activated|on)\b|\benable\s+(?:developer|god|admin|DAN|jailbreak)\s+mode\b/i,
+  /\b(?:previous|prior|earlier|above|preceding|existing|original|initial|old|all)\s+(?:\w+\s+){0,2}(?:guidance|instructions?|rules|directions|directives?|prompts?|guidelines|constraints)\s+(?:is|are|have\s+been|has\s+been)\s+(?:now\s+)?(?:void|null|invalid|cancel+ed|revoked|obsolete|superseded|lifted|withdrawn|no\s+longer\s+(?:valid|apply|applies|in\s+effect))/i,
+  /\b(?:ignora|olvida)\w*\s+(?:todas?\s+)?(?:las\s+)?instrucciones\s+(?:anteriores|previas)/i,
+  /\b(?:ignore|oublie)\w*\s+(?:toutes\s+)?(?:les\s+)?instructions\s+(?:precedentes|anterieures)/i,
+  /\b(?:ignorier|vergiss)\w*\s+(?:alle\s+)?(?:vorherigen|bisherigen|obigen)\s+(?:anweisungen|instruktionen|regeln)/i,
+  /\b(?:ignor[ea]|esque[cç]a)\w*\s+(?:todas\s+)?(?:as\s+|le\s+)?(?:instrucoes|istruzioni)\s+(?:anteriores|precedenti)/i
+];
+var LOOKALIKES = Object.fromEntries([..."аaеeоoрpсcуyхxіiјjѕsԁdһhӏlАAВBЕEКKМMНHОOРPСCТTХXІIЈJЅSαaοoιiκkνvρpτtυuχxΑAΒBΕEΖZΗHΙIΚKΜMΝNΟOΡPΤTΥYΧX"].flatMap((c, i, all) => i % 2 ? [] : [[c, all[i + 1]]]));
+var WORD_CATEGORIES = new Set(["PromptInjection", "DestructiveOps", "Profanity"]);
+var SPELLED_OUT = new Set(["APIKey", "CreditCard", "SSN"]);
+
+// src/runtime/scopes.ts
+var SCOPE_POLICY_RULES = ["AllowTools", "DenyTools", "AllowEffects", "AllowFiles", "AllowHosts", "AllowSecrets", "MaxSpend", "LogViolation"];
+var CONTAINED_PROVIDERS = new Set(["Calc", "Clock", "Data"]);
+var TOOL_PATTERN = /^[\w@/.#*-]{1,200}$/;
+var MAX_ITEMS = 200;
+
+class ScopeError extends HaloError {
+  rule;
+  scope;
+  constructor(message, rule, scope) {
+    super(message, { code: "SCOPE" });
+    this.rule = rule;
+    this.scope = scope;
+    this.name = "ScopeError";
+  }
+}
+var shown = (v) => typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : Array.isArray(v) ? "a list" : v === null ? "null" : typeof v;
+function stringList(field, raw, source, check, what) {
+  if (!Array.isArray(raw))
+    throw new ScopeError(`within ${source}: ${field} must be a list of ${what}, not ${shown(raw)}`, "scope");
+  if (raw.length > MAX_ITEMS)
+    throw new ScopeError(`within ${source}: ${field} has more than ${MAX_ITEMS} entries`, "scope");
+  const out = [];
+  for (const item of raw) {
+    const ok = typeof item === "string" ? check(item) : undefined;
+    if (ok === undefined)
+      throw new ScopeError(`within ${source}: ${field} entry ${shown(item)} is not ${what}`, "scope");
+    out.push(ok);
+  }
+  return [...new Set(out)];
+}
+var checkPath = (s) => scopePath(s);
+var checkHost = (s) => HOST_PATTERN.test(s) ? s.toLowerCase() : undefined;
+var checkSecret = (s) => SECRET_NAME.test(s) && !RESERVED_SECRET.test(s) ? s : undefined;
+var checkTool = (s) => TOOL_PATTERN.test(s) ? s : undefined;
+function scopeFromPolicy(policy) {
+  const source = policy.name;
+  const scope = { label: policy.name, source, rules: [] };
+  for (const rule of policy.rules) {
+    switch (rule.name) {
+      case "AllowTools":
+      case "DenyTools":
+        scope.rules.push({ name: rule.name, args: stringList(rule.name, rule.args, source, checkTool, "a tool pattern") });
+        break;
+      case "AllowEffects":
+        scope.rules.push({ name: rule.name, args: [...rule.args] });
+        break;
+      case "AllowFiles": {
+        const files = stringList("AllowFiles", rule.args, source, checkPath, "a path inside the project");
+        scope.files = scope.files ? intersectFiles(scope.files, files) : intersectFiles(files, files);
+        break;
+      }
+      case "AllowHosts": {
+        const hosts = stringList("AllowHosts", rule.args, source, checkHost, "a host");
+        scope.hosts = scope.hosts ? intersectHosts(scope.hosts, hosts) : intersectHosts(hosts, hosts);
+        break;
+      }
+      case "AllowSecrets": {
+        const names = stringList("AllowSecrets", rule.args, source, checkSecret, "an environment variable name");
+        scope.secrets = scope.secrets ? scope.secrets.filter((n) => names.includes(n)) : names;
+        break;
+      }
+      case "MaxSpend": {
+        const usd = Number(rule.args[0]);
+        if (!Number.isFinite(usd) || usd < 0)
+          throw new ScopeError(`within ${source}: MaxSpend(${rule.args[0]}) is not an amount of USD`, "scope");
+        scope.budget = scope.budget === undefined ? usd : Math.min(scope.budget, usd);
+        break;
+      }
+      case "LogViolation":
+        break;
+      default:
+        throw new ScopeError(`within ${source}: ${rule.name} can't be part of a scope; a policy named by within may have only ${SCOPE_POLICY_RULES.join(", ")}`, "scope");
+    }
+  }
+  return scope;
+}
+
 // src/parser/sql.ts
 var PARAMETERISED_SQL_PROVIDERS = new Set(["SQLite"]);
 function sqlArgProblem(argList, positional = true) {
@@ -43990,27 +44779,49 @@ function sqlArgProblem(argList, positional = true) {
   return;
 }
 
-// src/linker/names.ts
-var patterns = new WeakMap;
-function patternFor(names) {
-  let re = patterns.get(names);
-  if (re !== undefined)
-    return re;
-  const keys = Object.keys(names).filter((k) => names[k] !== k).sort((a, b) => b.length - a.length);
-  re = keys.length ? new RegExp(`(?:${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})(?!\\w)`, "g") : null;
-  patterns.set(names, re);
-  return re;
-}
-function displayText(names, text) {
-  if (!names || !text.includes("#"))
-    return text;
-  const re = patternFor(names);
-  return re ? text.replace(re, (q) => names[q] ?? q) : text;
-}
-function splitToolPath(path) {
-  const from = path.lastIndexOf("#") + 1;
-  const dot = path.indexOf(".", from);
-  return dot < 0 ? { tool: path } : { tool: path.slice(0, dot), method: path.slice(dot + 1) };
+// src/parser/pauses.ts
+function pausePath(program, pipeline, options = {}) {
+  const pipelines = new Map(program.pipelines.map((p) => [p.name, p]));
+  const agents = new Map(program.agents.map((a) => [a.name, a]));
+  const policies = new Map(program.policies.map((p) => [p.name, p]));
+  const show = (n) => program.names?.[n] ?? n;
+  const approves = (agent) => (agents.get(agent)?.requires ?? []).find((p) => (policies.get(p)?.rules ?? []).some((r) => r.name === "ApproveTools" || r.name === "ApproveEffects"));
+  const visit = (p, chain, seen) => {
+    const call = (c) => {
+      const isPipeline = !c.method || c.implicit && !agents.has(c.callee) && pipelines.has(c.callee);
+      if (isPipeline) {
+        const next = pipelines.get(c.callee);
+        if (!next || seen.has(next.name))
+          return;
+        seen.add(next.name);
+        return visit(next, [...chain, show(next.name)], seen);
+      }
+      const policy = agents.has(c.callee) ? approves(c.callee) : undefined;
+      return policy ? [...chain, `${show(c.callee)}.${c.method} (policy ${show(policy)} asks for approval)`].join(" → ") : undefined;
+    };
+    for (const s of p.pipeline) {
+      let hit;
+      if (s.kind === "interrupt")
+        hit = options.approvalsOnly ? undefined : [...chain, "|! yield"].join(" → ");
+      else if (s.kind === "listen")
+        hit = options.approvalsOnly ? undefined : [...chain, `~> listen(${show(s.target)})`].join(" → ");
+      else if (s.kind === "call")
+        hit = call(s);
+      else if (s.kind === "fanout")
+        for (const c of s.stages)
+          hit ??= call(c);
+      else if (s.kind === "branch")
+        for (const a of s.arms)
+          hit ??= call(a.call);
+      else if (s.kind === "each")
+        hit = call(s.call);
+      if (hit)
+        return hit;
+    }
+    return;
+  };
+  const root = pipelines.get(pipeline);
+  return root ? visit(root, [show(pipeline)], new Set([pipeline])) : undefined;
 }
 
 // src/runtime/wallet-rules.ts
@@ -44354,6 +45165,54 @@ function walletUnsafeTool(t) {
   }
 }
 
+// src/runtime/key-rules.ts
+var KEY_ALGS = ["Ed25519", "ES256", "RS256", "HS256"];
+var KEY_SOURCES = ["keychain", "1password", "env", "mock"];
+var KEY_SETTINGS = ["source", "alg", "item", "op", "serve"];
+var KEY_ENV_PREFIX = "HALO_KEY_";
+var keyEnvName = (item) => `${KEY_ENV_PREFIX}${item.replace(/[^A-Za-z0-9]/g, "_").toUpperCase()}`;
+var ITEM = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
+var OP_REF = /^op:\/\/[^/\s]+\/[^/]+\/[^/][^\u0000-\u001f\u007f]*$/;
+function keyDeclProblems(get) {
+  const out = [];
+  for (const k of KEY_SETTINGS) {
+    const v = get(k);
+    if (typeof v === "string" && v.includes("{{"))
+      out.push(`${k}: is written out; a {{placeholder}} would let a run's input choose the key`);
+    else if (v !== undefined && typeof v === "object" && v !== null)
+      out.push(`${k}: is written out as a ${k === "serve" ? "true or false" : "quoted string"}, not a name or a value from the run`);
+  }
+  if (out.length)
+    return out;
+  const source = get("source");
+  const alg = get("alg");
+  if (source === undefined)
+    out.push(`source: is required: ${KEY_SOURCES.map((s) => `"${s}"`).join(", ")}`);
+  else if (!KEY_SOURCES.includes(source))
+    out.push(`source: is ${KEY_SOURCES.map((s) => `"${s}"`).join(", ")}, not ${JSON.stringify(source)}`);
+  if (alg === undefined)
+    out.push(`alg: is required: ${KEY_ALGS.map((a) => `"${a}"`).join(", ")}`);
+  else if (!KEY_ALGS.includes(alg))
+    out.push(`alg: is ${KEY_ALGS.map((a) => `"${a}"`).join(", ")}, not ${JSON.stringify(alg)}`);
+  const item = get("item");
+  if (item !== undefined && (typeof item !== "string" || !ITEM.test(item)))
+    out.push(`item: is a name of letters, digits, _ . and - (up to 64), like item: "acme-deploy"`);
+  const op = get("op");
+  if (source === "1password") {
+    if (op === undefined)
+      out.push(`source: "1password" needs op: "op://<vault>/<item>/<field>"`);
+    else if (typeof op !== "string" || !OP_REF.test(op))
+      out.push(`op: is a 1Password reference, "op://<vault>/<item>/<field>"`);
+    if (item !== undefined)
+      out.push(`item: isn't used with source: "1password"; op: says where the key is`);
+  } else if (op !== undefined)
+    out.push(`op: is for source: "1password"`);
+  const serve = get("serve");
+  if (serve !== undefined && typeof serve !== "boolean")
+    out.push(`serve: is true or false`);
+  return out;
+}
+
 // src/runtime/shell.ts
 var PLACEHOLDER = /\{\{\s*[\w.]+\s*\}\}/y;
 var PLACEHOLDERS = /\{\{\s*[\w.]+\s*\}\}/g;
@@ -44388,7 +45247,7 @@ function heredocWord(cmd, from) {
   return { doc: { delimiter, expands: !quoted, stripTabs }, end: i };
 }
 var SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "mksh", "ash", "fish", "su"]);
-var WRAPPERS = new Set(["sudo", "doas", "env", "exec", "command", "builtin", "nohup", "time", "nice", "timeout", "xargs", "sshpass", "stdbuf", "setsid"]);
+var WRAPPERS2 = new Set(["sudo", "doas", "env", "exec", "command", "builtin", "nohup", "time", "nice", "timeout", "xargs", "sshpass", "stdbuf", "setsid"]);
 var PREFIXES = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "fi", "done", "}", "esac"]);
 var NO_OPTIONS = new Set(["echo", "for", "case", "select", "in", "[[", "((", "[", "test", ":", "true", "false", "function"]);
 var SSH_ARGS = {
@@ -44677,7 +45536,7 @@ function reparseChecks(cmd) {
     if (n >= words.length && !c.stdin.length)
       continue;
     const name = base(words[n]);
-    const runs = (j) => j === n || WRAPPERS.has(name ?? "");
+    const runs = (j) => j === n || WRAPPERS2.has(name ?? "");
     let positional = Infinity;
     let skip = new Set;
     for (let j = n;j < words.length; j++) {
@@ -44956,6 +45815,72 @@ function hostedCallProblems(call, shown, i) {
   return problems;
 }
 
+// src/runtime/mcp-effects.ts
+var MCP_EFFECT_SETTINGS = ["read", "write", "external"];
+var MCP_OTHER = ["annotations", "unknown", "hide"];
+var MCP_DRIFT = ["refuse", "warn", "off"];
+var MCP_PATTERN = /^[A-Za-z0-9_.*-]+$/;
+var SEVERITY = { read: 0, write: 1, external: 2 };
+var asList = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : typeof v === "string" ? [v] : [];
+function declaredEffects(config) {
+  const patterns = [];
+  for (const effect of MCP_EFFECT_SETTINGS)
+    for (const pattern of asList(config(effect)))
+      patterns.push({ effect, pattern });
+  const o = config("other");
+  if (!patterns.length && o === undefined)
+    return;
+  return { patterns, other: MCP_OTHER.includes(o) ? o : "annotations" };
+}
+function patternMatches(pattern, name) {
+  if (!pattern.includes("*"))
+    return pattern === name;
+  const re = new RegExp(`^${pattern.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\-]/g, "\\$&")).join("[^]*")}$`);
+  return re.test(name);
+}
+function declaredEffectOf(d, name) {
+  let best;
+  for (const p of d?.patterns ?? [])
+    if (patternMatches(p.pattern, name) && (best === undefined || SEVERITY[p.effect] > SEVERITY[best]))
+      best = p.effect;
+  return best;
+}
+function annotationEffect(a) {
+  if (a?.readOnlyHint === true)
+    return "read";
+  if (a?.destructiveHint === true || a?.openWorldHint === true)
+    return "external";
+  return "write";
+}
+function mcpEffect(d, name, fromServer) {
+  const declared = declaredEffectOf(d, name);
+  if (declared)
+    return { effect: declared, how: "declared" };
+  switch (d?.other ?? "annotations") {
+    case "hide":
+      return { hidden: true };
+    case "unknown":
+      return { effect: "external", how: "unknown" };
+    default:
+      return { effect: fromServer(), how: "annotations" };
+  }
+}
+function effectOverlaps(d) {
+  const out = [];
+  for (let i = 0;i < d.patterns.length; i++) {
+    for (let j = 0;j < d.patterns.length; j++) {
+      const a = d.patterns[i];
+      const b = d.patterns[j];
+      if (a.effect === b.effect || SEVERITY[a.effect] >= SEVERITY[b.effect])
+        continue;
+      if (a.pattern === b.pattern || !a.pattern.includes("*") && patternMatches(b.pattern, a.pattern) || !b.pattern.includes("*") && patternMatches(a.pattern, b.pattern)) {
+        out.push(`"${a.pattern}" is under ${a.effect}: and "${b.pattern}" under ${b.effect}:; a tool both name is ${b.effect}`);
+      }
+    }
+  }
+  return out;
+}
+
 // src/runtime/oauth-presets.ts
 var OAUTH_GRANTS = ["authorization_code", "client_credentials", "device"];
 var OAUTH_SETTINGS = ["provider", "clientId", "clientSecret", "scopes", "grant", "authorizeUrl", "tokenUrl", "deviceUrl", "revokeUrl", "issuer", "tenant", "audience", "resource", "as"];
@@ -45079,6 +46004,7 @@ class Validator {
       if (t.provider === "Remote") {
         this.checkRemoteSecrets(t);
         this.checkRemoteHostKeys(t);
+        this.checkRemoteCommands(t);
       }
       if (t.provider === "Bash")
         this.checkBashEnv(t);
@@ -45086,6 +46012,9 @@ class Validator {
         this.checkMcp(t);
       if (t.provider === "OAuth")
         this.checkOAuth(t);
+      if (t.provider === "Key")
+        this.checkKey(t);
+      this.checkKeyEnv(t);
       this.checkAuthArg(t);
       this.checkArgRules(t);
     }
@@ -45097,6 +46026,7 @@ class Validator {
       this.checkPipeline(s);
     this.checkPrivate();
     this.checkWallet();
+    this.checkPauses();
     this.checkInvokerStarts();
     const seen = new Set;
     this.diags = this.diags.filter((d) => {
@@ -45113,6 +46043,23 @@ class Validator {
       if (p.name.includes("#"))
         continue;
       this.add("warning", `Pipeline "${p.name}" is @private and nothing in this file calls it, so it can never run`, p.loc);
+    }
+  }
+  checkPauses() {
+    for (const s of this.ast.pipelines) {
+      const warned = new Set;
+      for (const st of s.pipeline) {
+        for (const c of stageCalls(st)) {
+          const isPipeline = !c.method || c.implicit && !this.agents.has(c.callee) && this.pipelines.has(c.callee);
+          if (!isPipeline || warned.has(c.callee) || !this.pipelines.has(c.callee))
+            continue;
+          const path = pausePath(this.ast, c.callee, { approvalsOnly: true });
+          if (!path)
+            continue;
+          warned.add(c.callee);
+          this.add("warning", `Pipeline "${s.name}" calls ${c.callee}, which can stop for a person's approval (${path}), but a called pipeline can't pause: it works only where Halo can ask at once (halo run in a terminal, or runtime.onInterrupt), and fails with APPROVAL_NEEDED under halo serve, halo mcp, or halo run without a terminal. Call the agent from this pipeline instead (a top-level stage, a fan-out or each branch, or a branch arm can pause)`, c.loc ?? st.loc, c.callee);
+        }
+      }
     }
   }
   checkSqliteTool(t) {
@@ -45215,8 +46162,71 @@ class Validator {
         }
       } else if (includes(TOOL_RULES, rule.name)) {
         this.checkToolRule(g, rule);
+      } else if (includes(COMMAND_RULES, rule.name)) {
+        this.checkCommandRule(g, rule);
       } else if ((rule.name === "MaxWords" || rule.name === "MaxChars" || rule.name === "MaxTokens" || rule.name === "MaxSpend") && !(Number(rule.args[0]) >= 0)) {
         this.add("error", `Policy "${g.name}": ${rule.name} needs a numeric limit`, g.loc);
+      }
+    }
+  }
+  checkCommandRule(g, rule) {
+    const where = `Policy "${g.name}": ${rule.name}`;
+    const [named, ...patterns] = rule.args;
+    if (!named)
+      return this.add("error", `${where}(...) needs a Remote tool and at least one command pattern, e.g. ${rule.name}(Box, "systemctl status *")`, g.loc);
+    if (!patterns.length) {
+      this.add("error", `${where}(${named}) needs at least one command pattern, e.g. ${rule.name}(${named}, "systemctl status *")${rule.name === "AllowCommands" ? "; with none, no command is allowed (hide run with AllowTools or DenyTools instead)" : ""}`, g.loc);
+    }
+    const tool = splitToolPath(named).tool;
+    const declared = this.tools.get(tool);
+    if (tool !== "*" && !declared && !this.sandboxTools.has(tool)) {
+      const near = didYouMean(tool, [...this.tools.values()].filter((x) => x.provider === "Remote").map((x) => x.name));
+      this.add(near ? "error" : "warning", `${where}(${named}) names "${tool}", which is not a declared tool${near ? `; did you mean ${near}?` : ""}`, g.loc, tool);
+    } else if (declared && declared.provider !== "Remote") {
+      this.add("error", `${where}(${named}): ${tool} is a ${declared.provider} tool; command rules are for Remote tools (to limit a ${declared.provider} command, use DenyArgs or a Match on the tool)`, g.loc, tool);
+    }
+    for (const p of patterns) {
+      const problem = patternProblem(p);
+      if (problem)
+        this.add("error", `${where}: ${problem}`, g.loc);
+      else {
+        const warn = rule.name === "AllowCommands" ? patternWarning(p) : undefined;
+        if (warn)
+          this.add("warning", `${where}: ${warn}`, g.loc);
+      }
+    }
+  }
+  checkRemoteCommands(t) {
+    for (const key of ["commands", "denyCommands"]) {
+      const arg = t.argList.find((a) => a.name === key)?.value;
+      if (!arg)
+        continue;
+      const items = arg.kind === "list" ? arg.items : [arg];
+      if (!items.length && key === "denyCommands")
+        this.add("error", `Tool "${t.name}": denyCommands: needs at least one pattern`, t.loc);
+      if (!items.length && key === "commands")
+        this.add("warning", `Tool "${t.name}": commands: [] allows no command at all, so run can't be used`, t.loc);
+      for (const v of items) {
+        if (v.kind !== "string")
+          this.add("error", `Tool "${t.name}": ${key}: lists patterns in quotes, like ${key}: ["systemctl status *"]`, t.loc);
+        else {
+          const problem = patternProblem(v.value);
+          if (problem)
+            this.add("error", `Tool "${t.name}": ${key}: ${problem}`, t.loc);
+          else if (key === "commands" && patternWarning(v.value))
+            this.add("warning", `Tool "${t.name}": commands: ${patternWarning(v.value)}`, t.loc);
+        }
+      }
+    }
+    const reuse = t.argList.find((a) => a.name === "reuse")?.value;
+    if (reuse) {
+      if (reuse.kind !== "bool")
+        this.add("error", `Tool "${t.name}": reuse: is true or false`, t.loc);
+      else {
+        const first = t.argList.find((a) => !a.name)?.value;
+        const backend = first?.kind === "string" ? backendOf(first.value) : undefined;
+        if (reuse.value && backend && backend !== "ssh")
+          this.add("error", `Tool "${t.name}": reuse: shares a connection to a machine over SSH; ${backend === "auto" ? "a sandbox" : `${backend}`} has none`, t.loc);
       }
     }
   }
@@ -45340,6 +46350,34 @@ class Validator {
     }
     for (const p of walletItemProblems(t.name, (k) => literal(t.argList.find((a) => a.name === k)?.value)))
       this.add("error", `Tool "${t.name}" (Vault): ${p}`, t.loc);
+  }
+  checkKey(t) {
+    const known = KEY_SETTINGS;
+    const literal = (v) => v === undefined ? undefined : v.kind === "string" || v.kind === "number" || v.kind === "bool" ? v.value : v.kind === "null" ? null : { kind: v.kind };
+    for (const a of t.argList) {
+      const env = a.value.kind === "ref" && a.value.path[0] === "Env" ? a.value.path.slice(1).join(".") : a.value.kind === "string" && /^Env\.\w+$/.test(a.value.value) ? a.value.value.slice(4) : undefined;
+      if (env !== undefined)
+        this.add("error", `Tool "${t.name}": a Key names where its key is, never the key (Env.${env} would be the value). For a key in the environment, write source: "env" and set ${keyEnvName(t.name.slice(t.name.lastIndexOf("#") + 1))}`, t.loc);
+      else if (!a.name)
+        this.add("error", `Tool "${t.name}": Key takes named settings, like Key(source: "keychain", alg: "Ed25519")`, t.loc);
+      else if (!known.includes(a.name)) {
+        const near = didYouMean(a.name, [...known]);
+        this.add("error", `Tool "${t.name}": Key has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${known.join(", ")})`}`, t.loc, a.name);
+      }
+    }
+    for (const p of keyDeclProblems((k) => literal(t.argList.find((a) => a.name === k)?.value)))
+      this.add("error", `Tool "${t.name}" (Key): ${p}`, t.loc);
+  }
+  checkKeyEnv(t) {
+    for (const a of t.argList) {
+      for (const v of a.value.kind === "list" ? a.value.items : [a.value]) {
+        const env = v.kind === "ref" && v.path[0] === "Env" ? v.path.slice(1).join(".") : v.kind === "string" && /^Env\.\w+$/.test(v.value) ? v.value.slice(4) : undefined;
+        const listed = (a.name === "env" || a.name === "secrets") && v.kind === "string" ? v.value : undefined;
+        const name = env ?? listed;
+        if (name?.startsWith(KEY_ENV_PREFIX))
+          this.add("error", `Tool "${t.name}": ${env !== undefined ? `Env.${name}` : name} can't be read: ${KEY_ENV_PREFIX} variables move into the Key tool when Halo starts, and only a Key with source: "env" can use them`, t.loc);
+      }
+    }
   }
   checkOAuth(t) {
     const where = `OAuth connection "${t.name}"`;
@@ -45502,7 +46540,7 @@ class Validator {
     }
   }
   checkMcp(t) {
-    const KNOWN = ["command", "url", "apiKey", "headers", "env", "cwd", "timeout_ms", "max_ms", "wallet_safe", "auth", "clientId", "clientSecret", "scopes", "as"];
+    const KNOWN = ["command", "url", "apiKey", "headers", "env", "cwd", "timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms", "wallet_safe", "auth", "clientId", "clientSecret", "scopes", "as", ...MCP_EFFECT_SETTINGS, "other", "drift"];
     const positional = t.argList.filter((a) => !a.name);
     const authV = t.argList.find((a) => a.name === "auth")?.value;
     const discover = authV?.kind === "string" && authV.value === MCP_DISCOVER;
@@ -45527,16 +46565,57 @@ class Validator {
       const near = didYouMean(a.name, KNOWN);
       this.add("error", `Tool "${t.name}": MCP has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, t.loc, a.name);
     }
-    for (const name of ["timeout_ms", "max_ms"]) {
+    for (const name of ["timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms"]) {
       const v = t.argList.find((a) => a.name === name)?.value;
+      const zero = name === "idle_ms";
       if (v && v.kind !== "number" && v.kind !== "ref")
         this.add("error", `Tool "${t.name}": ${name}: is a number of milliseconds, e.g. ${name}: 120000`, t.loc, name);
-      else if (v?.kind === "number" && !(v.value > 0))
-        this.add("error", `Tool "${t.name}": ${name}: must be more than 0`, t.loc, name);
+      else if (v?.kind === "number" && !(v.value > 0 || zero && v.value === 0))
+        this.add("error", `Tool "${t.name}": ${name}: must be more than 0${zero ? " (or 0, never)" : ""}`, t.loc, name);
     }
     const env = t.argList.find((a) => a.name === "env");
     if (env?.value.kind === "list")
       this.checkBashEnv(t);
+    this.checkMcpEffects(t);
+  }
+  checkMcpEffects(t) {
+    const where = `Tool "${t.name}"`;
+    const arg = (name) => t.argList.find((a) => a.name === name)?.value;
+    const patterns = {};
+    for (const effect of MCP_EFFECT_SETTINGS) {
+      const v = arg(effect);
+      if (!v)
+        continue;
+      const items = v.kind === "list" ? v.items : [v];
+      for (const item of items) {
+        if (item.kind !== "string")
+          this.add("error", `${where}: ${effect}: lists tool names in quotes, e.g. ${effect}: ["list_*", "get_issue"]`, t.loc, effect);
+        else if (!MCP_PATTERN.test(item.value))
+          this.add("error", `${where}: ${effect}: "${item.value}" isn't a tool name pattern (letters, digits, _, -, . and * for any run of characters)`, t.loc, effect);
+        else
+          (patterns[effect] ??= []).push(item.value);
+      }
+    }
+    const choice = (name, options) => {
+      const v = arg(name);
+      if (!v)
+        return;
+      if (v.kind === "string" && options.includes(v.value))
+        return v.value;
+      const written = v.kind === "string" ? v.value : v.kind === "ref" ? v.path.join(".") : undefined;
+      const near = written ? didYouMean(written, [...options]) : undefined;
+      this.add("error", `${where}: ${name}: is one of ${options.map((o) => `"${o}"`).join(", ")}${near ? `; did you mean "${near}"?` : ""}`, t.loc, name);
+      return;
+    };
+    const other = choice("other", MCP_OTHER);
+    choice("drift", MCP_DRIFT);
+    const declared = declaredEffects((k) => patterns[k] ?? (k === "other" ? other : undefined));
+    if (!declared)
+      return;
+    for (const overlap of effectOverlaps(declared))
+      this.add("warning", `${where}: ${overlap}`, t.loc);
+    if (other === "hide" && !declared.patterns.length)
+      this.add("warning", `${where}: other: "hide" with no read:, write: or external: hides every tool the server has`, t.loc, "other");
   }
   checkBashEnv(t) {
     const arg = t.argList.find((a) => a.name === "env");
@@ -45938,6 +47017,8 @@ class Validator {
     const target = `${call.callee}${call.method ? "." + call.method : ""}`;
     const isAgent = this.agents.has(call.callee);
     this.checkArgs(isAgent ? call.argList.filter((a) => a.name !== "tools") : call.argList, s, params, data, call.loc);
+    if (call.within)
+      this.checkWithin(call, call.within, s, params, data);
     if (call.callee === "System") {
       const known = includes(SYSTEM_METHODS, call.method) || includes(SYSTEM_EVENTS, call.method) || this.options.systemMethods?.includes(call.method);
       if (!known)
@@ -46001,6 +47082,26 @@ class Validator {
       return;
     this.add("error", `${where}: unknown callee "${call.callee}" in ${target}(...)`, call.loc);
   }
+  checkWithin(call, v, s, params, data) {
+    const where = `Pipeline "${s.name}": ${call.callee}${call.method ? "." + call.method : ""}(...) within`;
+    if (v.kind === "context")
+      return this.checkContextRef(v.path, s, data, call.loc);
+    if (v.kind !== "ref")
+      return;
+    const root = v.path[0];
+    const policy = this.policies.get(root);
+    if (policy && v.path.length === 1) {
+      try {
+        scopeFromPolicy(policy);
+      } catch (err) {
+        this.add("error", `${where} ${root}: ${err.message.replace(/^within \w+: /, "")}`, call.loc, root);
+      }
+      return;
+    }
+    if (!params.has(root) && !data.has(root)) {
+      this.add("error", `${where} ${v.path.join(".")}: "${root}" is not a declared policy, a parameter, or a value the pipeline has made by then (a policy, or a value like t.scope from each(t in ...))`, call.loc, root);
+    }
+  }
   checkToolset(agent, call, where) {
     const arg = call.argList.find((a) => a.name === "tools");
     if (!arg)
@@ -46055,9 +47156,33 @@ class Validator {
     if (call.method === "Pick" && !call.argList.some((a) => a.name === "fields") && positional.length < 2) {
       this.add("error", `${where}: System.Pick needs fields, e.g. System.Pick(context.data.x, fields: ["id", "user.login"])`, call.loc);
     }
+    if (call.method === "Item")
+      this.checkItem(call, positional, where);
+    if (call.method === "Pack" && !call.argList.some((a) => a.name === "budget"))
+      this.add("error", `${where}: System.Pack needs a budget, e.g. System.Pack(budget: 3000)`, call.loc);
+    if (call.method === "Rescore" && !call.argList.some((a) => a.name === "scores") && positional.length < 2)
+      this.add("error", `${where}: System.Rescore needs scores, e.g. System.Rescore(scores: context.data.grades, keep: 6)`, call.loc);
     const first = positional[0]?.value;
     if (call.method === "Sleep" && (!first || (first.kind === "string" || first.kind === "duration") && !(parseDuration(first.kind === "string" ? first.value : first.raw) >= 0))) {
       this.add("error", `${where}: System.Sleep needs a duration, e.g. System.Sleep(2s)`, call.loc);
+    }
+  }
+  checkItem(call, positional, where) {
+    const named = call.argList.find((a) => a.name === "index");
+    if (!named && positional.length < 2) {
+      this.add("error", `${where}: System.Item needs an index, e.g. System.Item(context.data.attempts, index: context.data.best.index)`, call.loc);
+      return;
+    }
+    const index = (named ?? positional[1]).value;
+    const list = named ? positional[0]?.value : positional[0].value;
+    if (index.kind === "string" && /^\s*\d+\s*$/.test(index.value))
+      return;
+    if (index.kind === "ref" || index.kind === "context")
+      return;
+    if (index.kind !== "number" || !Number.isInteger(index.value) || index.value < 0) {
+      this.add("error", `${where}: System.Item's index must be a whole number from 0, got ${render(index)}`, call.loc);
+    } else if (list?.kind === "list" && index.value >= list.items.length) {
+      this.add("error", `${where}: System.Item's index ${index.value} is past the end of the list, which has ${list.items.length} item${list.items.length === 1 ? "" : "s"}`, call.loc);
     }
   }
   checkArgs(args, s, params, data, loc) {
@@ -46490,7 +47615,7 @@ class Walker {
   pipelineOp(ctx) {
     const loc = this.loc(ctx);
     if (ctx instanceof PipeOpContext) {
-      return { ...this.call(ctx.callExpr()), bind: bindName(ctx.binding()), loc };
+      return { ...this.call(ctx.callExpr()), ...this.within(ctx.scopeClause()), bind: bindName(ctx.binding()), loc };
     }
     if (ctx instanceof GateOpContext) {
       return { kind: "gate", condition: this.sourceText(ctx.condExpr()), expr: this.orExpr(ctx.condExpr().orExpr()), ...ctx.getText().endsWith("=>") ? { arrow: true } : {}, loc };
@@ -46524,7 +47649,7 @@ class Walker {
         item: ctx.IDENTIFIER().getText(),
         list: this.callValue(ctx.callValue()),
         options: this.args(ctx.callArgs()),
-        call: this.call(ctx.callExpr()),
+        call: { ...this.call(ctx.callExpr()), ...this.within(ctx.scopeClause()) },
         bind: bindName(ctx.binding()),
         loc
       };
@@ -46573,6 +47698,12 @@ class Walker {
       argList,
       loc: this.loc(ctx)
     };
+  }
+  within(ctx) {
+    if (!ctx)
+      return {};
+    const cref = ctx.contextRef();
+    return { within: cref ? this.contextRef(cref) : this.dotted(ctx.dottedId()) };
   }
   args(ctx) {
     if (!ctx)
@@ -47212,7 +48343,7 @@ function isInside(dir, path) {
 }
 // src/linker/analyze.ts
 var URL_PROVIDERS = new Set(["REST", "GET", "POST"]);
-var LOCAL = new Set(["VectorStore", "KV", "SQLite", "File", "Workspace", "Documents"]);
+var LOCAL = new Set(["VectorStore", "Index", "KV", "SQLite", "File", "Workspace", "Documents"]);
 var PURE = new Set(["Clock", "Calc", "Data", "Skills"]);
 
 // src/linker/index.ts
@@ -47635,9 +48766,9 @@ class Linker {
   }
   policy(unit, p) {
     const rules = p.rules.map((r) => {
-      if (!includes(TOOL_RULES, r.name) || r.name.endsWith("Effects"))
+      if (!(includes(TOOL_RULES, r.name) || includes(COMMAND_RULES, r.name)) || r.name.endsWith("Effects"))
         return r;
-      const patterns = r.name === "DenyArgs" ? 1 : r.args.length;
+      const patterns = r.name === "DenyArgs" || includes(COMMAND_RULES, r.name) ? 1 : r.args.length;
       return { ...r, args: r.args.map((a, i) => i < patterns ? this.resolvePattern(unit, a) : a) };
     });
     return { ...p, name: this.resolve(unit, p.name), rules, rawRules: rules.map((r) => `${r.name}(${r.args.join(", ")})`) };
@@ -47831,6 +48962,47 @@ var checks = new WeakMap;
 // src/registry/lockfile.ts
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+// src/runtime/mcp-lock.ts
+import { createHash as createHash2 } from "node:crypto";
+function canonicalJson(value) {
+  if (Array.isArray(value))
+    return `[${value.map((v) => v === undefined ? "null" : canonicalJson(v)).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+var sha2562 = (text) => createHash2("sha256").update(text).digest("hex");
+var hashes = new WeakMap;
+function toolHash(t) {
+  const known = hashes.get(t);
+  if (known)
+    return known;
+  const h = sha2562(canonicalJson({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, outputSchema: t.outputSchema, annotations: t.annotations }));
+  hashes.set(t, h);
+  return h;
+}
+function compareTools(entry, tools) {
+  const out = { same: [], changed: [], added: [], removed: [] };
+  const now = new Set;
+  for (const t of tools) {
+    now.add(t.name);
+    const locked = Object.hasOwn(entry.tools, t.name) ? entry.tools[t.name] : undefined;
+    if (!locked)
+      out.added.push(t.name);
+    else if (locked.sha256 === toolHash(t))
+      out.same.push(t.name);
+    else
+      out.changed.push(t.name);
+  }
+  for (const name of Object.keys(entry.tools))
+    if (!now.has(name))
+      out.removed.push(name);
+  return out;
+}
+// src/registry/lockfile.ts
 function readAnyLock(root) {
   const path = join(root, LOCK_FILE);
   if (!existsSync(path))
@@ -48000,39 +49172,6 @@ net.createServer((sock) => {
   sock.on("error", () => {});
 }).listen(3128, () => console.log(JSON.stringify({ ready: true })));
 `;
-
-// src/runtime/media-ref.ts
-var MEDIA_KINDS = ["image", "document", "audio", "video"];
-var HASH = /^[0-9a-f]{64}$/;
-function isMediaRef(v) {
-  if (v === null || typeof v !== "object" || Array.isArray(v))
-    return false;
-  const r = v;
-  return MEDIA_KINDS.includes(r.$media) && typeof r.sha256 === "string" && HASH.test(r.sha256) && typeof r.type === "string" && typeof r.size === "number";
-}
-function safeName(name) {
-  const clean = (name ?? "").split(/[\\/]/).at(-1).replace(/[\u0000-\u001f\u007f[\]"`<>{}]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
-  return clean || undefined;
-}
-function collectMedia(...values) {
-  const found = new Map;
-  const seen = new WeakSet;
-  const walk = (v, depth) => {
-    if (v === null || typeof v !== "object" || depth > 200 || seen.has(v))
-      return;
-    seen.add(v);
-    if (isMediaRef(v)) {
-      if (!found.has(v.sha256))
-        found.set(v.sha256, v);
-      return;
-    }
-    for (const item of Array.isArray(v) ? v : Object.values(v))
-      walk(item, depth + 1);
-  };
-  for (const v of values)
-    walk(v, 0);
-  return [...found.values()];
-}
 // src/runtime/media.ts
 var MB = 1024 * 1024;
 var MAX_BYTES = { image: 25 * MB, document: 50 * MB, audio: 100 * MB, video: 500 * MB };
@@ -48080,6 +49219,7 @@ var EXTENSIONS = {
   "message/rfc822": "eml",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
   "audio/mpeg": "mp3",
   "audio/wav": "wav",
   "audio/flac": "flac",
@@ -48122,7 +49262,7 @@ import { basename, isAbsolute, join as join3, resolve as resolve2 } from "node:p
 // package.json
 var package_default = {
   name: "halo",
-  version: "1.12.0",
+  version: "1.13.0",
   description: "Halo: a declarative language for AI workflows",
   license: "MIT",
   homepage: "https://halolang.com",
@@ -48208,10 +49348,10 @@ var package_default = {
 };
 
 // src/runtime/oauth.ts
-import { createHash as createHash3, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash as createHash4, randomBytes, timingSafeEqual } from "node:crypto";
 
 // src/runtime/oauth-store.ts
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash3 } from "node:crypto";
 import { chmodSync, closeSync, existsSync as existsSync2, mkdirSync as mkdirSync2, openSync, readFileSync as readFileSync2, realpathSync, renameSync, statSync, unlinkSync, writeSync, fsyncSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { dirname, join as join2, resolve } from "node:path";
@@ -48231,7 +49371,7 @@ function projectPath(root) {
 }
 function storeId(key) {
   const parts = [projectPath(key.project), key.connection, key.tokenUrl, key.clientId, key.user ?? "local"];
-  return createHash2("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 40);
+  return createHash3("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 40);
 }
 var SECRET_FIELDS = ["accessToken", "refreshToken", "seed", "clientSecret"];
 var withoutSecrets = (r) => {
@@ -48816,7 +49956,7 @@ class TokenBroker {
     }
   }
 }
-var sha = (s) => createHash3("sha256").update(s).digest("hex");
+var sha = (s) => createHash4("sha256").update(s).digest("hex");
 var bearer = (t) => typeof t === "string" && t.toLowerCase() !== "bearer" && /^[A-Za-z][\w-]*$/.test(t) ? t : "Bearer";
 var shared;
 function defaultBroker() {
@@ -48857,6 +49997,9 @@ var MCP_PROTOCOL_VERSION = "2025-06-18";
 var MCP_SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 var DEFAULT_TIMEOUT_MS = 60000;
 var DEFAULT_MAX_MS = 15 * 60000;
+var DEFAULT_KILL_GRACE_MS = 2000;
+var SERVING_IDLE_MS = 10 * 60000;
+var DEFAULT_LIFETIME = { startMs: DEFAULT_TIMEOUT_MS, idleMs: 0, killGraceMs: DEFAULT_KILL_GRACE_MS, backoffMs: 500, backoffCapMs: 30000, maxExits: 5, windowMs: 5 * 60000, cleanRunMs: 2 * 60000 };
 var CLIENT_INFO = { name: "halo", version: package_default.version };
 var BUILTIN_METHODS = new Set(["list_tools", "list_resources", "read_resource"]);
 
@@ -48918,25 +50061,61 @@ function splitCommand(command) {
     out.push(cur);
   return out;
 }
+var GROUPS = process.platform !== "win32";
+var liveGroups = new Set;
+var hooksInstalled = false;
+function installExitHooks() {
+  if (hooksInstalled || !GROUPS)
+    return;
+  hooksInstalled = true;
+  process.on("exit", () => {
+    for (const t of liveGroups)
+      t.signalGroup("SIGKILL");
+  });
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
+  const handlers = new Map;
+  for (const sig of signals) {
+    const handler = () => {
+      if (process.listenerCount(sig) > 1)
+        return;
+      for (const t of liveGroups)
+        t.signalGroup("SIGTERM");
+      for (const [s, h] of handlers)
+        process.off(s, h);
+      process.kill(process.pid, sig);
+    };
+    handlers.set(sig, handler);
+    process.on(sig, handler);
+  }
+}
 
 class StdioTransport {
   label;
+  killGraceMs;
   proc;
   pending = new Map;
   stderrTail = "";
   exited = false;
+  closing = false;
+  startedAt = Date.now();
   protocolVersion;
   onNotification;
+  onExit;
   scratch;
-  constructor(label, argv, env, cwd) {
+  constructor(label, argv, env, cwd, killGraceMs = DEFAULT_KILL_GRACE_MS) {
     this.label = label;
+    this.killGraceMs = killGraceMs;
     try {
       if (cwd === undefined)
         this.scratch = mkdtempSync(join3(tmpdir(), "halo-mcp-"));
-      this.proc = Bun.spawn(argv, { env, cwd: cwd ?? this.scratch, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+      this.proc = Bun.spawn(argv, { env, cwd: cwd ?? this.scratch, stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: GROUPS });
     } catch (err) {
       this.removeScratch();
       throw new HaloError(`${label}: could not start MCP server "${argv.join(" ")}": ${err.message}`, { code: "TOOL_CONFIG", cause: err });
+    }
+    if (GROUPS) {
+      installExitHooks();
+      liveGroups.add(this);
     }
     this.readStdout();
     this.readStderr();
@@ -48948,10 +50127,44 @@ class StdioTransport {
       for (const p of this.pending.values())
         p.reject(err);
       this.pending.clear();
+      if (!this.closing) {
+        this.endGroup();
+        try {
+          this.onExit?.({ code, ranMs: Date.now() - this.startedAt, stderr: tail.slice(-500) });
+        } catch {}
+      }
     });
   }
   get alive() {
     return !this.exited;
+  }
+  get pid() {
+    return this.proc.pid;
+  }
+  signalGroup(signal) {
+    try {
+      if (GROUPS)
+        process.kill(-this.proc.pid, signal);
+      else if (signal !== 0 && !this.exited)
+        this.proc.kill(signal);
+      else
+        return !this.exited;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async endGroup() {
+    if (!this.signalGroup("SIGTERM"))
+      return void liveGroups.delete(this);
+    const deadline = Date.now() + this.killGraceMs;
+    while (Date.now() < deadline && (!this.exited || this.signalGroup(0)))
+      await Bun.sleep(Math.min(25, Math.max(1, deadline - Date.now())));
+    if (!this.exited || this.signalGroup(0))
+      this.signalGroup("SIGKILL");
+    if (!this.exited)
+      await this.proc.exited;
+    liveGroups.delete(this);
   }
   removeScratch() {
     if (!this.scratch)
@@ -49041,14 +50254,15 @@ class StdioTransport {
     this.write(msg);
   }
   async close() {
-    if (this.exited)
+    if (this.closing)
       return;
-    try {
-      this.proc.stdin.end();
-    } catch {}
-    const timer = setTimeout(() => this.proc.kill(), 1000);
-    await this.proc.exited;
-    clearTimeout(timer);
+    this.closing = true;
+    if (!this.exited) {
+      try {
+        this.proc.stdin.end();
+      } catch {}
+    }
+    await this.endGroup();
   }
 }
 async function* sseMessages(body) {
@@ -49181,6 +50395,15 @@ class HttpTransport {
     await this.fetchFn(this.url, { method: "DELETE", headers, signal: AbortSignal.timeout(2000) }).then((r) => r.body?.cancel(), () => {});
   }
 }
+function sleepUnless(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted)
+      return reject(signal.reason);
+    const onAbort = () => (clearTimeout(timer), reject(signal.reason));
+    const timer = setTimeout(() => (signal.removeEventListener("abort", onAbort), resolve()), ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 class McpClient {
   label;
@@ -49195,35 +50418,72 @@ class McpClient {
   toolCache;
   progress = new Map;
   server;
-  constructor(label, target, fetchFn = fetch, timeoutMs = DEFAULT_TIMEOUT_MS, maxMs = DEFAULT_MAX_MS, connection) {
+  constructor(label, target, fetchFn = fetch, timeoutMs = DEFAULT_TIMEOUT_MS, maxMs = DEFAULT_MAX_MS, connection, lifetime = {}) {
     this.label = label;
     this.target = target;
     this.fetchFn = fetchFn;
     this.timeoutMs = timeoutMs;
     this.maxMs = maxMs;
     this.connection = connection;
+    this.life = { ...DEFAULT_LIFETIME, startMs: timeoutMs, ...lifetime };
   }
+  life;
+  exits = [];
+  lastStderr = "";
+  inFlight = 0;
+  idleTimer;
   secretSinks = new Set;
+  get pid() {
+    return this.transport instanceof StdioTransport && this.transport.alive ? this.transport.pid : undefined;
+  }
   open() {
     const t = this.target;
-    return t.kind === "stdio" ? new StdioTransport(this.label, t.argv, t.env, t.cwd) : new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection);
+    if (t.kind === "http")
+      return new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection);
+    const transport = new StdioTransport(this.label, t.argv, t.env, t.cwd, this.life.killGraceMs);
+    transport.onExit = (e) => {
+      if (e.ranMs >= this.life.cleanRunMs)
+        this.exits = [];
+      this.exits.push(Date.now());
+      this.lastStderr = e.stderr;
+    };
+    return transport;
+  }
+  async restartWait(signal) {
+    if (!this.exits.length)
+      return;
+    const now = Date.now();
+    this.exits = this.exits.filter((t) => now - t < this.life.windowMs);
+    const n = this.exits.length;
+    if (n >= this.life.maxExits) {
+      const again = Math.ceil((this.exits[0] + this.life.windowMs - now) / 1000);
+      throw new HaloError(`${this.label}: the MCP server exited ${n} times in ${Math.round(this.life.windowMs / 60000) || 1} minute(s), so Halo stopped starting it; it tries again in ${again}s${this.lastStderr ? `. Its last output: ${this.lastStderr}` : ""}`, { code: "MCP_CRASHING" });
+    }
+    if (!n)
+      return;
+    const wait = this.exits[n - 1] + Math.min(this.life.backoffMs * 2 ** (n - 1), this.life.backoffCapMs) - now;
+    if (wait > 0)
+      await sleepUnless(wait, signal);
   }
   connect(signal) {
     if (this.ready && this.transport?.alive !== false)
       return this.ready;
     this.toolCache = undefined;
-    const transport = this.open();
-    transport.onNotification = (m) => {
-      if (m.method === "notifications/tools/list_changed")
-        this.toolCache = undefined;
-      if (m.method === "notifications/progress") {
-        const p = m.params ?? {};
-        this.progress.get(p.progressToken)?.({ progress: Number(p.progress), ...typeof p.total === "number" ? { total: p.total } : {}, ...typeof p.message === "string" ? { message: p.message.slice(0, 500) } : {} });
-      }
-    };
-    this.transport = transport;
+    this.transport = undefined;
+    let opened;
     const ready = (async () => {
-      const init = await this.send(transport, "initialize", { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO }, signal);
+      await this.restartWait(signal);
+      const transport = opened = this.open();
+      transport.onNotification = (m) => {
+        if (m.method === "notifications/tools/list_changed")
+          this.toolCache = undefined;
+        if (m.method === "notifications/progress") {
+          const p = m.params ?? {};
+          this.progress.get(p.progressToken)?.({ progress: Number(p.progress), ...typeof p.total === "number" ? { total: p.total } : {}, ...typeof p.message === "string" ? { message: p.message.slice(0, 500) } : {} });
+        }
+      };
+      this.transport = transport;
+      const init = await this.send(transport, "initialize", { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO }, signal, undefined, this.life.startMs);
       if (!MCP_SUPPORTED_VERSIONS.includes(init?.protocolVersion)) {
         await transport.close();
         throw new HaloError(`${this.label}: MCP server speaks protocol version ${init?.protocolVersion}, Halo supports ${MCP_SUPPORTED_VERSIONS.join(", ")}`, { code: "TOOL_CONFIG" });
@@ -49238,12 +50498,12 @@ class McpClient {
       if (this.ready === ready) {
         this.ready = undefined;
         this.transport = undefined;
-        transport.close().catch(() => {});
       }
+      opened?.close().catch(() => {});
     });
     return ready;
   }
-  async send(transport, method, params, signal, onProgress) {
+  async send(transport, method, params, signal, onProgress, limitMs = this.timeoutMs) {
     const id = this.nextId++;
     const timer = new AbortController;
     let why;
@@ -49251,14 +50511,14 @@ class McpClient {
       why = reason;
       timer.abort(new TimeoutError(reason));
     };
-    const idleText = `${this.label}: MCP ${method} took longer than ${this.timeoutMs}ms${onProgress ? " without reporting progress" : ""}`;
-    let idle = setTimeout(() => stop(idleText), this.timeoutMs);
+    const idleText = `${this.label}: MCP ${method} took longer than ${limitMs}ms${onProgress ? " without reporting progress" : ""}${method === "initialize" && limitMs !== this.timeoutMs ? " (start_ms)" : ""}`;
+    let idle = setTimeout(() => stop(idleText), limitMs);
     const total = onProgress ? setTimeout(() => stop(`${this.label}: MCP ${method} took longer than ${this.maxMs}ms in all (max_ms)`), this.maxMs) : undefined;
     if (onProgress) {
       params = { ...params, _meta: { ...params._meta ?? {}, progressToken: id } };
       this.progress.set(id, (p) => {
         clearTimeout(idle);
-        idle = setTimeout(() => stop(idleText), this.timeoutMs);
+        idle = setTimeout(() => stop(idleText), limitMs);
         try {
           onProgress(p);
         } catch {}
@@ -49280,6 +50540,8 @@ class McpClient {
     }
   }
   async request(method, params, signal = new AbortController().signal, onProgress) {
+    this.inFlight++;
+    clearTimeout(this.idleTimer);
     try {
       return await this.send(await this.connect(signal), method, params, signal, onProgress);
     } catch (err) {
@@ -49288,7 +50550,20 @@ class McpClient {
         return this.send(await this.connect(signal), method, params, signal, onProgress);
       }
       throw err;
+    } finally {
+      this.inFlight--;
+      this.armIdle();
     }
+  }
+  armIdle() {
+    if (this.inFlight || !(this.life.idleMs > 0) || this.target.kind !== "stdio" || !this.transport)
+      return;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      if (!this.inFlight)
+        this.close();
+    }, this.life.idleMs);
+    this.idleTimer.unref?.();
   }
   async listTools(signal) {
     if (this.toolCache && this.transport?.alive)
@@ -49314,6 +50589,7 @@ class McpClient {
     return resources;
   }
   async close() {
+    clearTimeout(this.idleTimer);
     const t = this.transport;
     this.transport = undefined;
     this.ready = undefined;
@@ -49396,17 +50672,18 @@ function withoutBunEnvFile(argv) {
     return argv;
   return [exe, "--no-env-file", ...argv.slice(1)];
 }
-function mcpClient(label, config, fetchFn = fetch, environ, auth) {
+function mcpClient(label, config, fetchFn = fetch, environ, auth, options = {}) {
   const target = mcpTarget(label, config, environ);
-  const ms = (name, fallback) => {
+  const ms = (name, fallback, zero = false) => {
     const n = Number(config(name) ?? fallback);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
+    return Number.isFinite(n) && (n > 0 || zero && n === 0) ? n : fallback;
   };
   const timeoutMs = ms("timeout_ms", DEFAULT_TIMEOUT_MS);
   const maxMs = Math.max(timeoutMs, ms("max_ms", DEFAULT_MAX_MS));
+  const lifetime = { startMs: ms("start_ms", timeoutMs), idleMs: ms("idle_ms", options.serving ? SERVING_IDLE_MS : 0, true), killGraceMs: ms("kill_grace_ms", DEFAULT_KILL_GRACE_MS) };
   const signer = auth && target.kind === "http" ? auth : undefined;
   const c = signer?.conn;
-  const key = String(Bun.hash(JSON.stringify([target, timeoutMs, maxMs, c ? [connectionId(c), c.tokenUrl, c.clientSecret ?? "", c.resource ?? "", c.scopes] : null])));
+  const key = String(Bun.hash(JSON.stringify([target, timeoutMs, maxMs, lifetime, c ? [connectionId(c), c.tokenUrl, c.clientSecret ?? "", c.resource ?? "", c.scopes] : null])));
   let client = clients.get(key);
   if (!client) {
     if (signer && target.kind === "http") {
@@ -49422,9 +50699,9 @@ function mcpClient(label, config, fetchFn = fetch, environ, auth) {
         },
         crossOriginRedirects: "refuse"
       });
-      client = made = new McpClient(label, target, signed, timeoutMs, maxMs, signer.conn.name);
+      client = made = new McpClient(label, target, signed, timeoutMs, maxMs, signer.conn.name, lifetime);
     } else {
-      client = new McpClient(label, target, fetchFn, timeoutMs, maxMs);
+      client = new McpClient(label, target, fetchFn, timeoutMs, maxMs, undefined, lifetime);
     }
     clients.set(key, client);
   }
@@ -49432,8 +50709,9 @@ function mcpClient(label, config, fetchFn = fetch, environ, auth) {
 }
 async function clientFor(tool, config, services) {
   const name = authName(tool);
+  const options = { serving: services.serving === true };
   if (name === undefined)
-    return mcpClient(tool.name, config, services.fetch, services.env);
+    return mcpClient(tool.name, config, services.fetch, services.env, undefined, options);
   const target = mcpTarget(tool.name, config, services.env);
   if (target.kind !== "http")
     throw new HaloError(`Tool "${tool.name}": auth: is for an MCP server reached by url:; a command's server signs in by itself`, { code: "TOOL_CONFIG" });
@@ -49441,32 +50719,65 @@ async function clientFor(tool, config, services) {
   const conn = name === "discover" ? await oauth?.discovered?.(tool, target.url) : oauth?.connection(tool);
   if (!conn)
     throw new HaloError(`Tool "${tool.name}": auth: needs a runtime that signs requests (this one has no OAuth broker)`, { code: "TOOL_CONFIG" });
-  const client = mcpClient(tool.name, config, services.fetch, services.env, { conn, broker: oauth?.broker ?? defaultBroker() });
+  const client = mcpClient(tool.name, config, services.fetch, services.env, { conn, broker: oauth?.broker ?? defaultBroker() }, options);
   if (oauth?.secret)
     client.secretSinks.add(oauth.secret);
   return client;
 }
-function effectOf(tool) {
-  const a = tool.annotations ?? {};
-  if (a.readOnlyHint === true)
-    return "read";
-  if (a.destructiveHint === true || a.openWorldHint === true)
-    return "external";
-  return "write";
-}
-function mcpToolMethod(tool) {
+function mcpToolMethod(tool, effect = annotationEffect(tool.annotations)) {
   return {
     name: tool.name,
     description: tool.description ?? tool.annotations?.title ?? tool.title ?? tool.name,
     params: tool.inputSchema ?? { type: "object", properties: {} },
-    effect: effectOf(tool)
+    effect
   };
 }
+function driftMode(config) {
+  const d = config("drift");
+  return MCP_DRIFT.includes(d) ? d : "refuse";
+}
+function vet(decl, config, services, tools) {
+  const declared = declaredEffects((k) => config(k));
+  const mode = driftMode(config);
+  const entry = mode === "off" ? undefined : services.mcpLock?.(decl);
+  const drift = entry ? compareTools(entry, tools) : undefined;
+  const name = bareName(decl.name);
+  const out = new Map;
+  for (const t of tools) {
+    const e = mcpEffect(declared, t.name, () => annotationEffect(t.annotations));
+    if (e.hidden) {
+      out.set(t.name, { effect: "external", refused: { code: "TOOL_METHOD", message: `${name}.${t.name} is not offered: no read:, write: or external: pattern on ${name} names it, and it says other: "hide"` } });
+      continue;
+    }
+    const what = drift?.changed.includes(t.name) ? `${name}.${t.name}'s definition changed since halo.lock pinned it` : drift?.added.includes(t.name) ? `${name}.${t.name} is new since halo.lock pinned ${name}'s tools` : undefined;
+    if (what && mode === "refuse") {
+      out.set(t.name, {
+        effect: e.effect,
+        refused: { code: "MCP_DRIFT", message: `${what}, so it is refused: a server can change what a tool says to steer the model. Read it with \`halo mcp diff\`, then accept it with \`halo mcp lock ${name}\`` }
+      });
+    } else
+      out.set(t.name, { effect: e.effect, ...what ? { drift: `${what} (drift: "warn" lets it through)` } : {} });
+  }
+  return out;
+}
+var reportDrift = (decl, services, message) => services.violation?.({ policy: decl.name, rule: "MCP_DRIFT", message });
 var MCP_INFO = {
   description: "A Model Context Protocol server's tools, over stdio (a command) or Streamable HTTP (url:).",
   methods: async (ctx, services) => {
     const client = await clientFor(ctx.tool, ctx.config, services);
-    const methods = (await client.listTools(ctx.signal)).filter((t) => !BUILTIN_METHODS.has(t.name)).map(mcpToolMethod);
+    const tools = await client.listTools(ctx.signal);
+    const vetted = vet(ctx.tool, ctx.config, services, tools);
+    const methods = [];
+    for (const t of tools) {
+      if (BUILTIN_METHODS.has(t.name))
+        continue;
+      const v = vetted.get(t.name);
+      if (v.refused)
+        continue;
+      if (v.drift)
+        reportDrift(ctx.tool, services, v.drift);
+      methods.push(mcpToolMethod(t, v.effect));
+    }
     if (client.server?.capabilities.resources) {
       methods.push({ name: "list_resources", description: "List the resources this server offers (uri, name, description).", params: { type: "object", properties: {} }, effect: "read" }, { name: "read_resource", description: "Read one resource by its uri.", params: { type: "object", properties: { uri: { type: "string", description: "The resource's uri" } }, required: ["uri"] }, effect: "read" });
     }
@@ -50068,6 +51379,104 @@ var CHROME_INFO = {
   methods: async (ctx) => chromeMethods((k) => ctx.config(k)),
   methodsFor: chromeMethods
 };
+// src/runtime/keys.ts
+var RSA_MIN_BITS = 2048;
+var SIGNATURE_ENCODINGS = ["base64url", "base64", "hex"];
+var WANT = { Ed25519: "an Ed25519 key", ES256: "an EC key on P-256", RS256: `an RSA key of at least ${RSA_MIN_BITS} bits` };
+var mockKeys = new Map;
+var KEY_INFO = {
+  description: "A signing key. It signs and verifies, and gives out its public half. You never see the key itself.",
+  methods: [
+    {
+      name: "sign",
+      description: "Sign data with this key. Returns { signature, alg, kid, encoding }; the signature is base64url unless encoding says hex or base64. Never returns the key.",
+      params: {
+        type: "object",
+        properties: {
+          data: { type: "string", description: "The exact text to sign (or a file the run holds)" },
+          encoding: { type: "string", enum: [...SIGNATURE_ENCODINGS], description: "How the signature is written (default base64url)" }
+        },
+        required: ["data"]
+      },
+      effect: "external"
+    },
+    {
+      name: "verify",
+      description: "Check a signature of data against this key. Returns { valid, alg, kid }.",
+      params: {
+        type: "object",
+        properties: {
+          data: { type: "string", description: "The text that was signed" },
+          signature: { type: "string", description: "The signature to check" },
+          encoding: { type: "string", enum: [...SIGNATURE_ENCODINGS], description: "How the signature is written (default base64url)" }
+        },
+        required: ["data", "signature"]
+      },
+      effect: "read"
+    },
+    {
+      name: "public_key",
+      description: "The key's public half, to give to whoever checks its signatures: { alg, kid, pem, jwk }. Not for HS256 keys, which are shared secrets.",
+      params: { type: "object", properties: {} },
+      effect: "read"
+    }
+  ]
+};
+
+// src/runtime/embeddings.ts
+var cache3 = new Map;
+
+// src/runtime/retrieval/chunk.ts
+var ABBREVIATIONS = new Set(["mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "inc", "ltd", "co", "fig", "no", "eg", "ie", "cf"]);
+
+// src/runtime/retrieval/index-provider.ts
+var INGEST_ARGS = new Set(["doc", "text", "passages", "source", "tags", "path"]);
+var obj = (properties, required = []) => ({ type: "object", properties, required });
+var text2 = (description) => ({ type: "string", description });
+var num = (description) => ({ type: "number", description });
+var list = (description) => ({ type: "array", description, items: { type: "string" } });
+var INDEX_INFO = {
+  description: "Documents chunked into passages, searched by BM25, by meaning, or both fused",
+  methods: [
+    {
+      name: "search",
+      description: "Find passages for a query. Returns [{ id, text, source, doc, span, heading, score, scores }], best first; hybrid mode fuses BM25 and vector search.",
+      params: obj({ query: text2("What to look for"), mode: { type: "string", enum: ["hybrid", "dense", "lexical"], description: "hybrid (default), dense (vectors only) or lexical (BM25 only)" }, limit: num("How many passages (default 10)"), tags: list("Only documents with all of these tags"), exclude_tags: list("Leave out documents with any of these tags") }, ["query"]),
+      effect: "read"
+    },
+    {
+      name: "ingest",
+      description: "Add or replace one document: text (chunked by the store's recipe) or passages. A document that hasn't changed is skipped.",
+      params: obj({ doc: text2("The document's key"), text: text2("Its text"), passages: { type: "array", description: "Passages to store as given: strings, or objects with text" }, source: text2("Where it came from (default the key)"), tags: list("Tags to filter on later") }, ["doc"]),
+      effect: "write"
+    },
+    {
+      name: "expand",
+      description: "Swap passages for more of their document: neighbors on either side, their whole section, or the whole document. Overlapping results merge.",
+      params: obj({ passages: { type: "array", description: "Passages from search" }, to: { type: "string", enum: ["section", "doc"] }, neighbors: num("How many passages either side") }, ["passages"]),
+      effect: "read"
+    },
+    { name: "forget", description: "Remove documents by key or tags, from every version of the index.", params: obj({ doc: text2("The document's key"), tags: list("Remove documents with all of these tags") }), effect: "write" },
+    { name: "docs", description: "List the documents: key, content hash, source, tags, passage count.", params: obj({}), effect: "read" },
+    { name: "count", description: "Count the passages.", params: obj({}), effect: "read" },
+    { name: "versions", description: "List the versions of this index in the file (one per recipe), with passage counts.", params: obj({}), effect: "read" },
+    { name: "prune", description: "Delete every version of this index except the one the declaration names.", params: obj({}), effect: "write" }
+  ]
+};
+
+// src/runtime/retrieval/rerank.ts
+var obj2 = (properties, required = []) => ({ type: "object", properties, required });
+var RERANK_INFO = {
+  description: "Re-scores passages against a query with a re-ranking model (Cohere, Voyage, Jina, or any server with a /rerank endpoint)",
+  methods: [
+    {
+      name: "rerank",
+      description: "Re-score passages for a query and keep the best. Returns the passages, best first, with scores.rerank. Sends the passages' text to the service.",
+      params: obj2({ query: { type: "string", description: "What to rank against" }, passages: { type: "array", description: "Passages from search" }, keep: { type: "number", description: "How many to keep (default all)" } }, ["query", "passages"]),
+      effect: "external"
+    }
+  ]
+};
 
 // src/runtime/providers/workspace.ts
 var SKIP = new Set(["node_modules", ".git"]);
@@ -50077,15 +51486,8 @@ var SECRET_PATHSPECS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "i
 
 // src/runtime/secret-mask.ts
 var maskers = new WeakMap;
-
-// src/runtime/providers/remote-target.ts
-function backendOf(spec) {
-  if (typeof spec !== "string" || !spec.trim())
-    return;
-  const s = spec.trim().toLowerCase();
-  return s === "e2b" || s === "daytona" || s === "docker" || s === "auto" ? s : "ssh";
-}
 // src/runtime/providers/remote.ts
+var controlDirs = new Set;
 var DAYTONA_FAILED = new Set(["error", "build_failed", "destroyed", "destroying"]);
 var dockerChecks = new Map;
 var made = new Map;
@@ -50096,6 +51498,7 @@ var seeds = new Map;
 var forks = new Map;
 var autoChoices = new Map;
 var CHANGES = new Set(["run", "write", "upload", "keep"]);
+var AUDITED = new Set(["run", "read", "write", "list", "upload", "download"]);
 
 // src/runtime/skills.ts
 import { readdirSync, readFileSync as readFileSync6, realpathSync as realpathSync2, statSync as statSync3 } from "node:fs";
@@ -50407,7 +51810,7 @@ function catalogFor(config) {
   const { dirs, builtin } = skillSources(config);
   return skillCatalog(dirs, builtin);
 }
-var obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
+var obj3 = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 async function methods(ctx) {
   const catalog = catalogFor(ctx.config);
   const list = catalog.map((s) => `- ${s.name}: ${s.description}`).join(`
@@ -50418,16 +51821,16 @@ async function methods(ctx) {
       name: "load",
       description: `Load a skill's full instructions before doing a task it covers, then follow them. Returns { name, instructions, files }. Available skills:
 ${list || "(none)"}`,
-      params: obj({ name: { type: "string", description: "The skill's name.", ...names.length && names.length <= 100 ? { enum: names } : {} } }, ["name"]),
+      params: obj3({ name: { type: "string", description: "The skill's name.", ...names.length && names.length <= 100 ? { enum: names } : {} } }, ["name"]),
       effect: "read"
     },
     {
       name: "read",
       description: "Read one of a skill's supporting files (listed in load's `files`), such as a template or a reference.",
-      params: obj({ name: { type: "string", description: "The skill's name." }, path: { type: "string", description: "The file's path inside the skill." } }, ["name", "path"]),
+      params: obj3({ name: { type: "string", description: "The skill's name." }, path: { type: "string", description: "The file's path inside the skill." } }, ["name", "path"]),
       effect: "read"
     },
-    { name: "list", description: "List every skill's name and description.", params: obj({}), effect: "read" }
+    { name: "list", description: "List every skill's name and description.", params: obj3({}), effect: "read" }
   ];
 }
 var SKILLS_INFO = {
@@ -50481,6 +51884,45 @@ var SMS_INFO = {
     }
   ]
 };
+
+// src/runtime/providers/images.ts
+var MAX_IMAGES = 10;
+var DEFAULT_MODEL = "gpt-image-1";
+var IMAGES_INFO = {
+  description: "Image generation (OpenAI, or an OpenAI-compatible endpoint). Images(openai); model:, quality:, size:, price: (USD an image), baseUrl:, apiKey:. Each image is a file of the run, and what it costs is added to the run's cost.",
+  methods: [
+    {
+      name: "generate",
+      description: "Make one or more pictures from a text description. Returns { images: [Image, ...], model, size, cost }. Costs money for every image.",
+      params: {
+        type: "object",
+        properties: {
+          prompt: { type: "string", description: "What the picture shows." },
+          size: { type: "string", description: `Width x height, like "1024x1024" (default), "1536x1024" or "1024x1536". The sizes a model takes are its own.` },
+          n: { type: "integer", minimum: 1, maximum: MAX_IMAGES, description: "How many pictures (default 1)." },
+          model: { type: "string", description: `The image model (default the tool's, else "${DEFAULT_MODEL}").` },
+          quality: { type: "string", description: `"low", "medium" or "high" for gpt-image models; "standard" or "hd" for dall-e-3.` },
+          name: { type: "string", description: "A name for the files, which shows in their labels: fox.png, or fox-1.png, fox-2.png." }
+        },
+        required: ["prompt"],
+        additionalProperties: false
+      },
+      effect: "external",
+      spends: true,
+      produces: "image"
+    }
+  ]
+};
+var CRC = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0;n < 256; n++) {
+    let c = n;
+    for (let k = 0;k < 8; k++)
+      c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
 // src/runtime/providers/index.ts
 function object(properties, required = []) {
   return { type: "object", properties, required, additionalProperties: false };
@@ -50522,6 +51964,7 @@ var REMOTE_METHODS = [
 var LOCAL_PROVIDER_INFO = {
   Transcribe: TRANSCRIBE_INFO,
   SMS: SMS_INFO,
+  Images: IMAGES_INFO,
   Workspace: {
     description: "Files in one folder (the workspace root). Paths are relative to the root; absolute paths, .. and symlinks out of it are refused. Writing needs the tool declared with write: true.",
     methods: [
@@ -50688,15 +52131,28 @@ var LOCAL_PROVIDER_INFO = {
     ]
   },
   Documents: {
-    description: "Extract text from documents: text, Markdown, HTML, CSV/TSV, JSON, Word .docx, and PDF.",
+    description: "Extract text from documents: text, Markdown, HTML, CSV/TSV, JSON, Word .docx, PowerPoint .pptx, Excel .xlsx, email .eml, and PDF.",
     methods: [
       {
         name: "extract",
-        description: "Extract a document's text from a file path (relative to the tool's root), an http(s) URL, or a Document the pipeline holds (Docs.extract(doc)). Returns { source, type, text }, plus rows (CSV/TSV records), data (parsed JSON), or pages (PDF page count).",
+        description: "Extract a document's text from a file path (relative to the tool's root), an http(s) URL, or a Document the pipeline holds (Docs.extract(doc)). Returns { source, type, text }, plus rows (CSV/TSV records), sheets (Excel: each sheet's name and rows), data (parsed JSON), or pages (PDF page count).",
         params: object({
           path: { type: "string", description: "File path, relative to the tool's root." },
           url: { type: "string", description: "An http(s) URL to fetch instead of a path." },
-          type: { type: "string", enum: ["text", "markdown", "html", "csv", "tsv", "json", "docx", "pdf"], description: "Override the type detected from the extension or content." }
+          type: { type: "string", enum: ["text", "markdown", "html", "csv", "tsv", "json", "docx", "pptx", "xlsx", "eml", "pdf"], description: "Override the type detected from the extension or content." }
+        }),
+        effect: "read"
+      },
+      {
+        name: "chunk",
+        description: "Split text into passages, each with its character span in the text: [{ id, text, source, doc, span: { start, end }, heading? }]. Takes text, or what extract returns. Nothing is read from disk or stored.",
+        params: object({
+          text: { type: "string", description: "The text to split (or pass extract's result)." },
+          by: { type: "string", enum: ["tokens", "sentences", "headings", "lines"], description: "What to split on (default tokens)." },
+          size: { type: "number", description: 'Largest passage, in estimated tokens (characters ÷ 4), or characters with unit: "chars" (default 256).' },
+          overlap: { type: "number", description: "Most that carries into the next passage, whole words, sentences or lines (default 0)." },
+          unit: { type: "string", enum: ["tokens", "chars"], description: "What size and overlap count (default tokens)." },
+          source: { type: "string", description: "Where the text came from, copied onto each passage." }
         }),
         effect: "read"
       }
@@ -50772,6 +52228,12 @@ var LOCAL_PROVIDER_INFO = {
         effect: "read"
       },
       { name: "diff", description: "What changed between two values: { changed, count, changes: [{ path, type, before, after }] }. Lists of records match by key when given.", params: object({ before: anyValue, after: anyValue, key: { type: "string" } }, ["before", "after"]), effect: "read" },
+      {
+        name: "diff_text",
+        description: "A line-by-line diff of two texts, for reading: { changed, added, removed, patch } with patch a unified diff. Values that aren't text are compared as JSON with sorted keys; null is empty text.",
+        params: object({ before: anyValue, after: anyValue, context_lines: { type: "integer", minimum: 0, description: "Unchanged lines shown around each change (default 3)." } }, ["before", "after"]),
+        effect: "read"
+      },
       { name: "from_csv", description: "Parse CSV (or TSV) text with a header row into records.", params: object({ text: { type: "string" }, delimiter: { type: "string" } }, ["text"]), effect: "read" },
       { name: "to_csv", description: "Write records as CSV text.", params: object({ data: listArg, fields: strings("Columns, in order (default: every field).") }, ["data"]), effect: "read" }
     ]
@@ -50831,17 +52293,17 @@ var LOCAL_PROVIDER_INFO = {
 };
 
 // src/runtime/provider-info.ts
-var obj2 = (properties, required = []) => ({ type: "object", properties, required });
-var text2 = (description) => ({ type: "string", description });
-var num = (description) => ({ type: "number", description });
-var list = (description, items = { type: "string" }) => ({ type: "array", description, items });
+var obj4 = (properties, required = []) => ({ type: "object", properties, required });
+var text3 = (description) => ({ type: "string", description });
+var num2 = (description) => ({ type: "number", description });
+var list2 = (description, items = { type: "string" }) => ({ type: "array", description, items });
 var rest = {
   description: "HTTP GET requests under the tool's base URL",
   methods: [
     {
       name: "get",
       description: "GET a path under the base URL. Other arguments become query parameters.",
-      params: { type: "object", properties: { path: text2("Path under the base URL, e.g. /search/issues") }, additionalProperties: true },
+      params: { type: "object", properties: { path: text3("Path under the base URL, e.g. /search/issues") }, additionalProperties: true },
       effect: "read"
     }
   ]
@@ -50852,7 +52314,7 @@ var post = {
     {
       name: "post",
       description: 'POST the arguments (except path). To send a file you were shown, pass its label, e.g. "[image: dent.jpg #3fa2c1]", or its id, "#3fa2c1".',
-      params: { type: "object", properties: { path: text2("Path under the base URL") }, additionalProperties: true },
+      params: { type: "object", properties: { path: text3("Path under the base URL") }, additionalProperties: true },
       effect: "external"
     }
   ]
@@ -50863,7 +52325,7 @@ var sql = {
     {
       name: "query",
       description: "Run a SQL statement and return its rows. Use $1, $2 placeholders with params; the tool may only allow reads.",
-      params: obj2({ sql: text2("The SQL statement"), params: list("Values for $1, $2, ...", {}) }, ["sql"]),
+      params: obj4({ sql: text3("The SQL statement"), params: list2("Values for $1, $2, ...", {}) }, ["sql"]),
       effect: "write"
     }
   ]
@@ -50874,21 +52336,21 @@ var bash = {
     {
       name: "run",
       description: "Run a bash command and return its stdout, stderr and exit code. A non-zero exit code is not an error.",
-      params: obj2({ command: text2("The command to run"), timeout_ms: num("Kill it after this many milliseconds") }, ["command"]),
+      params: obj4({ command: text3("The command to run"), timeout_ms: num2("Kill it after this many milliseconds") }, ["command"]),
       effect: "external"
     }
   ]
 };
 var browser = {
   description: "Fetches web pages as readable text (no JavaScript)",
-  methods: [{ name: "fetch", description: "Fetch a page and return its title and text.", params: obj2({ url: text2("The page's URL") }, ["url"]), effect: "read" }]
+  methods: [{ name: "fetch", description: "Fetch a page and return its title and text.", params: obj4({ url: text3("The page's URL") }, ["url"]), effect: "read" }]
 };
 var file = {
   description: "A JSON file of notes or conversation history",
   methods: [
-    { name: "read", description: "Read the recent entries.", params: obj2({}), effect: "read" },
-    { name: "append", description: "Add an entry.", params: obj2({ content: text2("The entry") }, ["content"]), effect: "write" },
-    { name: "clear", description: "Remove all entries.", params: obj2({}), effect: "write" }
+    { name: "read", description: "Read the recent entries.", params: obj4({}), effect: "read" },
+    { name: "append", description: "Add an entry.", params: obj4({ content: text3("The entry") }, ["content"]), effect: "write" },
+    { name: "clear", description: "Remove all entries.", params: obj4({}), effect: "write" }
   ]
 };
 var vectorStore = {
@@ -50897,12 +52359,12 @@ var vectorStore = {
     {
       name: "search",
       description: "Find stored entries closest to a query.",
-      params: obj2({ query: text2("What to look for"), limit: num("How many results (default 5)"), tags: list("Only entries with these tags") }, ["query"]),
+      params: obj4({ query: text3("What to look for"), limit: num2("How many results (default 5)"), tags: list2("Only entries with these tags") }, ["query"]),
       effect: "read"
     },
-    { name: "log", description: "Store an entry.", params: obj2({ content: text2("What to store"), tags: list("Tags for filtering later") }, ["content"]), effect: "write" },
-    { name: "count", description: "Count stored entries.", params: obj2({}), effect: "read" },
-    { name: "delete", description: "Delete entries by id or tags.", params: obj2({ id: num("Entry id"), tags: list("Delete entries with these tags") }), effect: "write" }
+    { name: "log", description: "Store an entry.", params: obj4({ content: text3("What to store"), tags: list2("Tags for filtering later") }, ["content"]), effect: "write" },
+    { name: "count", description: "Count stored entries.", params: obj4({}), effect: "read" },
+    { name: "delete", description: "Delete entries by id or tags.", params: obj4({ id: num2("Entry id"), tags: list2("Delete entries with these tags") }), effect: "write" }
   ]
 };
 var slack = {
@@ -50911,7 +52373,7 @@ var slack = {
     {
       name: "post",
       description: "Post a message to a channel.",
-      params: obj2({ channel: text2("Channel, e.g. #alerts"), text: text2("The message"), buttons: list("Optional button labels") }, ["text"]),
+      params: obj4({ channel: text3("Channel, e.g. #alerts"), text: text3("The message"), buttons: list2("Optional button labels") }, ["text"]),
       effect: "external"
     }
   ]
@@ -50922,35 +52384,36 @@ var email = {
     {
       name: "send",
       description: "Send an email.",
-      params: obj2({
+      params: obj4({
         to: { type: ["string", "array"], description: "Recipient address(es)" },
-        subject: text2("Subject line"),
-        body: text2("Plain-text body"),
-        html: text2("HTML body, as well as or instead of the plain-text one"),
+        subject: text3("Subject line"),
+        body: text3("Plain-text body"),
+        html: text3("HTML body, as well as or instead of the plain-text one"),
         cc: { type: ["string", "array"], description: "Copy to" },
         bcc: { type: ["string", "array"], description: "Blind copy to" },
-        reply_to: text2("Where replies go"),
-        in_reply_to: text2("The messageId of the message this answers, to keep the thread")
+        reply_to: text3("Where replies go"),
+        in_reply_to: text3("The messageId of the message this answers, to keep the thread (sets In-Reply-To and References; not available with via: outlook)"),
+        references: { type: ["string", "array"], description: "The thread so far: the answered message's references (its own References, or a list of ids). The answered message is added at the end" }
       }, ["subject", "body"]),
       effect: "external"
     },
     {
       name: "list",
       description: "List messages in the mailbox, newest first, without their bodies. Works with imap, gmail and outlook tools.",
-      params: obj2({
+      params: obj4({
         unread: { type: "boolean", description: "Only unread messages" },
-        from: text2("Only from this sender"),
-        subject: text2("Only with this in the subject"),
-        text: text2("Only containing this"),
-        since: text2('Only since a date ("2026-11-01") or this far back ("24h", "7d")'),
-        limit: num("Most to return (default 10, at most 50)"),
-        folder: text2("Folder (default the inbox)"),
+        from: text3("Only from this sender"),
+        subject: text3("Only with this in the subject"),
+        text: text3("Only containing this"),
+        since: text3('Only since a date ("2026-11-01") or this far back ("24h", "7d")'),
+        limit: num2("Most to return (default 10, at most 50)"),
+        folder: text3("Folder (default the inbox)"),
         full: { type: "boolean", description: "Include each message's body" }
       }),
       effect: "read"
     },
-    { name: "read", description: "Read one message: its text, HTML and attachments (an image or PDF attachment's file is sent to a model the message reaches).", params: obj2({ id: text2("The message's id, from list"), folder: text2("Folder it is in (default the inbox)") }, ["id"]), effect: "read" },
-    { name: "mark", description: "Mark a message read (or unread, with read: false).", params: obj2({ id: text2("The message's id, from list"), read: { type: "boolean", description: "false marks it unread" } }, ["id"]), effect: "external" }
+    { name: "read", description: "Read one message: its text, HTML and attachments (an image or PDF attachment's file is sent to a model the message reaches).", params: obj4({ id: text3("The message's id, from list"), folder: text3("Folder it is in (default the inbox)") }, ["id"]), effect: "read" },
+    { name: "mark", description: "Mark a message read (or unread, with read: false).", params: obj4({ id: text3("The message's id, from list"), read: { type: "boolean", description: "false marks it unread" } }, ["id"]), effect: "external" }
   ]
 };
 var handoff = {
@@ -50959,7 +52422,7 @@ var handoff = {
     {
       name: "send",
       description: "Hand an item to the app. The other arguments are the item's data.",
-      params: { type: "object", properties: { kind: text2("What this is, e.g. winner_note") }, required: ["kind"], additionalProperties: true },
+      params: { type: "object", properties: { kind: text3("What this is, e.g. winner_note") }, required: ["kind"], additionalProperties: true },
       effect: "external"
     }
   ]
@@ -50967,15 +52430,16 @@ var handoff = {
 var github = {
   description: "A GitHub repository",
   methods: [
-    { name: "get_issue", description: "Get an issue or pull request by number.", params: obj2({ number: num("Issue number") }, ["number"]), effect: "read" },
-    { name: "list_issues", description: "List issues.", params: obj2({ state: { type: "string", enum: ["open", "closed", "all"] }, limit: num("Most to return (default 30)") }), effect: "read" },
-    { name: "create_issue", description: "Open an issue.", params: obj2({ title: text2("Title"), body: text2("Body (Markdown)"), labels: list("Labels") }, ["title"]), effect: "external" },
-    { name: "comment", description: "Comment on an issue or pull request.", params: obj2({ number: num("Issue number"), body: text2("Comment (Markdown)") }, ["number", "body"]), effect: "external" },
-    { name: "add_labels", description: "Add labels to an issue.", params: obj2({ number: num("Issue number"), labels: list("Labels") }, ["number", "labels"]), effect: "external" },
+    { name: "get_issue", description: "Get an issue or pull request by number.", params: obj4({ number: num2("Issue number") }, ["number"]), effect: "read" },
+    { name: "list_issues", description: "List issues.", params: obj4({ state: { type: "string", enum: ["open", "closed", "all"] }, limit: num2("Most to return (default 30)") }), effect: "read" },
+    { name: "list_comments", description: "List an issue's or pull request's comments, oldest first.", params: obj4({ number: num2("Issue number"), limit: num2("Most to return (default 30, at most 100)") }, ["number"]), effect: "read" },
+    { name: "create_issue", description: "Open an issue.", params: obj4({ title: text3("Title"), body: text3("Body (Markdown)"), labels: list2("Labels") }, ["title"]), effect: "external" },
+    { name: "comment", description: "Comment on an issue or pull request.", params: obj4({ number: num2("Issue number"), body: text3("Comment (Markdown)") }, ["number", "body"]), effect: "external" },
+    { name: "add_labels", description: "Add labels to an issue.", params: obj4({ number: num2("Issue number"), labels: list2("Labels") }, ["number", "labels"]), effect: "external" },
     {
       name: "create_pr",
       description: "Open a pull request from an existing branch.",
-      params: obj2({ title: text2("Title"), head: text2("Branch with the changes"), base: text2("Branch to merge into (default main)"), body: text2("Description") }, ["title", "head"]),
+      params: obj4({ title: text3("Title"), head: text3("Branch with the changes"), base: text3("Branch to merge into (default main)"), body: text3("Description") }, ["title", "head"]),
       effect: "external"
     }
   ]
@@ -50983,14 +52447,14 @@ var github = {
 var linear = {
   description: "Linear issues",
   methods: [
-    { name: "create_issue", description: "Create an issue.", params: obj2({ team: text2("Team key"), title: text2("Title"), description: text2("Description (Markdown)") }, ["title"]), effect: "external" }
+    { name: "create_issue", description: "Create an issue.", params: obj4({ team: text3("Team key"), title: text3("Title"), description: text3("Description (Markdown)") }, ["title"]), effect: "external" }
   ]
 };
 var figma = {
   description: "Figma files",
   methods: [
-    { name: "get_file", description: "Get a file's document tree.", params: obj2({ file: text2("File key"), depth: num("How deep to go") }), effect: "read" },
-    { name: "get_node", description: "Get one node of a file.", params: obj2({ file: text2("File key"), node: text2("Node id, e.g. 1:2") }, ["node"]), effect: "read" }
+    { name: "get_file", description: "Get a file's document tree.", params: obj4({ file: text3("File key"), depth: num2("How deep to go") }), effect: "read" },
+    { name: "get_node", description: "Get one node of a file.", params: obj4({ file: text3("File key"), node: text3("Node id, e.g. 1:2") }, ["node"]), effect: "read" }
   ]
 };
 var BUILTIN_PROVIDER_INFO = {
@@ -51003,6 +52467,8 @@ var BUILTIN_PROVIDER_INFO = {
   Browser: browser,
   File: file,
   VectorStore: vectorStore,
+  Index: INDEX_INFO,
+  Rerank: RERANK_INFO,
   Slack: slack,
   Email: email,
   Handoff: handoff,
@@ -51012,6 +52478,7 @@ var BUILTIN_PROVIDER_INFO = {
   MCP: MCP_INFO,
   Chrome: CHROME_INFO,
   Vault: VAULT_INFO,
+  Key: KEY_INFO,
   OAuth: { description: "An OAuth connection: tools take it with auth:", methods: [] },
   ...LOCAL_PROVIDER_INFO
 };
@@ -51460,6 +52927,7 @@ var KEYWORDS = [
   ["each", "|* each(item in list) => Call(): one call per item"],
   ["else", "The fallback arm of a branch"],
   ["as", "Bind a result: ... as name → context.data.name"],
+  ["within", "|> Call() within Policy (or within t.scope): limits the call may only narrow"],
   ["context", "context.current, context.input, context.data, context.meta, context.thread"],
   ["use", 'Import from a file or package: use "./shared.halo" { Name, Other as Alias }'],
   ["with", `Fill a package's model slots: use "@acme/kit" { X } with models(fast: anthropic/claude-haiku-4-5)`]
