@@ -122,6 +122,7 @@ pipeline Fix(issue: String) -> Result:
 - `apply` writes added and changed files, and deletes deleted ones, under `to:` (default: the `from:` folder). Like `download`, it can't leave `root:`. It is a `write`, so `ApproveEffects(write)` or a `|! yield` before it puts a person in charge of what lands.
 - `from:` works with every sandbox kind; it is copied in as one archive, at most 20,000 files and 50 MB.
 - Credential files stay behind: `.env` and `.env.*` (but not `.env.example` and other templates), private keys (`*.pem`, `*.key`, `id_rsa`…), and logins such as `.npmrc`, `.pypirc`, `.netrc` and `.git-credentials`. A secret goes in through [`secrets:`](#secrets) instead, where policies limit it and output masks it. To copy one in anyway, name it exactly in `files:`. A credential file the sandbox writes is listed as `outside` and never applied over yours.
+- Symlinks aren't followed out of the project. A symlink (or a path through a symlinked folder) comes in as the file it leads to only when that file comes in anyway: inside the `from:` folder, one git lists (or, without git, one the walk finds), inside `files:`, and not a credential file left behind. Any other (one that leads outside `from:`, by `..` or an absolute path, to a credential file, into `.git`, to a file git ignores, or nowhere) is left out, and `info()` lists it as `skipped`.
 
 ### Only some of the project
 
