@@ -901,6 +901,20 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   }
 
   /**
+   * Work on a paused run's saved state one piece at a time: an answer claiming it, or a budget
+   * raise rewriting it. Otherwise a raise that read the pause could write it back after an answer
+   * claimed it, and the same pause could be answered again.
+   */
+  const runLocks = new Map<string, Promise<unknown>>();
+  const exclusive = <T>(runId: string, work: () => Promise<T>): Promise<T> => {
+    const next = (runLocks.get(runId) ?? Promise.resolve()).then(work, work);
+    const tail = next.catch(() => {});
+    runLocks.set(runId, tail);
+    void tail.then(() => runLocks.get(runId) === tail && runLocks.delete(runId));
+    return next;
+  };
+
+  /**
    * Claim a paused run and continue it. Resolves once the claim succeeds (the
    * run continues in the background) or with an error message: not paused,
    * a different event expected, or already answered by someone else.
@@ -918,7 +932,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
       const rec = recordingsDir && !snap.meta.dryRun ? new Recorder(recordingsDir, runId) : undefined;
       const waitingFor = event ?? snap.waitingFor;
       // A dry run continues as one, wherever it was started.
-      const claim = () => runtimeFor(entry(snap.pipeline), snap.meta.dryRun).resumePaused(runId, waitingFor, payload, { pauseId });
+      const claim = () => exclusive(runId, () => runtimeFor(entry(snap.pipeline), snap.meta.dryRun).resumePaused(runId, waitingFor, payload, { pauseId }));
       // The run continues inside the recorder's context; a failed claim (already answered, wrong event) records nothing.
       const claimed = rec ? await recording.run(rec, claim) : await claim();
       logger.log(`[halo] ${claimed.pipeline} resumed (run ${runId.slice(0, 8)})`);
@@ -1875,21 +1889,24 @@ ${files}
           if (action === "budget") {
             const add = positiveUsd(body.add, "add");
             if (add === undefined) throw new ServeError('Send {"add": <USD>} to raise the run\'s budget');
-            const rt = runningIn(runId);
-            if (rt) {
-              const added = rt.extendBudget(runId, add)!;
-              logger.log(`[halo] run ${runId.slice(0, 8)}: budget raised by $${add.toFixed(2)} ($${added.toFixed(2)} added in all)`);
-              return json({ runId, added, spent: rt.liveRun(runId)?.cost ?? null });
-            }
-            // A paused run keeps the extension in its saved state, for when it is answered.
-            const snap = await runStore.load(runId);
-            if (snap?.waitingFor) {
-              snap.meta.budgetAdded = (snap.meta.budgetAdded ?? 0) + add;
-              await runStore.save(runId, snap);
-              logger.log(`[halo] run ${runId.slice(0, 8)} (paused): budget raised by $${add.toFixed(2)}`);
-              return json({ runId, added: snap.meta.budgetAdded, spent: snap.meta.cost });
-            }
-            return json({ error: checkpointOf(runId) ? "This run isn't running: resume it with addBudget to raise its budget" : "This run isn't running on this server" }, 409);
+            // One at a time with answers: a paused run that an answer claims meanwhile is raised as a running one.
+            return exclusive(runId, async () => {
+              const rt = runningIn(runId);
+              if (rt) {
+                const added = rt.extendBudget(runId, add)!;
+                logger.log(`[halo] run ${runId.slice(0, 8)}: budget raised by $${add.toFixed(2)} ($${added.toFixed(2)} added in all)`);
+                return json({ runId, added, spent: rt.liveRun(runId)?.cost ?? null });
+              }
+              // A paused run keeps the extension in its saved state, for when it is answered.
+              const snap = await runStore.load(runId);
+              if (snap?.waitingFor) {
+                snap.meta.budgetAdded = (snap.meta.budgetAdded ?? 0) + add;
+                await runStore.save(runId, snap);
+                logger.log(`[halo] run ${runId.slice(0, 8)} (paused): budget raised by $${add.toFixed(2)}`);
+                return json({ runId, added: snap.meta.budgetAdded, spent: snap.meta.cost });
+              }
+              return json({ error: checkpointOf(runId) ? "This run isn't running: resume it with addBudget to raise its budget" : "This run isn't running on this server" }, 409);
+            });
           }
 
           // resume and rewind both start from the run's @checkpoint.
