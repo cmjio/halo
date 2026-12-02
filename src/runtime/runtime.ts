@@ -2857,8 +2857,8 @@ export class HaloRuntime {
         report("declined", message);
         return `${message}. Don't try it again; finish without it, or say what you need.`;
       }
-      report("error", message);
-      return `Error: ${message}`;
+      report("error", this.guard.redactOnly(agent, message));
+      return this.forModel(agent, `Error: ${message}`, hooks, resultChars);
     }
     if (wallet?.policyApproval) decision = "approved";
     report(decision);
@@ -2867,13 +2867,18 @@ export class HaloRuntime {
     const files = collectMedia(result).filter((m) => this.holds(ctx, m.sha256));
     const refused = this.guard.mediaRefusal(agent, files);
     if (!refused) media.push(...files);
-    // A tool result is input to the model: the agent's input policies redact or withhold it. Redact reads
-    // the whole result and the cut comes after: cut first, and a secret that straddles the cut keeps its
-    // first part. (The marker only counts characters, so it shows nothing of what was masked.)
-    const whole = this.guard.redactOnly(agent, typeof result === "string" ? result : compactJson(result));
-    const text = clip(whole, resultChars) + (refused ? `\n[not shown: ${refused.message}]` : "");
+    return this.forModel(agent, typeof result === "string" ? result : compactJson(result), hooks, resultChars, refused ? `\n[not shown: ${refused.message}]` : "");
+  }
+
+  /**
+   * Text a tool sent back, as the model may see it: the agent's input policies redact or withhold it.
+   * Redact reads all of it and the cut comes after: cut first, and a secret that straddles the cut keeps
+   * its first part. (The marker only counts characters, so it shows nothing of what was masked.)
+   */
+  private forModel(agent: Agent, text: string, hooks: PolicyHooks, chars: number, note = ""): string {
+    const shown = clip(this.guard.redactOnly(agent, text), chars) + note;
     try {
-      return this.guard.checkInput(agent, text, hooks);
+      return this.guard.checkInput(agent, shown, hooks);
     } catch (err) {
       if (!(err instanceof PolicyViolation)) throw err;
       return `[withheld: this result was blocked by policy "${err.policy}": ${err.message}]`;
