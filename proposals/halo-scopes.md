@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Step 1 of the [rollout](#rollout) is built (the rules, `files:`, `secrets:`); the rest isn't. |
+| Status | Draft proposal. Step 1 of the [rollout](#rollout) is built (the rules, `files:`, `secrets:`). Most of step 2 is built: `within` on `\|>` calls and `each`, fixed and dynamic scopes, refusal of any scope wider than the code, checks on the pipeline's own calls, fresh sandboxes per scope, per-scope budgets, and scopes in the trace and `halo plan` (see [What step 2 builds](#what-step-2-builds) for exactly what, and what isn't). Of step 3, only the hook is built: an SDK-level run scope (`run(..., { scope })`) that a host can use to require per-tenant limits such as `isolation: "vm"`. Tenants in `halo serve` (step 3) and merging silos (step 4) aren't built. |
 | Date | 13 November 2026 |
 | Builds on | Policies (`AllowTools`, `DenyTools`, `DenyArgs`, `AllowHosts`, `MaxSpend`), Docker sandboxes (`from:`, `hosts:`, forks, `diff`/`apply`), `halo serve` consumer keys, the trace |
 
@@ -202,6 +202,50 @@ What each silo gets: only its own files, hosts and secrets, its own budget, and 
 | Trace | `TraceEntry.scope` and `scopeHash` |
 | CLI | `halo sandboxes --tenant`; `halo plan` shows ceilings |
 
+## What step 2 builds
+
+This section records the decisions made while building `within`, where the sketch above left room.
+
+**Syntax.** `within` follows the call of a `|>` stage or of a `|* each(...)`, before `as`:
+
+```halo
+|> Dev.work(task) within BillingOnly as report                        // a declared policy
+|* each(t in context.data.plan) => Task(task: t.task) within t.scope   // a value from the run
+```
+
+A bare name that is a declared policy is a fixed scope; anything else (`t.scope`, `context.data.plan.0.scope`) is read from the run. In an `each`, it is read once per item. Not yet: a literal `{ files: [...] }` (Halo has no object literals), `within` on fan-out items and branch arms, and `base:`.
+
+**Fields.** `label`, `tools`, `files`, `hosts`, `secrets`, `budget`, `isolation`. A fixed scope is a policy of `AllowTools`, `DenyTools`, `AllowEffects`, `AllowFiles`, `AllowHosts`, `AllowSecrets` and `MaxSpend` (and `LogViolation`); any other rule is an error, since it's not clear what it would bind. `time` is not built: a scope that sets it is refused, rather than run without the limit.
+
+**Refuse, never clamp.** Each field is checked before the stage runs, against every layer above it (the run's scope, and any `within` the stage is already inside) and against each sandbox tool the stage can reach. A scope that asks for anything a layer doesn't allow is refused, and nothing runs. The same narrowing is applied again when each sandbox starts and on each tool call, so a check missed up front still fails closed.
+
+**What each field binds:**
+
+- `tools` becomes an `AllowTools` rule on every agent in the stage (what it's offered and what it may call) and on the pipeline's own tool calls.
+- `files` narrows a sandbox's `files:`; it needs the tool to copy the project in (`from:`), or the call is refused. Paths must be inside the tool's `files:` when it has them.
+- `hosts` narrows a sandbox's `hosts:`. Each must be inside the tool's `hosts:` (by pattern) when it has them; a tool with `network: false` can't be given any. `[]` means no network.
+- `secrets` names the secrets a sandbox gets; each must be one the tool declares. **A scope that leaves `secrets` out gives no secrets**, unlike the other fields, which keep the tool's setting when left out: a sandbox receives a secret only if the scope names it.
+- `budget` is counted for the stage alone, across everything it runs (called pipelines, fan-outs, every agent), including calls in flight, and on top of each agent's own `MaxSpend`. A person raising a run's budget (`extendBudget`) doesn't raise it.
+- `isolation: "vm"` makes every sandbox in the stage run with its own kernel (a Docker VM runtime, E2B or Daytona), or fail to start. A layer inside one that requires it can't turn it off.
+
+**What a silo can call.** A scope that sets `files`, `hosts` or `isolation` promises that the task's work stays in its sandbox. The runtime can only keep that promise for sandboxes, so any other tool in such a stage is refused unless it touches neither files nor the network (`Calc`, `Clock`, `Data`). An SSH machine, `Workspace`, `Bash`, an HTTP tool or an MCP server would each be a way around the scope. A scope with only `tools`, `secrets` or `budget` doesn't refuse them.
+
+**Before anything runs.** In an `each`, every item's scope is read and checked before any item starts, so one bad scope from a planner stops the whole stage, not just its own item after the others have done their work.
+
+**Fresh sandboxes.** A scoped stage's sandboxes start from the tool's image and the scope's `files`, never from a fork of the run's sandbox, and are deleted when the stage ends. A fan-out inside the stage forks the scoped sandbox, not the run's.
+
+**The run's scope.** `runtime.run(pipeline, args, { scope })` (SDK) starts a run inside an outer scope, kept with the run so a resume, rewind or `continueRun` stays inside it. Its `budget` is counted for the whole run. This is the layer a tenant will set in step 3; for now the host program sets it, which is enough for per-tenant requirements like `isolation: "vm"`.
+
+**Audit.** Each top-level scoped stage's trace entry carries the effective scopes (one per call, so one per item for `each`), and their hash is part of the chained entry hash, so `verifyTrace` vouches for the limits. Every scope entered, nested ones included, is also in `meta.scopes` and sent as a `scope` event. A refusal is a violation of policy `within <label>`.
+
+**`halo plan`** shows each scoped stage: a fixed scope as its fields, a dynamic one with the ceiling it narrows (each reachable sandbox's `hosts:`, `files:` and `secrets:`, and the agents' `MaxSpend`).
+
+**Pausing.** A scoped stage can still pause for an approval. When it resumes, the stage runs again inside its scope, and the budget it had spent before the pause still counts.
+
+**Secrets written as values.** A sandbox whose `secrets:` is written as `Env.NAME` (its value) can't be narrowed by a scope: the call is refused, so a value can never reach the trace.
+
+**Not yet, from step 2:** `time`, literal scopes, `within` on fan-out items and branch arms, `base:`, `halo replay` re-applying the recorded scopes instead of the planner's recorded answer (which gives the same scope when the recording matches), narrowing tools other than sandboxes (they are refused instead, as above), and `halo serve` passing a run scope (only the SDK takes one). From step 3: `tenants.json`, `context.tenant`, tenant secrets, `halo.tenant` labels and `halo sandboxes --tenant`, quotas and the queue, and `/api/usage` per tenant.
+
 ## Alternatives considered
 
 ### A scope handle: `Scope.narrow(...)`
@@ -232,7 +276,7 @@ Turning a model's JSON straight into policies would let a prompt injection in th
 ## Rollout
 
 1. **Rules.** *(Built.)* `AllowFiles` and `AllowSecrets`; `AllowHosts` intersecting by pattern; `files:` on any sandbox and `secrets:` on Docker sandboxes. This is useful on its own, with static policies.
-2. **`within`.** Static and dynamic scopes, checks on the pipeline's own calls, fresh sandboxes per scope, trace and replay.
+2. **`within`.** *(Mostly built; see [What step 2 builds](#what-step-2-builds).)* Static and dynamic scopes, checks on the pipeline's own calls, fresh sandboxes per scope, trace and replay.
 3. **Tenants.** `tenants.json`, `context.tenant`, tenant secrets and labels, quotas and the queue.
 4. **Merging silos.** `apply(from: [...])` for several tasks' diffs. When tasks' `files` don't overlap, the merge can't conflict. The planner prompt asks for that, and `apply` checks it.
 
