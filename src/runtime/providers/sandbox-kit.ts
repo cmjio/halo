@@ -67,17 +67,8 @@ export function tarball(files: { path: string; bytes: Uint8Array; mode?: number 
 /** Folders never copied into a sandbox, nor reported as its changes. */
 export const SKIP_DIRS = new Set([".git", "node_modules", "__pycache__", ".venv", "venv", ".halo", ".pytest_cache", ".mypy_cache", ".cache", ".npm", ".next", "dist", "target"]);
 
-/**
- * Files that hold credentials (.env, keys, registry and git logins), never copied into a sandbox
- * unless files: names them exactly. Templates such as .env.example are fine.
- */
-export function credentialFile(path: string): boolean {
-  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
-  if (/^\.env(\..+)?$/.test(name)) return !/\.(example|sample|template|dist|defaults?)$/.test(name);
-  if (/\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|gpg)$/.test(name)) return true;
-  if (/^id_(rsa|dsa|ecdsa|ed25519)(_sk)?$/.test(name)) return true;
-  return [".npmrc", ".yarnrc.yml", ".pypirc", ".netrc", ".git-credentials", ".dockercfg", "credentials", "credentials.json", "service-account.json", ".htpasswd"].includes(name);
-}
+// credentialFile() lives with the other path rules, so scopes (no node:* imports) can use it.
+export { credentialFile } from "../../parser/builtins.js";
 
 /**
  * The files of `dir` to copy into a sandbox, relative and with forward slashes: git's tracked and

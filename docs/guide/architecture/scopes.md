@@ -48,6 +48,7 @@ The refusal is a violation of policy `within billing`, in `context.meta.violatio
 **What it fails closed on:**
 
 - `files` for a sandbox that copies no project in (no `from:`).
+- `files` naming a credential file (`.env`, `.npmrc`, `.yarnrc.yml`, a private key...) that the sandbox's `files:` doesn't name exactly. A sandbox leaves those behind unless its declaration lets one in (see [A project in, its changes out](../../stdlib/remote.md#a-project-in-its-changes-out)), and a scope can't let one in for it.
 - `hosts` for an E2B or Daytona sandbox (they can't enforce it), or one with `network: false`.
 - `files`, `hosts` or `isolation` with a machine over SSH.
 - `files`, `hosts` or `isolation` when the call can reach any tool that isn't a sandbox and could read files or the network: `Workspace`, `Bash`, `Git`, an HTTP tool, an MCP server... A scope like that promises the work stays in a sandbox, and Halo can't hold those tools to it. Leave them out with `tools`, or move the work into a sandbox. (`Calc`, `Clock` and `Data` are allowed: they touch neither.)
