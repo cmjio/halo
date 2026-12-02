@@ -80,30 +80,53 @@ interface ObservedAct {               // one tool call an agent chose (or one in
   v: 1; runId: string; at: string;
   pipeline: string; stage: number; branch?: string; scope?: string;   // scope label, if within
   agent?: string;                     // absent: the pipeline's own call (only recorded inside within)
-  target: string;                     // "Repo.run", never the model-facing name
-  effect: "read" | "write" | "external" | "wallet" | "unknown";
-  decision: "allowed" | "approved" | "declined" | "refused" | "error" | "would_refuse";
-  args: Record<string, unknown>;      // as the call was made (recordings are already unredacted)
+  target: string;                     // display name ("Repo.run"), as agent_tool shows it after displayEvent; never the model-facing name
+  effect: "read" | "write" | "external" | "wallet" | "unknown";   // "unknown" only from guard logs
+  effectFrom?: "declared" | "annotations" | "unknown";            // MCP tools: where the effect came from (guard's field)
+  decision: "allowed" | "approved" | "declined" | "refused" | "error" | "observed";   // what was enforced; "observed": guard learn mode, nothing enforced
+  would?: "refused" | "approve";      // what the --observe candidate (or guard learn mode) would have done
+  rule?: { policy: string; rule: string };       // the rule behind a refusal or approval (guard's shape)
+  wouldRule?: { policy: string; rule: string };  // the candidate rule behind `would`
+  args: Record<string, unknown>;      // as the model asked (recordings are already unredacted)
+  sent?: Record<string, unknown>;     // as sent, when different: checkCommand re-quotes, constrain() applies Fixed/Locked
   argv?: string[];                    // Remote.run: parseCommand(...) words, or RemoteAudit.argv
   hosts?: string[];                   // proxy reach log for this call (section 2)
-  rule?: string;                      // for refused / would_refuse: the rule and policy
 }
 interface RunFacts {                  // one per run, written before the recording's `end` line
   v: 1; owner?: string; dryRun: boolean; mockedAnswers: number; unpricedCalls: number;
   violations: Violation[]; scopes: RunMeta["scopes"]; remote: RemoteAudit[];
   stageCost: Record<string, number>;  // by "pipeline:stage", from CallRecord
   traceHead?: string;                 // the last TraceEntry.hash
-  candidate?: string;                 // the --observe policy set, by hash
+  candidate?: string;                 // the --observe policy set, by hash; its acts validate but are never learning evidence
 }
 ```
+
+Review, consistency with the sibling proposals:
+
+- **`would_refuse` is not a decision.** A call the candidate would refuse still ran, and its real decision is `allowed` or `approved`. Keeping the two apart matches guard's audit record (`decision: "observed"` plus `would`) and leaves `agent_tool`'s five words as they are.
+- **`rule` is an object.** It is `{policy, rule}`, as in guard and `Violation`, not a joined string. The free-text message stays in `agent_tool.detail`.
+- **What is learned.** Only acts with decision `allowed` or `approved` are learning evidence. `error` acts are not: a failed read of a credential file that the sandbox didn't have must not become an exact `AllowFiles` entry, which would then copy it in (W1). Nor is an act whose `target` is the model-facing name (`agent_tool` falls back to `call.name` for "no such tool").
 
 **Minimum new recording.** Two new line kinds in the existing recording file, `{ "act": ObservedAct }` and `{ "facts": RunFacts }`, written by `Recorder`:
 
 - The runtime already emits `agent_tool` at the one place every agent tool call is decided (`agentTool` in `runtime.ts`). The recorder gets the same call, with the effect, stage, scope label and unredacted args added.
-- `facts` is written just before `end`. `readRecording` today sets `rec.end = line.end` for any line that isn't `start` or `c`. Putting `facts` before `end` means an older Halo still reads a newer recording correctly, and the new reader learns both kinds.
+- `facts` is written just before `end`. `readRecording` today sets `rec.end = line.end` for any line that isn't `start` or `c`. Putting `facts` before `end` means an older Halo still reads a newer recording correctly, and the new reader learns both kinds. Review, checked against `readRecording`, `replayMocks`, `recordedCost` and `recordingsFor`:
+  - Each `act` or `facts` line sets an old reader's `end` to `undefined` until the next `end` line, so only the last line matters.
+  - An old reader sees a cut-off recording (a crash after an `act`) as having no `end`, as today.
+  - A run that paused and resumed (`halo resume` appends to the same file) has two `facts` lines; the last one wins, and it holds the restored run's whole `violations`.
+  - A run that ended by throwing has no `RunResult` and so no `facts`. It is ineligible anyway.
+  - `replayMocks`, `compare` and `evolve` read only `rec.calls`, which doesn't change.
+  - The new reader should switch on `"end" in line` and ignore line kinds it doesn't know, so a later kind doesn't repeat this analysis.
+  - `RuntimeConfig.recorder` is `(entry: RecordedCall) => void`. Acts need a second hook (proposed `recordAct`), since `serve` routes the recorder through `AsyncLocalStorage`. Overloading `RecordedCall.kind` would put acts into the replay queues.
 - The proxy prints `{"reached": host}` next to `{"blocked": host}`. `Remote.run` returns it as `reached`, beside `blocked`.
 
 That's three small changes, and they make the other sources optional. A recording is the right home: it's already per-run, private (`privateDir` 0700, files appended with mode 0600), pruned, and named by run id.
+
+Review, on retention:
+
+- `pruneRecordings` keeps the newest **50 recordings across every pipeline**, by mtime, and tighten's default `--runs 60` is more than that. A project with three pipelines keeps about 16 runs of each, which is too few for the bound in section 5.
+- Recordings hold full unredacted payloads, so asking people to keep more of them is the wrong trade.
+- Proposed instead: `act` and `facts` lines are also appended to a separate, compact `.halo/evidence/<pipeline>.jsonl` (0600), with its own retention (`tighten.keep`, default 500 runs). Its args go through `Redact(APIKey)` and secret masking, except `argv`, hosts and paths. Recordings stay at 50.
 
 For runs recorded before this change, tighten **degrades rather than guesses**. It maps `toolCalls[].name` to a target by rebuilding the agent's kit from the current file (exact `Tool__method` names). An ambiguous name, such as one with a `_2` collision suffix, or a recording with no `facts` line, makes the run `unverified`. An unverified run can corroborate evidence but never be its only source.
 
@@ -269,6 +292,9 @@ interface AuthoritySummary {
     commands?: Record<string, string[]>; hosts?: string[]; files?: string[]; secrets?: string[]; maxSpend?: number }>;
   stages: Array<{ at: string; callee: string; scope?: { files?: string[]; hosts?: string[]; budget?: number } | "dynamic" }>;
   direct: Record<string, ToolEffect | "unknown">;   // the pipeline's own tool calls
+  // review: the effective sandbox per (stage, tool), from withSandbox + narrowSandbox, so W1/W2 show as growth
+  sandboxes: Array<{ at: string; tool: string; from?: string; files?: string[]; credentialFiles: string[];
+    hosts?: string[] /* undefined: open */; network: boolean; secrets: string[]; isolation: "container" | "vm" }>;
 }
 authorityDiff(a, b): { grew: string[]; shrank: string[] }   // proposed
 ```
@@ -287,23 +313,29 @@ authorityDiff(a, b): { grew: string[]; shrank: string[] }   // proposed
 | **Remove `within DevScope` from the Dev stage** | **missed** |
 | **Add a second `Dev.work` stage without `within`** | **missed** |
 
+Review: the fence also misses W1 and W2 (section "Review: counter-examples"), so it needs a second new check, `sandboxes`. That check compares the effective sandboxes as `AuthoritySummary.sandboxes` lists them: `from:` added, files grown, credential files admitted, hosts opened, secrets added.
+
 So freezing needs one new fence check, `scopes`: every stage of `callee` that ran `within` a fixed scope in `a` still does in `b`, and a new stage of an agent that had one gets one too. It also needs `halo compare --from` to print `authorityDiff` alongside the fence. Both are small, and the first fixes a gap that exists today without tighten.
 
 **CI capability diff (interface sketch only).** `halo plan --authority --from <rev> --check` exits 1 when `grew` is non-empty, printing the grown items. A PR that widens on purpose says so with a `Halo-Authority: widen` commit trailer, which the check reports but accepts. Building and wiring this into `action.yml` is a later proposal.
 
 ### 9. Guard, events and cards
 
-**`halo guard`** (`proposals/guard.md`, in progress elsewhere). Tighten consumes the guard's audit log as another source of `ObservedAct`s. For that to work, the guard must agree to:
+Review: this section was rewritten after reading `proposals/guard.md`, `proposals/events.md` and `proposals/cards.md`. The mismatches found and how each was resolved:
 
-- one JSON line per decision, containing at least the `ObservedAct` fields (`target`, `effect`, `decision` including `would_refuse`, `agent`, `stage`, `argv` and `hosts` where relevant, and an args digest plus the redacted args);
-- a `runId` that joins to recordings;
-- a hash chain, so tighten can refuse a log with a gap.
+| # | Mismatch | Resolution |
+|---|---|---|
+| 1 | Guard calls the consumer `halo suggest-policy` (its §1 table, §9 heading, §Learn-policy) | The command is `halo tighten` (open question 1). guard.md should rename its references when it is next edited; nothing in guard's contract depends on the name |
+| 2 | Guard records `decision: "observed"` + `would`; this proposal had `decision: "would_refuse"`; events' `agent.tool` has only the five words | `ObservedAct` adopts guard's model (section 1). `agent_tool` gains optional `would` and `wouldRule`, **not** a new `would_refuse` event. events.md's catalogue then lists `would` in `agent.tool`'s summary data. This keeps one shape for guard, recordings and the bus |
+| 3 | This proposal asked `agent_tool` to gain `effect`, `stage`, `branch`, `scope`; events.md's catalogue for `agent.tool` has `agent`, `target`, `decision` (summary) and `args`, `detail` (full) | `agent_tool` gains `effect`, `stage` (index), `branch?`, `scope?` (label), `would?`, `wouldRule?`. events.md should add `effect`, `stage`, `scope`, `would` at summary (none is sensitive) and keep `args` at full |
+| 4 | This proposal required guard records to carry `agent`, `stage`, `argv`, hosts, redacted args and a `runId` that joins recordings. Guard has `session`, `client`, no stage, and by default **no argument values**: only `args.shape`, `sha256`, `bytes`, plus `args.hints` (URL hosts, first two path segments, enums) in learn mode | Mapping: `runId := session`, `pipeline := "guard:<config-id>"` (as guard's events section does), `agent := client.name`, no `stage`. From a guard log, tighten learns only methods, effects, `other: "hide"` suggestions, approvals, and hosts from `args.hints`. It learns no `AllowCommands` and no file paths unless `audit: "full"`. Guard sessions have no recordings, so "joins to recordings" is dropped |
+| 5 | Guard's chain is unkeyed except for a signed `checkpoint` every 1000 records; this proposal treated guard-only runs as `unverified` unless "the log is signed" | Records up to the last verified, signed checkpoint count as verified. Later records count as `unverified` (they corroborate, never alone). A chain gap refuses the file |
+| 6 | Guard's §9 expects a suggester to propose `Match`, `Fixed`, `Locked`, `DenyArgs`, `Redact`, `AllowMedia`, size caps and `MaxCalls` | Out of scope for tighten. They are content rules or declaration edits (Non-goals), and a learned `DenyArgs` or `Redact` is a filter Halo's docs say not to rely on. Tighten reads those guard fields and ignores them. A separate, non-narrowing "suggest" mode could use them later. This is recorded as a decision, not left open |
+| 7 | This proposal said cards should render `AuthoritySummary`. cards.md renders `halo plan` steps and effects and never mentions authority | `AuthoritySummary` is derived from `plan()`, so the two agree by construction. A card may link to it and needn't render it. cards.md's `cardStats` ("approved 40 of 40") must not feed tighten: dropping an approval is a widening, and tighten never removes `ApproveTools` / `ApproveEffects` |
+| 8 | Owner vocabulary: events' `haloowner` is `operator`, `user:<name>`, `service`, `consumer:<name>`. This proposal said "anonymous `serve` runs" | Eligibility uses events' four values (section 3, rule 5), with the CLI's missing owner as a fifth |
+| 9 | Field names for the same facts: cards' approval action `{target, effect, policy, agent, args}`; guard's `rule: {policy, rule}`; `Violation {policy, rule, message, phase}` | `ObservedAct` uses `target`, `effect`, `agent`, and `rule: {policy, rule}`, so every record names a rule the same way |
 
-Guard-only runs (no recording) count as `unverified` (section 1) unless the log is signed.
-
-**Events.** The `agent_tool` event should gain `effect`, `stage`, `branch` and `scope`, and there should be a new `would_refuse` event. These are the same fields as `ObservedAct`, so an events proposal and this one share one schema. **Live suggestions are out of scope.** Suggestions need a population of runs and a person reviewing a diff, and a live feed would invite approving rules one run at a time, which defeats quorum. Studio can show `would_refuse` events from observe runs.
-
-**Cards.** `AuthoritySummary` is the shared, file-derived statement of what a pipeline can do. A card that displays capabilities should render it rather than recompute it.
+**Live suggestions are out of scope.** Suggestions need a population of runs and a person reviewing a diff, and a live feed would invite approving rules one run at a time, which defeats quorum. Studio can show `agent.tool` events with `would` set from observe runs.
 
 ## Worked example: `blueprints/fix-issue` (spike)
 
