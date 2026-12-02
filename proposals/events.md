@@ -10,7 +10,7 @@ This lives outside `docs/` because everything under `docs/` is published to halo
 
 ## Summary
 
-A run under `halo serve` can be seen only by polling. Studio fetches the whole of `GET /api/runs/<id>` every 1.5 seconds while a run works, and the run list every 3 seconds. Nothing outside Studio can watch a run, and only `notify.webhook` says anything unprompted: four end-of-run callbacks, retried from memory.
+A run under `halo serve` can be seen only by polling. Studio fetches the whole of `GET /api/runs/<id>` every 1.5 seconds while a run works, and the run list every 3 seconds. Nothing outside Studio can watch a run. Only two things say anything unprompted: Slack pause notices, and `notify.webhook`'s four end-of-run callbacks, retried from memory.
 
 This proposal adds one event envelope, mapped from `RuntimeEvent`, CloudEvents-compatible, and the same on every transport:
 
