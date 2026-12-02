@@ -30,6 +30,7 @@ import { readSnapshot } from "../runtime/snapshots.js";
 import { readSteps, stepsPathFor } from "../runtime/history.js";
 import { mailFromRaw } from "../runtime/mail/provider.js";
 import { mockEverything, splitMocks } from "../runtime/mocks.js";
+import { showHidden } from "../runtime/hidden-chars.js";
 import { redirectProblem } from "../runtime/redirect.js";
 import { SIGNATURE_HEADER, signBody } from "../runtime/signing.js";
 import { SqliteTelemetry } from "../runtime/telemetry.js";
@@ -1165,7 +1166,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
         : `Whoever opens this link chooses the account this run acts as. Until Halo knows who you are, it is offered only for runs this server's operator started. It works once, until ${escapeHtml(new Date(exp).toISOString().slice(11, 16))} UTC.`;
       return connectPage(
         `Connect ${connection}`,
-        `<p>${escapeHtml(snap.pipeline)} is waiting for ${escapeHtml(connection)}${snap.meta.paused?.message ? `: ${escapeHtml(snap.meta.paused.message)}` : "."}</p>
+        `<p>${escapeHtml(snap.pipeline)} is waiting for ${escapeHtml(connection)}${snap.meta.paused?.message ? `: ${escapeHtml(showHidden(snap.meta.paused.message))}` : "."}</p>
 <p>You'll sign in at <strong>${escapeHtml(shown.host)}</strong>${shown.scopes.length ? `, which will ask to allow: ${shown.scopes.map(escapeHtml).join(", ")}` : ""}.${discover ? ` ${escapeHtml(new URL(discover.url).host)} named it as its sign-in.` : ""}${shown.dynamic ? " Halo registers itself there as a new client (dynamic client registration)." : ""}</p>
 <p class="note">${note}</p>
 <form method="post" action="${escapeHtml(url.pathname + url.search)}"><button>Continue to ${escapeHtml(shown.host)}</button></form>`,
@@ -1211,7 +1212,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
       const got = await rt.tokenBroker.exchangeCode(conn, code, pending.verifier, pending.redirectUri, { fetch: options.fetch });
       logger.log(`[halo] ${pending.connection} connected${got.account ? ` as ${got.account}` : ""}${conn.user && conn.user !== "local" ? ` for ${conn.user}` : ""} for run ${pending.runId.slice(0, 8)}`);
       const outcome = await resume(pending.runId, { connected: true }, `connect:${pending.connection}`, pending.pauseId);
-      return connectPage(`Connected ${pending.connection}`, `<p>${got.account ? `Signed in as ${escapeHtml(got.account)}. ` : ""}${"work" in outcome ? "The run continues." : `The run didn't continue: ${escapeHtml(outcome.error)}`}</p><p class="note">You can close this tab.</p>`);
+      return connectPage(`Connected ${pending.connection}`, `<p>${got.account ? `Signed in as ${escapeHtml(showHidden(got.account))}. ` : ""}${"work" in outcome ? "The run continues." : `The run didn't continue: ${escapeHtml(outcome.error)}`}</p><p class="note">You can close this tab.</p>`);
     } catch (err) {
       return connectPage("Can't connect", `<p>${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`, 400);
     }
@@ -1225,7 +1226,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     const connection = waitingConnection(snap);
     // A link in the announcement works for whoever has it: only for the operator's own runs.
     const connect = connection && snap.meta.owner === "operator" ? await connectUrl(runId, OPERATOR) : undefined;
-    const text = `‖ ${snap.pipeline} is waiting for ${what}${snap.meta.paused?.message ? `: ${snap.meta.paused.message}` : ""}\nRespond: ${link}${connect ? `\nConnect: ${connect}` : ""}`;
+    const text = `‖ ${snap.pipeline} is waiting for ${what}${snap.meta.paused?.message ? `: ${showHidden(snap.meta.paused.message)}` : ""}\nRespond: ${link}${connect ? `\nConnect: ${connect}` : ""}`;
     logger.log(`[halo] ${text.replace("\n", " · ")}`);
     if (!slackUrl) return;
     // With a signing secret, Slack can tell us about clicks: answer right in the message.
@@ -1539,7 +1540,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     walk(e.decl.pipeline);
     const words: string[] = [];
     const leaves = (v: unknown, depth: number) => {
-      if (typeof v === "string") words.push(v);
+      if (typeof v === "string") words.push(showHidden(v));
       else if (depth < 8 && v !== null && typeof v === "object") for (const x of Object.values(v)) leaves(x, depth + 1);
     };
     for (const n of names) if (Object.hasOwn(snap.data, n)) leaves(snap.data[n], 0);
@@ -1559,14 +1560,14 @@ button.approve{background:#10b981;color:#fff;border-color:#10b981}input{font:inh
     if (done) return new Response(`${head}<h2>${escapeHtml(done)}</h2>`, { headers: pageHeaders() });
     if (!snap?.waitingFor) return new Response(`${head}<h2>This run is no longer waiting.</h2>`, { headers: pageHeaders() });
     if (walletPause(snap)) return new Response(`${head}<h2>${escapeHtml(WALLET_LINK)}</h2>`, { status: 403, headers: pageHeaders() });
-    const message = snap.meta.paused?.message ?? (snap.waitingFor === "yield" ? "Approve this run?" : `Waiting for ${snap.waitingFor}`);
+    const message = showHidden(snap.meta.paused?.message ?? (snap.waitingFor === "yield" ? "Approve this run?" : `Waiting for ${snap.waitingFor}`));
     const sig = sign(runId, linked!.pauseId);
     const action = `/approve/${runId}?sig=${sig}`;
     // The images and documents in what is being approved, shown so a person sees what they say yes to.
     const files = collectMedia(snap.current)
       .map((m) => {
         const src = escapeHtml(`/approve/${runId}/file/${m.sha256}?sig=${sig}`);
-        const name = escapeHtml(m.name ?? { image: "Image", document: "Document", audio: "Recording", video: "Video" }[m.$media]);
+        const name = escapeHtml(showHidden(m.name ?? { image: "Image", document: "Document", audio: "Recording", video: "Video" }[m.$media]));
         if (m.url) {
           const link = safeLink(m.url);
           return link ? `<p><a href="${escapeHtml(link)}" target="_blank" rel="noreferrer">${name}</a> (YouTube)</p>` : `<p>${name}: ${escapeHtml(m.url)} (not a link: only http and https addresses are opened from here)</p>`;
@@ -1580,7 +1581,7 @@ button.approve{background:#10b981;color:#fff;border-color:#10b981}input{font:inh
       `${head}<h2>${escapeHtml(snap.pipeline)} is waiting for you</h2>
 <p>${markAgentText(message, agentWords(snap))}</p>
 ${files}
-<details><summary>Current value</summary><pre>${escapeHtml(formatValue(snap.current))}</pre></details>
+<details><summary>Current value</summary><pre>${escapeHtml(showHidden(formatValue(snap.current)))}</pre></details>
 <form method="post" action="${escapeHtml(action)}">
 <p><button class="approve" name="answer" value="approve">Approve</button><button name="answer" value="reject">Reject</button></p>
 <p><input name="custom" placeholder="Or another answer (a word or JSON)"> <button name="answer" value="custom">Send</button></p>
@@ -1648,7 +1649,7 @@ ${files}
       }
       action.pauseId = snap.meta.paused.id;
     }
-    const who = clicker?.user ?? payload.user?.username ?? payload.user?.name ?? payload.user?.id ?? "someone";
+    const who = showHidden(clicker?.user ?? payload.user?.username ?? payload.user?.name ?? payload.user?.id ?? "someone");
     const answer = String(action.answer ?? "approve");
     const event = answerToEvent(answer);
     const outcome = await resume(action.runId, answeredBy(event, who, "slack"), undefined, action.pauseId);
