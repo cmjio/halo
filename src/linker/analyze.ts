@@ -30,7 +30,7 @@ export interface ToolEffectSummary {
   env: string[];
   spawn: string[];
   code: boolean;
-  /** Reads or writes local files or databases (SQLite, KV, File, Workspace, VectorStore). */
+  /** Reads or writes local files or databases (SQLite, KV, File, Workspace, VectorStore, Index). */
   local?: boolean;
   /** No description of this provider: its reach isn't known. */
   unknown?: boolean;
@@ -63,7 +63,7 @@ const SERVICES: Record<string, { host: string; env?: string }> = {
   Figma: { host: "api.figma.com", env: "FIGMA_TOKEN" },
 };
 const URL_PROVIDERS = new Set(["REST", "GET", "POST"]);
-const LOCAL = new Set(["VectorStore", "KV", "SQLite", "File", "Workspace", "Documents"]);
+const LOCAL = new Set(["VectorStore", "Index", "KV", "SQLite", "File", "Workspace", "Documents"]);
 const PURE = new Set(["Clock", "Calc", "Data", "Skills"]);
 
 /** Analyze a package from its files (relative path → text) and its halo.json. */

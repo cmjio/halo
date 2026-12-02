@@ -59,6 +59,8 @@ import { closeRemoteSessions, endRemoteBranches, seedRemoteSessions, snapshotRem
 import { closeKvDatabases, closeSqliteDatabases } from "./providers/index.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "../parser/sql.js";
 import { LocalVectorStore } from "./vectors.js";
+import { retrievalSystem } from "./retrieval/system.js";
+import { LocalIndex } from "./retrieval/index-store.js";
 import { applyPreset, skillNames } from "./presets.js";
 import { withSandbox } from "./sandbox-agents.js";
 import { findSkill, skillCatalog, skillPrompt } from "./skills.js";
@@ -457,6 +459,8 @@ export interface RuntimeConfig {
   fetch?: typeof fetch;
   /** SQLite file for VectorStore tools. Defaults to .halo/vectors.sqlite */
   vectorPath?: string;
+  /** SQLite file for Index stores. Defaults to .halo/index.sqlite */
+  indexPath?: string;
   /** SQLite file for `@thread` state. Defaults to .halo/threads.sqlite */
   threadPath?: string;
   /** Directory for @checkpoint snapshots. Defaults to .halo/checkpoints */
@@ -780,6 +784,7 @@ export class HaloRuntime {
   private providerInfo = new Map<string, ProviderInfo>([...Object.entries(BUILTIN_PROVIDER_INFO), [HOSTED_PROVIDER, HOSTED_PROVIDER_INFO], [MEDIA_PROVIDER, MEDIA_INFO]]);
   private systems = new Map<string, SystemHandler>();
   private vectorStore?: LocalVectorStore;
+  private indexStore?: LocalIndex;
   private threadStore?: ThreadStore;
   private sqlPool = new Map<string, InstanceType<typeof Bun.SQL>>();
   /**
@@ -948,6 +953,8 @@ export class HaloRuntime {
     closeSqliteDatabases();
     this.vectorStore?.close();
     this.vectorStore = undefined;
+    this.indexStore?.close();
+    this.indexStore = undefined;
     this.threadStore?.close();
     this.threadStore = undefined;
     await Promise.all([...this.sqlPool.values()].map((db) => db.close()));
@@ -3047,6 +3054,7 @@ export class HaloRuntime {
         return bytes;
       },
       vectors: () => (this.vectorStore ??= new LocalVectorStore(this.config.vectorPath ?? ".halo/vectors.sqlite")),
+      index: () => (this.indexStore ??= new LocalIndex(this.config.indexPath ?? ".halo/index.sqlite")),
       sql: (url) => {
         let db = this.sqlPool.get(url);
         if (!db) this.sqlPool.set(url, (db = new Bun.SQL(url)));
@@ -3331,6 +3339,10 @@ export class HaloRuntime {
         if (!hasIndex && positional.length < 2) throw new HaloError(`System.Item needs an index, e.g. System.Item(context.data.attempts, index: context.data.best.index)`);
         return itemAt(source, raw);
       }
+      case "Fuse":
+      case "Pack":
+      case "Rescore":
+        return retrievalSystem(stage.method, positional, named, ctx.current);
     }
 
     if (includes(SYSTEM_EVENTS, stage.method)) {

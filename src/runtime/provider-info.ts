@@ -8,6 +8,8 @@ import { MCP_INFO } from "./mcp.js";
 import { CHROME_INFO } from "./providers/chrome.js";
 import { VAULT_INFO } from "./wallet.js";
 import { KEY_INFO } from "./keys.js";
+import { INDEX_INFO } from "./retrieval/index-provider.js";
+import { RERANK_INFO } from "./retrieval/rerank.js";
 import { LOCAL_PROVIDER_INFO } from "./providers/index.js";
 import type { JsonSchema, ProviderInfo, ToolMethod } from "./tools.js";
 
@@ -202,6 +204,8 @@ export const BUILTIN_PROVIDER_INFO: Record<string, ProviderInfo> = {
   Browser: browser,
   File: file,
   VectorStore: vectorStore,
+  Index: INDEX_INFO,
+  Rerank: RERANK_INFO,
   Slack: slack,
   Email: email,
   Handoff: handoff,

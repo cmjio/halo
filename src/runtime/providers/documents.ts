@@ -3,6 +3,7 @@
  *
  *   tool Docs : Documents(root: "./inbox")
  *     extract(path | url)  →  { source, type, text, pages?, rows?, data? }
+ *     chunk(text | extract result, by:, size:, overlap:)  →  passages, each with its span in the text
  *
  * Handles plain text and Markdown, HTML (tags, scripts and styles removed),
  * CSV/TSV (parsed into `rows`, one record per line, keyed by the header),
@@ -26,6 +27,8 @@ import { xlsxText } from "../xlsx.js";
 import { parseMessage } from "../mail/mime.js";
 import { isMediaRef, mediaLabel } from "../media.js";
 import { confine, workspaceRoot } from "./workspace.js";
+import { chunkSettings, optString, stringList, textInput } from "../retrieval/args.js";
+import { chunkText } from "../retrieval/chunk.js";
 
 /** Largest document read (bytes), and largest file inflated out of a zip or PDF stream. */
 const MAX_BYTES = 25_000_000;
@@ -381,8 +384,23 @@ async function load(call: ToolCall, source: string, fetch: typeof globalThis.fet
   return { name: abs, contentType: "", bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 
+/** `Docs.chunk`: split text (or an extract result) into passages with source spans. Nothing is read or stored. */
+function chunkMethod(call: ToolCall) {
+  const label = `${call.tool.name}.chunk`;
+  const given = textInput(call.named.text ?? call.positional[0]);
+  if (!given) throw new HaloError(`${label} needs text: a string, or what extract returns (an object with text)`, { code: "TOOL_ARGUMENT" });
+  const source = optString(call.named.source, `${label} source`) ?? given.source ?? "";
+  return chunkText(given.text, {
+    ...chunkSettings((k) => call.named[k], label),
+    source,
+    doc: optString(call.named.doc, `${label} doc`),
+    tags: stringList(call.named.tags, `${label} tags`),
+  });
+}
+
 export const documents: ToolProvider = async (call, services) => {
-  if (!["extract", "read", "text"].includes(call.method)) unknownMethod(call, ["extract"]);
+  if (call.method === "chunk") return chunkMethod(call);
+  if (!["extract", "read", "text"].includes(call.method)) unknownMethod(call, ["extract", "chunk"]);
   const given0 = call.named.path ?? call.named.url ?? call.named.source ?? call.named.document ?? call.positional[0];
   // A Document value (or an image) the run holds: its bytes come from the run, not from a path or URL.
   const held = isMediaRef(given0) ? given0 : undefined;
