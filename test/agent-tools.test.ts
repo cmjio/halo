@@ -353,4 +353,19 @@ describe("fixes from review", () => {
     const tool = events.find((e) => e.type === "tool");
     expect(JSON.stringify(tool)).not.toContain("ana@example.com");
   });
+
+  test("a tool result is redacted before it is cut, so a secret under the cut shows no part of itself", async () => {
+    const dir = workspace();
+    const token = "ghp_" + "Q7x9ZkL2mN4pR8sT1vW3yB5dF6gH0jKaMbXc".slice(0, 36);
+    expect(token).toHaveLength(40);
+    writeFileSync(join(dir, "env.md"), `${"a".repeat(30)} ${token} ${"b".repeat(200)}`);
+    // Whatever the cut, the model sees no run of the token (and every cut that keeps the token's end shows it whole, redacted).
+    for (let cut = 20; cut <= 120; cut++) {
+      const { mock, seen } = script([useTool("Files.read", { path: "env.md" })], "ok");
+      const r = rt(`policy P1 : Redact(APIKey)\ntool Files : Workspace("${dir}")\nagent A [openai/gpt-4o] equips Files requires P1\npipeline P(x: String) -> Result:\n  x |> A.go(tools: [Files], tool_result_chars: ${cut})`, { "A.go": mock });
+      await r.run("P", { x: "" });
+      const shown = seen[1]!.messages!.find((m) => m.role === "tool")!.content;
+      expect({ cut, leaked: shown.includes(token.slice(0, 8)) }).toEqual({ cut, leaked: false });
+    }
+  });
 });
