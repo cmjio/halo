@@ -2,11 +2,42 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. Nothing here is built. |
+| Status | Draft proposal. Nothing here is built. Adversarial review on 2 December 2026: see [Review summary](#review-summary). |
 | Date | 2 December 2026 |
 | Builds on | `PolicyEngine` (`checkToolCall`, `checkCommand`, `toolVisible`) in `src/runtime/policies.ts`; recordings (`Recorder`, `readRecording`, `recordedCost` in `src/runtime/replay.ts`); `RunMeta`, `RuntimeEvent` (`agent_tool`, `violation`, `remote`, `scope`) in `src/runtime/runtime.ts`; `plan()` in `src/plan.ts`; `checkFence` in `src/fence.ts`; `splitRuns` in `src/evolve.ts`; `parseCommand`, `patternWarning`, `RUNS_OTHER_PROGRAMS` in `src/runtime/command-rules.ts`; scopes (`src/runtime/scopes.ts`), `hostWithin` / `intersectFiles` (`src/runtime/sandbox-agents.ts`); `USER_CONTENT_HOSTS` (`src/runtime/wallet-rules.ts`); `halo.lock` (`src/runtime/mcp-lock.ts`) |
 
 This lives outside `docs/` because everything under `docs/` is published to halolang.com.
+
+## Review summary
+
+**Verdict: revise before building steps 3 to 5.** Steps 1, 2 and 6 can go ahead with the corrections below.
+
+**What holds up.**
+
+- The offline shadow check (2a).
+- The authority lock.
+- The `scopes` fence gap found by the spike. It is real, and worth fixing today.
+- Every claim about current behaviour in "What exists today" checked out against the code, with two additions: `service` owners, and `serve`'s in-memory results.
+
+**What doesn't hold up.**
+
+1. **The invariant fails for sandbox rules.** "The output is always inside the input" holds for `PolicyEngine` rules, but not for `AllowFiles`.
+   - A scope's exact entry admits credential files the declaration leaves behind (W1). That is a gap in scopes today too.
+   - `AllowFiles` gives an agent-owned sandbox `from: "."` (W2).
+   - Pattern strings learned "literally" are read as patterns (C1, C2).
+   - The fence calls all of these inside. Golden check 3 is now the check that carries the invariant, and it must evaluate effective sandboxes.
+2. **The poisoning defences were beaten in the review.** Three paraphrased issue comments beat eligibility, taint echo and quorum on fix-issue, and the attacker's `curl` and `sh` commands were proposed unflagged (threat row 11). The review added grounding: external items must appear in trusted project files. Committed recordings also pass the original file-mode check (row 2).
+3. **The spike scripted its results too favourably.**
+   - The learner skipped the stated quorum.
+   - The held-out result depends on the seed and has `n = 2` clean runs.
+   - The coverage numbers drop the poisoned run, which tighten couldn't know about.
+   - Agent choices come from an RNG over six commands, so the spike can't say whether real agents converge.
+
+   Corrected inline.
+4. **The statistics were numerology.** 10 eligible and 5 stable runs bound the novelty rate only below 45%. They are replaced with a time-ordered refusal rate and an explicit upper-bound target (section 5).
+5. **The record shapes are aligned with guard and events.** `would_refuse` is now a `would` field, not a decision. `rule` is `{policy, rule}`. Guard logs carry no argument values (section 9).
+
+**Riskiest assumption.** That real agents repeat themselves enough for a counting learner to converge on a policy that is tight and doesn't refuse legitimate runs. Step 0 of the Rollout tests this cheaply, before any of the learner is built.
 
 ## Summary
 
@@ -134,14 +165,14 @@ For runs recorded before this change, tighten **degrades rather than guesses**. 
 
 There are two pieces, neither of which can turn enforcement off.
 
-**2a. Offline shadow check: no runtime change.** `halo tighten --check <Policy>` builds a `PolicyEngine` from the file's policies plus the candidate and runs every recorded act through `checkToolCall` and `checkCommand`. It reports each `would_refuse`.
+**2a. Offline shadow check: no runtime change.** `halo tighten --check <Policy>` builds a `PolicyEngine` from the file's policies plus the candidate and runs every recorded act through `checkToolCall` and `checkCommand`. It reports each act the candidate would refuse.
 
 This is how held-out validation works (section 6), and the spike uses it unchanged. Its limit is counterfactual: it can't know what the agent would have done *after* a refusal. A replay would diverge there (`REPLAY_MISMATCH`), so it doesn't try.
 
 **2b. Live observe: `halo run --observe <Policy>[,<Policy>]`.** The named policies are evaluated *in addition to* the agent's real ones, never instead of them. Concretely:
 
 - `PolicyEngine` gets a second, observing rule set (proposed `RuntimeConfig.observe?: PolicyDeclaration[]`).
-- Where the real rules allow a call that the observed set refuses, the runtime records an act with `decision: "would_refuse"` and emits a proposed `would_refuse` event. Then it runs the call as it would have anyway.
+- Where the real rules allow a call that the observed set refuses, the runtime records the act with its real `decision` and `would: "refused"`, and `agent_tool` carries the same `would` field. Then it runs the call as it would have anyway. (Review: this was a `would_refuse` decision and event; see section 9, row 2.)
 - Observed `AllowHosts` runs the sandbox proxy in log-only mode. It allows every public host and still refuses private addresses, as `privateAddress` does today, so it records `reached`. Review: the proxy setup (`startProxy`) also changes the network. The sandbox moves to an `--internal` Docker network, and the proxy passes only HTTP, and `CONNECT` on port 443. So log-only mode also cuts off SSH (`git@github.com:`), `git://`, database and other raw TCP, HTTPS on other ports, and every client that ignores `HTTP_PROXY`. A `reached` host is a name the agent's client sent (SNI or `Host:`). It is logged only after the proxy resolved it and connected. It is lower-cased, its trailing dot is stripped, it is in punycode, and it never starts with `*.`.
 - Observed `AllowFiles` is checked against `read`, `write` and `apply` paths.
 
@@ -225,7 +256,7 @@ The patch carries one comment per policy naming the evidence directory and its d
 Two consequences need calling out in the report itself:
 
 - **`AllowCommands` turns off pipes.** `checkCommand` accepts only one simple command, so `npm test 2>&1 | tail` is refused under *any* `AllowCommands`. When more than 10% of an agent's observed commands aren't expressible, tighten doesn't propose `AllowCommands`. It lists those commands and recommends structure (hosts, files, a disposable sandbox) instead. This makes `AllowCommands` mostly a tool for SSH machines, where it already belongs (`proposals/ssh.md`).
-- **`AllowFiles` under-approximates.** It's learned from explicit tool paths, but commands read files implicitly: `npm ci` needs `package-lock.json`. A learned `AllowFiles` is marked *unvalidated* until one live `--observe` run with it as the candidate completes with no `would_refuse` and the same tests passing.
+- **`AllowFiles` under-approximates.** It's learned from explicit tool paths, but commands read files implicitly: `npm ci` needs `package-lock.json`. A learned `AllowFiles` is marked *unvalidated* until one live `--observe` run with it as the candidate completes with no act marked `would: "refused"` and the same tests passing.
 
 **MCP tools whose effects are only known at run time.**
 
@@ -237,7 +268,7 @@ Two consequences need calling out in the report itself:
 
 The same input produces different calls on different runs, so tighten reports how settled the evidence is instead of pretending to certainty.
 
-> **Review: the statistics as first written measured the wrong thing.** They are kept here, struck through in meaning, and replaced below.
+> **Review: the statistics as first written measured the wrong thing.** The original bullets are kept here, struck through, with the reason. Their replacement follows.
 >
 > - ~~Novelty, per act: `p = singletons / observations`, and `1 - (1 - p)^k` for the next run.~~ Good-Turing per act treats acts as independent draws. They aren't: a run repeats `npm test`, and one injection brings several acts at once. The per-run question needs incidence data, with each run as a sample of items present or absent.
 > - ~~Stability: recent runs that added nothing new; defaults 10 eligible and 5 stable.~~ Five clean runs in a row bound the per-run novelty rate only below **45%** (95%, by the rule of three: `1 - 0.05^(1/5)`). Ten bound it below 26%. The defaults set no target, so they are numerology.
@@ -268,7 +299,7 @@ What tighten measures instead:
 ### 7. The CLI and the patch
 
 ```
-halo tighten <file.halo> [--pipeline P] [--agent A] [--runs 60] [--min-runs 10] [--holdout 0.33] [--seed 1]
+halo tighten <file.halo> [--pipeline P] [--agent A] [--runs 60] [--max-refusal 0.2] [--holdout 0.33] [--seed 1]
              [--include-halted] [--owners user:*,operator] [--explain] [--json]
              [--write | --pr] [--accept <evidence-id>,...] [--force]
 halo tighten <file.halo> --check <Policy>        shadow-check a policy against the recorded runs
@@ -481,20 +512,27 @@ An adversarial review on 2 December 2026 ran each case below against `v1.13.0-ne
 
 Each step ships on its own, with its own value.
 
-1. **Facts in recordings.** Add the `act` and `facts` lines and `target` in recorded `toolCalls`, have `readRecording` read them, and add `effect`, `stage` and `scope` to `agent_tool`. `halo replay` can then show past violations. *About 250 lines.* Tests: an old reader on a new file still gets `end`; acts match `agent_tool` events one to one; there's no `facts` line for mocked runs.
-2. **`halo tighten` report-only.** Eligibility, evidence, taint, coverage, the unseen list, and `--check` (offline shadow check of any policy). Nothing written. *About 600 lines.* Tests: the spike's fixtures, as recordings under `test/fixtures/tighten/`; each exclusion reason; Good-Turing numbers.
-3. **Inference and the patch, without sandbox fields.** `AllowTools`, `AllowEffects`, `AllowCommands`, `ApproveTools` suggestions, `MaxSpend` as a new policy; held-out validation; golden checks. *About 700 lines.* Tests: the threat-model rows 1, 3, 5 and 8; fence inside for every generated patch; a property test.
-4. **`--observe`, the proxy reach log, and the sandbox fields.** `AllowHosts`, `AllowFiles` and `within <Stage>Scope`. *About 500 lines.* Tests: in `test/sandboxes.test.ts`, which already fakes Docker and the proxy's log (`{"blocked":...}` lines), `reached` lines become `reached` on `run`; `hostAllowed` and `privateAddress` unit tests for log-only mode; `serve` refusal; `would_refuse` equality (row 9).
+0. **(Review) Measure real runs before building the learner.** This needs no `src/` change. Take 30 to 50 real-model runs of fix-issue, or of any `Coder`-preset agent with a sandbox. Today's recordings already hold `toolCalls` with `Repo__run`-style names, which can be mapped to targets. Script four numbers:
+   - the share of commands that are one simple command;
+   - distinct commands over time (`Q1/T`);
+   - the time-ordered refusal rate under the section 3 and 4 rules;
+   - the share of commands that are grounded.
+
+   **Kill criterion:** if fewer than 70% of commands are expressible, or the refusal bound doesn't fall below 20% within 50 runs, don't learn `AllowCommands` for sandboxes. Ship tools, effects, files and hosts only, and keep `AllowCommands` for SSH machines. About one day of work. The spike can't answer this: its agent picks from six scripted commands.
+1. **Facts in recordings.** Add the `act` and `facts` lines and `target` in recorded `toolCalls`, have `readRecording` read them, and add `effect`, `stage` and `scope` to `agent_tool`. `halo replay` can then show past violations. *About 250 lines.* Tests: an old reader on a new file still gets `end`, including a resumed run with two `facts` lines; acts match `agent_tool` events one to one; there's no `facts` line for mocked runs; the evidence log (section 1, retention) gets the same acts. This step can ship alone (review: confirmed against `readRecording`, `replayMocks`, `compare` and `evolve`). It needs the `recordAct` hook, not a new `RecordedCall` kind.
+2. **`halo tighten` report-only.** Eligibility, evidence, taint, coverage, the unseen list, and `--check` (offline shadow check of any policy). Nothing written. *About 600 lines.* Tests: the spike's fixtures, as recordings under `test/fixtures/tighten/`, plus the slow-poisoning fixture (row 11); each exclusion reason; the recording mode and git checks (row 2); the time-ordered refusal bound and `Q1/T` (section 5).
+3. **Inference and the patch, without sandbox fields.** `AllowTools`, `AllowEffects`, `AllowCommands`, `ApproveTools` suggestions, `MaxSpend` as a new policy; held-out validation; golden checks. *About 700 lines.* Tests: the threat-model rows 1, 3, 5, 8, 11, 14 and 15; grounding; golden checks 3 and 5 for every generated patch; a property test. Gate (review): step 0's measurement decides whether `AllowCommands` is in this step.
+4. **`--observe`, the proxy reach log, and the sandbox fields.** `AllowHosts`, `AllowFiles` and `within <Stage>Scope`. *About 500 lines.* Tests: in `test/sandboxes.test.ts`, which already fakes Docker and the proxy's log (`{"blocked":...}` lines), `reached` lines become `reached` on `run`; `hostAllowed` and `privateAddress` unit tests for log-only mode; `serve` refusal; `would` equality without observed hosts (row 9). Prerequisite (review): the W1 and W3 fixes in `scopes.ts` / `remote.ts`, and rows 12, 13, 16 and 17 as tests.
 5. **`--write`, interactive review, `--pr`.** Factor `openEvolvePr`. *About 250 lines.* Tests: a non-TTY write excludes flagged items; the PR body has no arguments.
-6. **Freeze.** `AuthoritySummary`, `authorityDiff`, the `authority` section in `halo.lock`, the `scopes` fence check, and `authorityDiff` in `halo compare --from`. *About 400 lines.* Tests: the five post-freeze edits all caught; `halo validate` drift warning and refuse mode.
-7. **Guard log ingestion**, when `proposals/guard.md` ships its log. *About 200 lines.* Tests: a chain gap refuses the log; guard-only runs are `unverified`.
+6. **Freeze.** `AuthoritySummary` (with `sandboxes`), `authorityDiff`, the `authority` section in `halo.lock`, the `scopes` and `sandboxes` fence checks, and `authorityDiff` in `halo compare --from`. Review: this step and the W1 and W3 fixes are worth doing before, and without, the learner. *About 400 lines.* Tests: the five post-freeze edits all caught, plus W1 and W2 shown as `grew`; `halo validate` drift warning and refuse mode.
+7. **Guard log ingestion**, when `proposals/guard.md` ships its log. *About 200 lines.* Tests: a chain gap refuses the log; records after the last signed checkpoint are `unverified`; no `AllowCommands` or paths are learned from a log without `audit: "full"`.
 8. **CI capability diff**: `halo plan --authority --from --check` and `action.yml`. A separate proposal; only the interface is fixed here.
 
 ## Testing plan
 
 - **Fixtures, not models.** The spike's generator becomes a test helper. It writes recordings with scripted `useTool` turns, including the two injections and the refused `Repo.apply`, so every test is offline and deterministic. Real-model recordings never enter `test/`.
 - **Inference units.** One table-driven test per rule kind in section 4, covering each generalisation threshold at n−1 and n, and each "never" column (wildcard from one subdomain, `*.github.io`, `find *`, `.env`, `.`).
-- **Invariants.** A property test over random fixture sets (fast-check style, seeded): every written patch has `checkFence(...).inside`, empty `authorityDiff.grew`, learned targets ⊆ ceiling, and only added lines.
+- **Invariants.** A property test over random fixture sets (fast-check style, seeded): every written patch has `checkFence(...).inside`, empty `authorityDiff.grew`, learned targets ⊆ ceiling, and only added lines. Review: the generator must cover the cases that broke the invariant: agent-owned sandboxes without `from:`, declarations with `from:` and no `files:`, credential files and tracked symlinks in the project, declared secrets, observed words starting with `re:`, MCP method names with `*`, and hosts under public suffixes. `inside` alone passes W1 and W2, so `grew` must be computed from effective sandboxes.
 - **Shadow equals live.** For each fixture, `--check` refusals equal the refusals a real replay records with the candidate added to `requires`, up to the first refusal per run.
 - **Threat-model rows.** Each has its test, listed in the table above.
 - **Docs.** `docs/guide/plan-and-replay.md` gets a "Tighten and freeze" section; `docs/stdlib/policies.md` links it from Tool rules.
@@ -502,13 +540,22 @@ Each step ships on its own, with its own value.
 
 ## Open questions
 
-1. **`halo tighten` or `halo policy learn`?** *Recommend `tighten`.* It names the direction, and `policy` would be the first noun-group command for something that edits a file.
-2. **Should halted runs count by default?** A closed gate is a normal ending in Halo, but in fix-issue a halt can mean the tests were red. *Recommend no by default*, with `--include-halted`.
-3. **One policy per agent, or per agent and stage?** The same agent may need different authority in different stages; fix-issue's `Dev` loops through the same stage. *Recommend per agent for tools and commands, per stage (via `within`) for files, hosts and budget*, which matches where Halo can enforce each.
-4. **Should `facts` be signed** with the project key when one is configured? It closes row 2 for shared state dirs (`halo serve` with several operators). *Recommend yes, in step 1, when a key exists*; unsigned otherwise, as now.
-5. **Should the fence learn that some declaration edits narrow** (`files:` added, a host removed)? Then tighten could write `files:` directly instead of `within`. *Recommend not yet.* An added policy reads more clearly in review than a changed declaration, and `within` already works.
-6. **Taint sources.** Which providers count as "outside"? *Recommend* any `read`-effect call to `GitHub`, `GET`/`REST`, `Chrome`, mail, and `MCP` (configurable in `halo.json`). Never the project's own files: they would taint everything.
-7. **Quorum constants** (2 runs or 5%; 3 runs and 2 inputs for write/external; generalising at 3 values). These are guesses checked only against synthetic data. *Recommend shipping them as defaults behind flags*, and revisiting after the first real projects, using `--explain` output that users volunteer.
+Decided in review:
+
+- **The name** is `tighten` (guard.md to follow).
+- **`ObservedAct` and `agent_tool`** take guard's `decision` + `would` shape (section 9).
+- **Content-rule suggestions from guard's fields** are out of scope.
+- **Declaration edits stay out** of the patch (the original question 5).
+- **Policies are per agent** for tools and commands, and **per stage** (`within`) for files, hosts and budget (the original question 3).
+
+Still open:
+
+1. **Fix W1 and W3 in scopes and Remote now, independently of tighten?** *Recommend yes*, as a bug fix. Only a declaration's `files:` or `allowFiles:` admits a credential file, and `projectFiles` drops symlinks whose target leaves `from:` or is a credential file. Without the fix, a model-written `within t.scope` can already widen.
+2. **Grounding: which sources are trusted, and may an ungrounded external item ever be written without a person?** *Recommend never written without a person.* Trusted sources are the `.halo` file, `halo.json`, package scripts, `Makefile`, CI workflows and lockfile registry hosts. Projects add sources only in `halo.json`, which is reviewed like code. This replaces the original question 6 (taint sources): taint echo stays as a flag, and isn't a gate.
+3. **The refusal target.** *Recommend `--max-refusal 0.2` by default*, measured in time order, with the bound printed. It needs about 14 clean runs, which is honest about what 10 runs can show. Users who want 5% will see they need 59.
+4. **Sign `facts`, and require a key in CI?** *Recommend signing in step 1 when a key exists.* A tighten run with `--write` or `--pr` outside a terminal should require a key. Then committed or forged recordings can't feed an automated PR, whatever their file modes.
+5. **`AllowCommands` for sandboxes at all?** *Recommend deciding on step 0's numbers.* The default before that is report-only for sandboxes and learned for SSH machines. Coding agents pipe often, and every `cat <file>` is a new command.
+6. **Should halted runs count by default?** A closed gate is a normal ending in Halo, but in fix-issue a halt can mean the tests were red. *Recommend no by default*, with `--include-halted`.
 
 ## Not yet
 
@@ -516,6 +563,6 @@ Each step ships on its own, with its own value.
 - `DenyArgs` suggestions for secret-like paths under method-level rules. `within` plus `AllowFiles` is the structural answer; a regex deny-list is the filter Halo's docs say not to rely on.
 - Learning for `halo serve` tenants (per-tenant scopes from `proposals/halo-scopes.md` step 3).
 - Learning from runs on other machines (Halo Cloud), pending signed facts.
-- Live suggestions in Studio, beyond showing `would_refuse` events.
+- Live suggestions in Studio, beyond showing `agent.tool` events with `would` set.
 - The CI capability-diff check itself (step 8).
 - Tightening `@shadow` models or `@cascade` tiers (model authority). The fence's `models` check already holds the line there.
