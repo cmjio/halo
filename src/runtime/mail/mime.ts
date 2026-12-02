@@ -20,6 +20,8 @@ export interface OutgoingMessage {
   html?: string;
   messageId?: string;
   inReplyTo?: string;
+  /** The ids of the messages earlier in the thread (see threadHeaders). */
+  references?: string | string[];
   headers?: Record<string, string>;
   date?: Date;
 }
@@ -89,6 +91,46 @@ function bodyPart(type: string, content: string): string {
 /** A header's value with anything that could start another header taken out. */
 const oneLine = (s: string) => s.replace(/[\r\n]+\s*/g, " ").trim();
 
+/** The most message ids a References header carries: the oldest are dropped first. */
+const MAX_REFERENCES = 20;
+/** The longest a References header gets on one line, so no mail server or API refuses it. */
+const MAX_REFERENCES_CHARS = 900;
+
+/** The message ids in a header's text, a bare id (it has an @), or a list of either, without brackets. Anything that couldn't be an id is dropped. */
+export function messageIds(value: unknown): string[] {
+  const text = Array.isArray(value) ? value.filter((v) => typeof v === "string").join(" ") : typeof value === "string" ? value : "";
+  // `<id>`, or a bare id (it has an @), in any mix. The newest ids are last; a header with thousands of them is read from its end.
+  const ids = [...text.matchAll(/<([^<>\s]*)>|([^\s<>,]+)/g)].map((m) => m[1] ?? (m[2]!.includes("@") ? m[2]! : ""));
+  return ids.filter((id) => /^[\x21-\x3b\x3d\x3f-\x7e]{1,255}$/.test(id)).slice(-200);
+}
+
+/**
+ * The headers that keep a reply in its thread. `inReplyTo` is the message being answered; `references`
+ * the thread so far (the original's own References header is the right thing to give). References comes
+ * out as those ids and then the one answered, newest last, with repeats removed and the oldest dropped
+ * past 20 ids or about 900 characters. Both come out as `<id>` text, or are left out when there is no id.
+ */
+export function threadHeaders(inReplyTo: unknown, references?: unknown): { inReplyTo?: string; references?: string } {
+  const parents = messageIds(inReplyTo);
+  const all = [...messageIds(references), ...parents];
+  // Keep the last place an id appears, so the message answered is always at the end.
+  let chain = all.filter((id, i) => all.lastIndexOf(id) === i).slice(-MAX_REFERENCES);
+  const text = (ids: string[]) => ids.map((id) => `<${id}>`).join(" ");
+  while (chain.length > 1 && text(chain).length > MAX_REFERENCES_CHARS) chain = chain.slice(1);
+  return { ...(parents.length ? { inReplyTo: text(parents) } : {}), ...(chain.length ? { references: text(chain) } : {}) };
+}
+
+/** A list of `<id>`s on lines of about 70 characters, folded between ids, so a long thread stays under the 998-character line limit. */
+function foldIds(text: string): string {
+  const lines: string[] = [];
+  for (const id of text.split(" ")) {
+    const last = lines.length - 1;
+    if (last >= 0 && lines[last]!.length + 1 + id.length <= 70) lines[last] += ` ${id}`;
+    else lines.push(id);
+  }
+  return lines.join("\r\n ");
+}
+
 /** An RFC 5322 message, with CRLF line ends. Bcc recipients are never written into it. */
 export function buildMessage(m: OutgoingMessage): string {
   const lines: string[] = [];
@@ -100,8 +142,9 @@ export function buildMessage(m: OutgoingMessage): string {
   header("Subject", encodeWord(oneLine(m.subject)));
   header("Date", (m.date ?? new Date()).toUTCString().replace("GMT", "+0000"));
   header("Message-ID", m.messageId ? `<${m.messageId.replace(/[<>\s]/g, "")}>` : undefined);
-  header("In-Reply-To", m.inReplyTo ? `<${m.inReplyTo.replace(/[<>\s]/g, "")}>` : undefined);
-  header("References", m.inReplyTo ? `<${m.inReplyTo.replace(/[<>\s]/g, "")}>` : undefined);
+  const thread = threadHeaders(m.inReplyTo, m.references);
+  header("In-Reply-To", thread.inReplyTo);
+  header("References", thread.references && foldIds(thread.references));
   for (const [name, value] of Object.entries(m.headers ?? {})) {
     if (!/^[A-Za-z0-9-]+$/.test(name)) throw new Error(`"${name}" is not a header name`);
     header(name, encodeWord(oneLine(String(value))));

@@ -40,6 +40,52 @@ describe("blueprints", () => {
   }
 });
 
+/** An SMTP server that accepts everything, keeping each message it is given. */
+const smtp = (() => {
+  const messages: string[] = [];
+  const server = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      open(socket) {
+        socket.write("220 test ESMTP\r\n");
+        (socket as unknown as { halo: { buffer: string; data: boolean } }).halo = { buffer: "", data: false };
+      },
+      data(socket, chunk) {
+        const state = (socket as unknown as { halo: { buffer: string; data: boolean } }).halo;
+        state.buffer += chunk.toString();
+        for (;;) {
+          if (state.data) {
+            const end = state.buffer.indexOf("\r\n.\r\n");
+            if (end < 0) return;
+            messages.push(state.buffer.slice(0, end));
+            state.buffer = state.buffer.slice(end + 5);
+            state.data = false;
+            socket.write("250 queued\r\n");
+            continue;
+          }
+          const at = state.buffer.indexOf("\r\n");
+          if (at < 0) return;
+          const line = state.buffer.slice(0, at);
+          state.buffer = state.buffer.slice(at + 2);
+          const verb = line.split(/[ :]/)[0]!.toUpperCase();
+          if (verb === "EHLO") socket.write("250-test\r\n250 AUTH PLAIN\r\n");
+          else if (verb === "AUTH") socket.write("235 ok\r\n");
+          else if (verb === "DATA") {
+            state.data = true;
+            socket.write("354 go\r\n");
+          } else if (verb === "QUIT") {
+            socket.write("221 bye\r\n");
+            socket.end();
+          } else socket.write("250 ok\r\n");
+        }
+      },
+    },
+  });
+  return { port: server.port, messages, stop: () => server.stop(true) };
+})();
+afterAll(() => smtp.stop());
+
 describe("support-inbox", () => {
   const dir = join(root, "blueprints/support-inbox");
   const sample = async (name: string) => (await Bun.file(join(dir, "samples", name)).json()) as Record<string, unknown>;
@@ -61,7 +107,7 @@ describe("support-inbox", () => {
         if (e.type === "llm" || e.type === "tool") calls.push((e as { agent?: string; tool?: string }).agent ?? (e as { tool?: string }).tool ?? "");
       },
     }).load(ast);
-    const { Articles, Reader, Knowledge, Replies, ...canned } = await mocks();
+    const { Articles, Reader, Hdr, Knowledge, Replies, ...canned } = await mocks();
     rt.mockAll({
       ...canned,
       "Seen.get": null,
@@ -84,6 +130,61 @@ describe("support-inbox", () => {
     expect(sent[0]!.to).toBe("dana@example.com");
     expect(sent[0]!.subject).toBe("Re: Teammate never got the invite");
     expect(String(sent[0]!.body)).toStartWith("Hi Dana,");
+    await rt.close();
+  });
+
+  test("the reply names the message it answers, so mail clients keep it in the customer's thread", async () => {
+    const { rt, sent } = await setup();
+    const email = await sample("email.json");
+    await rt.run("HandleEmail", { email });
+    expect(sent[0]!.in_reply_to).toBe("<CAFx3k9d2Nq7@mail.example.com>");
+    // No earlier References: the sender's References is passed on only when there is one.
+    expect(sent[0]!.references ?? null).toBeNull();
+    await rt.close();
+  });
+
+  test("an email already in a thread passes its References on", async () => {
+    const { rt, sent } = await setup();
+    const email = (await sample("email.json")) as { Headers: Array<{ Name: string; Value: string }> };
+    const headers = [...email.Headers, { Name: "References", Value: "<first@mail.example.com> <second@mail.example.com>" }];
+    await rt.run("HandleEmail", { email: { ...email, Headers: headers } });
+    expect(sent[0]!.in_reply_to).toBe("<CAFx3k9d2Nq7@mail.example.com>");
+    expect(sent[0]!.references).toBe("<first@mail.example.com> <second@mail.example.com>");
+    await rt.close();
+  });
+
+  test("header names are matched whatever their case, and Postmark's own MessageID is not used", async () => {
+    const { rt, sent } = await setup();
+    const email = (await sample("email.json")) as Record<string, unknown>;
+    await rt.run("HandleEmail", { email: { ...email, Headers: [{ Name: "MESSAGE-ID", Value: "<upper@mail.example.com>" }] } });
+    expect(sent[0]!.in_reply_to).toBe("<upper@mail.example.com>");
+    expect(JSON.stringify(sent[0])).not.toContain("sample-0001");
+    await rt.close();
+  });
+
+  test("an email without Headers (another provider) is still answered, just not threaded", async () => {
+    const { rt, sent } = await setup();
+    const { Headers: _headers, ...email } = (await sample("email.json")) as Record<string, unknown>;
+    const r = await rt.run("HandleEmail", { email });
+    expect(r.status).toBe("completed");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.in_reply_to ?? null).toBeNull();
+    expect(sent[0]!.references ?? null).toBeNull();
+    await rt.close();
+  });
+
+  test("sent through SMTP, the reply carries In-Reply-To and References on the wire", async () => {
+    const ast = parse((await Bun.file(join(dir, "pipelines/support.halo")).text()).replace('Email(Env.RESEND_API_KEY, from: Env.SUPPORT_FROM)', 'Email("pw", via: "smtp", host: "127.0.0.1", port: SMTP_PORT, tls: "none", user: "bot@example.com", from: "support@example.com")'.replace("SMTP_PORT", String(smtp.port))));
+    const rt = new HaloRuntime({ env: {}, vectorPath: ":memory:", threadPath: ":memory:", checkpointDir: work, logger: { log() {}, warn() {} }, onInterrupt: () => ({ approved: true }) }).load(ast);
+    const { Articles, Reader, Hdr, Knowledge, Replies, "Mail.send": _send, ...canned } = await mocks();
+    rt.mockAll({ ...canned, "Seen.get": null, "Seen.set": { set: true } });
+    const email = (await sample("email.json")) as { Headers: unknown[] };
+    const r = await rt.run("HandleEmail", { email: { ...email, Headers: [...email.Headers, { Name: "References", Value: "<first@mail.example.com>" }] } });
+    expect(r.status).toBe("completed");
+    const message = smtp.messages.at(-1)!;
+    expect(message).toMatch(/^In-Reply-To: <CAFx3k9d2Nq7@mail\.example\.com>\r$/m);
+    expect(message).toMatch(/^References: <first@mail\.example\.com> <CAFx3k9d2Nq7@mail\.example\.com>\r$/m);
+    expect(message).toMatch(/^Subject: Re: Teammate never got the invite\r$/m);
     await rt.close();
   });
 
@@ -133,7 +234,7 @@ describe("support-inbox", () => {
   test("without a person, the run pauses before sending", async () => {
     const sent: unknown[] = [];
     const rt = new HaloRuntime({ env: {}, vectorPath: ":memory:", threadPath: ":memory:", logger: { log() {}, warn() {} } }).load(parse(await Bun.file(join(dir, "pipelines/support.halo")).text()));
-    const { Articles, Reader, Knowledge, Replies, ...canned } = await mocks();
+    const { Articles, Reader, Hdr, Knowledge, Replies, ...canned } = await mocks();
     rt.mockAll({ ...canned, "Seen.get": null, "Seen.set": { set: true }, "Mail.send": (r: MockRequest) => sent.push(r.named) });
     const r = await rt.run("HandleEmail", { email: await sample("email.json") });
     expect(r.status).toBe("paused");

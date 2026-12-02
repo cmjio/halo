@@ -106,7 +106,7 @@ With a `secret`, a request must either carry it in an `x-halo-secret` header, or
 
 ### Inbound email
 
-A webhook also takes a whole email, posted as `Content-Type: message/rfc822`. The pipeline gets it parsed, in the shape the [`Email` tool](../../stdlib/tools.md#email) reads mail: `{ id, from, fromName, to, cc, subject, date, text, html, attachments, messageId, inReplyTo, headers }`, plus `envelope` (`from`, `to`) when the request carries `X-Envelope-From` and `X-Envelope-To`.
+A webhook also takes a whole email, posted as `Content-Type: message/rfc822`. The pipeline gets it parsed, in the shape the [`Email` tool](../../stdlib/tools.md#email) reads mail: `{ id, from, fromName, to, cc, subject, date, text, html, attachments, messageId, inReplyTo, references, headers }`, plus `envelope` (`from`, `to`) when the request carries `X-Envelope-From` and `X-Envelope-To`.
 
 ```json
 "webhooks": [{ "path": "inbound-mail", "pipeline": "HandleEmail", "secret": "Env.MAIL_HOOK_SECRET" }]
