@@ -142,9 +142,9 @@ The last row is real, so `halo guard init` reads the IDE's config, writes `guard
 
 #### IDE configs, before and after
 
-Verified against each vendor's docs on 2 December 2026, except where marked.
+Verified against each vendor's docs on 2 December 2026, except where marked; re-read by the review the same day (code.claude.com/docs/en/mcp, cursor.com/docs/context/mcp, zed.dev/docs/ai/mcp, code.visualstudio.com's MCP configuration reference and "Integrate MCP servers with Copilot").
 
-**Claude Code** (`claude mcp add`, `.mcp.json`; `--` separates its options from the server command; `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`; `CLAUDE_PROJECT_DIR` is set in a stdio server's environment, and needs a default to be used in `args`):
+**Claude Code** (`claude mcp add`, `.mcp.json`; `--` separates its options from the server command; `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`; `CLAUDE_PROJECT_DIR` is set in a stdio server's environment, and needs a default to be used in `args`; an entry with no `type` is read as stdio):
 
 ```sh
 # before
@@ -159,7 +159,7 @@ claude mcp add github --env GITHUB_TOKEN=ghp_… -- halo guard -- npx -y @modelc
     "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" } } } }
 ```
 
-**Cursor** (`.cursor/mcp.json` or `~/.cursor/mcp.json`, `mcpServers`; `${env:NAME}`, `${workspaceFolder}`; the docs' field table marks `type: "stdio"` required though its examples omit it. The page at cursor.com now brands the product "Grok Build" and keeps the `.cursor/` paths):
+**Cursor** (`.cursor/mcp.json` or `~/.cursor/mcp.json`, `mcpServers`; `${env:NAME}`, `${workspaceFolder}`; the docs' field table marks `type: "stdio"` required though its examples omit it. The page at cursor.com now brands the product "Grok Build" and keeps the `.cursor/` paths. *Review:* stdio entries also take `envFile`; the Grok Build Terminal UI reads `[mcp_servers]` in `config.toml` as well as `.cursor/mcp.json`; and servers can arrive with no file at all, through the extension API (`vscode.cursor.mcp.registerServer()`) or Team MCP distribution):
 
 ```json
 { "mcpServers": { "github": { "type": "stdio",
@@ -174,9 +174,9 @@ claude mcp add github --env GITHUB_TOKEN=ghp_… -- halo guard -- npx -y @modelc
     "command": "halo", "args": ["guard", "/abs/path/guard.halo", "Git"], "env": {} } } }
 ```
 
-Unverified for Zed: which working directory a context server starts in and whether a project-level `.zed/settings.json` may declare servers; use an absolute path.
+Unverified for Zed: which working directory a context server starts in and whether a project-level `.zed/settings.json` may declare servers; use an absolute path. *Review:* Zed also gets servers from MCP server extensions, and forwards its servers to External Agents over ACP, which may read their own native configs too.
 
-**VS Code with Copilot** (the Copilot harness reads workspace-root `.mcp.json` or `~/.copilot/mcp-config.json`, `mcpServers`, `${NAME}` references; `.vscode/mcp.json` with `servers` belongs to the Local harness, deprecated and removed in February 2027):
+**VS Code with Copilot** (the Copilot harness reads workspace-root `.mcp.json` or `$COPILOT_HOME/mcp-config.json`, default `~/.copilot/mcp-config.json`, `mcpServers`, `${NAME}` and `${NAME:-default}` references, `cwd` in the user file; `.vscode/mcp.json` with `servers` belongs to the Local harness, deprecated and removed in February 2027. *Review:* the editor also *forwards* eligible `.vscode/mcp.json`, profile `mcp.json` and extension-provided definitions into Copilot sessions, and can discover Claude Desktop, Cursor and Windsurf configs):
 
 ```json
 { "mcpServers": { "github": { "type": "stdio",
@@ -184,7 +184,7 @@ Unverified for Zed: which working directory a context server starts in and wheth
     "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" } } } }
 ```
 
-Unverified for VS Code: the working directory of a workspace `.mcp.json` server, and whether Copilot declares the `elicitation` capability (its "MCP support and limitations" page wasn't read).
+Unverified for VS Code: the working directory of a workspace `.mcp.json` server (the workspace form has no `cwd` field). *Review:* the "MCP support in Copilot" table says Copilot "presents form and URL requests through host-rendered input during an active turn", that requests are **cancelled in Autopilot**, and declined when there is no active turn. Whether it declares `elicitation` in `initialize` is still unverified; guard must read the declared capabilities, not assume.
 
 **An HTTP server with OAuth**, before: `claude mcp add --transport http notion https://mcp.notion.com/mcp`. After: `tool Notion : MCP(url: "https://mcp.notion.com/mcp", auth: "discover", scopes: ["read"])` in `guard.halo`, `halo auth login Notion` once, then `claude mcp add notion -- halo guard guard.halo Notion`. The IDE never sees a token (§7).
 
@@ -217,7 +217,9 @@ Two changes to `mcp.ts` make this possible, both small: an `onServerRequest` hoo
 
 A stdio guard is a child of the IDE, with no terminal. The IDE's call simply waits on guard, so there is no run to pause: guard holds the call and asks. In order:
 
-1. **Elicitation**, if the IDE declared `elicitation` in `initialize`. Guard sends `elicitation/create` (form mode) to the IDE: message `Halo guard: allow github.merge_pull_request? Policy Guard (ApproveEffects external).` plus the arguments as `forLog` shows them (redacted, clipped to 2000 characters), and a schema with one enum field, `decision: ["Allow once", "Deny"]`. `accept` with "Allow once" forwards the call; anything else refuses it. Verified: Claude Code (v2.1.287+) declares `elicitation: { form, url }` to the stdio and HTTP servers in a user's configuration, and doesn't move a call to the background while its elicitation dialog is open. Cursor's docs list elicitation as supported. Zed's docs say it supports tools and prompts only.
+1. **Elicitation**, if the IDE declared `elicitation` in `initialize`. Guard sends `elicitation/create` (form mode) to the IDE: message `Halo guard: allow github.merge_pull_request? Policy Guard (ApproveEffects external).` plus the arguments as `forLog` shows them (redacted, clipped to 2000 characters), and a schema with one enum field, `decision: ["Allow once", "Deny"]`. `accept` with "Allow once" forwards the call; anything else refuses it. Verified: Claude Code (v2.1.287+) declares `elicitation: { form, url }` to the stdio and HTTP servers in a user's configuration, and doesn't move a call to the background while its elicitation dialog is open. Cursor's docs list elicitation as supported. Zed's docs say it supports tools and prompts only. VS Code Copilot renders form and URL elicitation during an active turn and cancels it in Autopilot (so Autopilot gets the fail-closed refusal of step 3).
+
+   *Review: a second, IDE-side layer for Claude Code.* Claude Code honours `_meta["anthropic/requiresUserInteraction"]: true` on a tool in `tools/list`: it shows its own permission prompt on every call, even in `bypassPermissions`, offers no "don't ask again", lets no allow rule skip it, and turns a `--permission-prompt-tool` allow into a deny (the Agent SDK's `canUseTool` can still approve). Guard sets it on every tool that needs approval, *in addition to* elicitation: guard can't observe whether the IDE honoured it, so it never replaces guard's own check. Guard strips every upstream tool `_meta` key and sets only its own (§2).
 2. **Out of band**, opt-in (`approve: "terminal"` on the guard file's `tool`, or `--approve terminal`). The request goes to a queue in the user's state folder (0600). A person runs `halo guard pending` / `halo guard approve <id>` in a terminal; `approve` reads its answer from `/dev/tty` and refuses to run without one. Guard also writes one line to stderr, which IDEs show in their MCP logs. Later, a decision card ([cards.md](cards.md), being written in parallel) or a `halo serve` approval link (`linkFor`) can render the same request.
 3. **Otherwise refuse** (fail closed), with `isError` text that says a person must approve and that this client can't ask. The text sent to the model never names the approve command: an agent with a shell would run it.
 
