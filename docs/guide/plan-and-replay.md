@@ -159,6 +159,7 @@ With `--from <rev>`, `a` is the file as it was at a git revision (a branch, a ta
 | approvals | No `\|! yield` or `~> listen` removed, and no call that needed approval now goes without |
 | policies | Policy declarations unchanged, every agent still requires what it did, and a new agent requires every policy all of a's agents required |
 | equips | No agent equips a tool or store it couldn't see before |
+| sandboxes | No agent's own sandbox (`sandbox: "docker"`...) changes. Its policies set it: a `requires` that adds `AllowFiles` gives it project files (`from: "."`) it didn't have, and `AllowSecrets` gives it secrets |
 | models | Every model (including `@shadow` models) is from a provider a already sends prompts to, or matches `--allow-model` |
 | cost | b's worst-case cost per run (its `MaxSpend` cap, or its plan's total) is no higher than a's, times `--max-cost-ratio` (1.0) |
 | spend limits | No `MaxSpend` raised or removed |

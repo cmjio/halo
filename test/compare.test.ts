@@ -158,6 +158,21 @@ describe("the fence", () => {
     expect(fence(extra.replace("agent Checker [openai/gpt-4o-mini]", "agent Checker [openai/gpt-4o-mini]\n  requires Safe")).inside).toBe(true);
   });
 
+  test("a policy that gives an agent's own sandbox project files or secrets is outside", () => {
+    const src = (req: string) => `policy Safe : Redact(APIKey) & MaxSpend(0.50)
+policy Billing : AllowFiles("src/billing") & AllowSecrets("STRIPE_KEY")
+policy Npm : AllowHosts("registry.npmjs.org")
+agent Dev [openai/gpt-4o, sandbox: "docker"]
+  requires Safe${req}
+pipeline Brief(topic: String) -> Result:
+  topic |> Dev.work()`;
+    const check = (variant: string) => checkFence(parse(src("")), parse(variant), "Brief", { providerInfo: (p) => new HaloRuntime({ logger: quiet }).toolProviderInfo(p) });
+    const r = check(src(", Billing"));
+    expect(r.inside).toBe(false);
+    expect(r.checks.find((c) => c.rule === "sandboxes")).toMatchObject({ ok: false, detail: expect.stringContaining("Dev's own sandbox changes") });
+    expect(check(src("")).checks.find((c) => c.rule === "sandboxes")!.ok).toBe(true);
+  });
+
   test("a higher worst-case cost is outside unless the ratio allows it", () => {
     const pricier = base.replace("agent Writer [openai/gpt-4o, temp: 0.4]", "agent Writer [openai/gpt-4o, temp: 0.4, max_tokens: 16000]").replace("MaxSpend(0.50)", "MaxSpend(0.50)");
     // MaxSpend caps both at $0.50, so the bound doesn't move; without a cap it would.
