@@ -638,7 +638,13 @@ async function cmdRun(flags: Flags, debug: boolean, resumeRun?: string, replayRu
   const recorder = mock || fileMocks || replaying || rewind || flags.bools.has("no-record") || last(flags, "checkpoint") ? undefined : new Recorder(RECORDINGS, runId);
   // The status line on stderr while the run works (only on a terminal; --no-progress hides it).
   const progress = progressWanted() && !flags.bools.has("no-progress") ? new Progress({ stages: Object.fromEntries(ast.pipelines.map((p) => [p.name, p.pipeline.length])) }) : undefined;
-  const held = <A, R>(fn: (a: A) => Promise<R>) => (a: A) => (progress ? progress.hold(() => fn(a)) : fn(a));
+  // Branches of a fan-out can ask at the same time: one question at a time, so one answer can't go to two.
+  let asking: Promise<unknown> = Promise.resolve();
+  const held = <A, R>(fn: (a: A) => Promise<R>) => (a: A): Promise<R> => {
+    const turn = asking.then(() => (progress ? progress.hold(() => fn(a)) : fn(a)));
+    asking = turn.catch(() => {});
+    return turn;
+  };
   const rt = new HaloRuntime({
     recorder: recorder?.record,
     apiKey: last(flags, "api-key"),
