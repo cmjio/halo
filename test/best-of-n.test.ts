@@ -217,6 +217,7 @@ describe("examples/patterns/best-of-n-frames.halo", () => {
 });
 
 describe("halo test with the mocks the examples' headers show", () => {
+  // Each test spawns halo, which can take longer than the default 5s on a busy machine.
   const cli = (...argv: string[]) => {
     const p = Bun.spawnSync(["bun", join(root, "index.ts"), ...argv], { cwd: tmp, env: { ...Bun.env, NO_COLOR: "1", HALO_API_KEY: "" } });
     return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
@@ -233,7 +234,7 @@ describe("halo test with the mocks the examples' headers show", () => {
     expect(r.err).not.toContain("✗");
     expect(r.code).toBe(0);
     expect(r.out).toContain("Ship on Friday, sleep on Friday night.");
-  });
+  }, 30_000);
 
   test("best-of-n-frames.halo", () => {
     const file = mocks("frames.json", {
@@ -245,11 +246,11 @@ describe("halo test with the mocks the examples' headers show", () => {
     const r = cli("test", join(root, "examples/patterns/best-of-n-frames.halo"), "--arg", "brief=Hero for a budgeting app", "--arg", "page=Explorations", "--mocks", file);
     expect(r.code).toBe(0);
     expect(r.out).toContain("12:1");
-  });
+  }, 30_000);
 
   test("without mocks the picker's placeholder isn't JSON, so the run stops there", () => {
     const r = cli("test", join(root, "examples/patterns/best-of-n-writing.halo"), "--arg", "draft=x");
     expect(r.code).toBe(1);
     expect(r.err).toContain("Output is not valid JSON");
-  });
+  }, 30_000);
 });
