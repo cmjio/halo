@@ -363,9 +363,9 @@ What other proposals (cards, guard, learn-policy) and clients may rely on. Names
 | Method and path | Auth | Purpose |
 |---|---|---|
 | `GET /api/runs/<id>/events` | token or ticket | SSE for one run; `after`, `detail`, `types`, `Last-Event-ID` |
-| `GET /api/events` | token or ticket | SSE for every run the caller may see; `after=g<id>`, `types`, `pipeline` |
+| `GET /api/events` | token or ticket | SSE for every run the caller may see; `after=g<id>`, `types`, `pipeline`, `runs` (several runs at `full`, for Studio's one stream) |
 | `GET /api/ws` | token or ticket | WebSocket, subprotocol `halo.v1` |
-| `POST /api/stream-tickets` | token | Mint a ticket: `{runId?, detail?, answer?}` |
+| `POST /api/stream-tickets` | token | Mint a ticket: `{runId?, detail?, answer?}`; rights are an allowlist, `answerUntil` defaults to 24 h |
 | `POST /api/runs/<id>/signal` | token, or a ticket with `answer` in `Halo-Ticket` | Existing; gains `pauseId` (required with a ticket) |
 | `POST /api/runs/<id>/cancel` | token | Cancel a paused run |
 | `GET /api/runs/<id>` | token | Existing; gains `eventSeq` |
@@ -381,7 +381,7 @@ What other proposals (cards, guard, learn-policy) and clients may rely on. Names
   message?: string;                      // the question, as the approval page shows it (forLog'd, masked, max 2000)
   stage: { index: number; label: string };
   request?: { agent: string; target: string; policy: string; args: unknown };   // approval of a tool call; args forLog'd + masked, max 4 KB
-  wallet?: true;                         // answerable only with a token, never a ticket or link
+  wallet?: true;                         // answerable only with a token, never a ticket, link or Slack button
   choices: Array<"approve" | "reject" | "custom">;   // what the approval page offers
   branches?: { kind: "fanout" | "each" | "branch"; arm?: number; count?: number; asking?: number; waiting?: number[]; done?: number[] };
   pauses: number;                        // how many times this run has paused, this one included
@@ -390,13 +390,36 @@ What other proposals (cards, guard, learn-policy) and clients may rely on. Names
 }
 ```
 
-The runtime's `paused` event gains `pauseId`, `message` and `branches`; `Pause` and `meta.paused` gain `request` (built in `ask` from `named`, with `args` through `forLog`), so `GET /api/runs/<id>`, the approval page and the event say the same thing. A pause does not expire; `run.failed` with `reason: "cancelled"` or the next `pause.answered` ends it.
+The runtime's `paused` event gains `pauseId`, `message` and `branches`; `Pause` and `meta.paused` gain `request` (built in `ask` from `named`, with `args` through `forLog`), so `GET /api/runs/<id>`, the approval page and the event say the same thing. The runtime sets no deadline on a pause; `pause.answered` ends it (a person, a cancel with `outcome: "cancelled"`, or cards.md's `onExpire: "reject"` with `via: "expiry"`). `current` is read from the snapshot by the server and masked at `publish`.
 
-**`pause.answered` data**: `{ pauseId, by, via, outcome }` at `summary` (`outcome` from the payload's `approved`: `approved`, `declined`, or `answered` for a yield or listen), plus `answer` at `full`. learn-policy can read approvals and declines from this and `agent.tool`.
+**`pause.answered` data**: `{ pauseId, by, via, outcome }` at `summary` (`outcome` from the payload's `approved`: `approved`, `declined`, or `answered` for a yield or listen; `cancelled` for a cancel), plus `answer` at `full`. `by` and `via` are set by the server from the path that authenticated the answer, never read from the payload. `via` is one of `api`, `stream`, `link`, `slack`, `card`, `expiry`; a consumer must accept values it doesn't know. Emitted by the runtime right after the claim, so it comes before the resumed run's events. learn-policy can read approvals and declines from this and `agent.tool`.
 
 **`policy.violation`** and **`agent.tool`** are where guard's decisions show; a new guard event is a new `RuntimeEvent` variant, which then can't compile until the catalogue maps it.
 
 **Close codes**: 4001 unauthenticated, 4003 not allowed, 4008 slow consumer (reason: last `seq`), 4009 too many streams, 4010 server stopping; 1009 frame too large.
+
+## Consistency with cards, guard and learn-policy
+
+Checked against `design/cards` (`proposals/cards.md`, "Assumed from events.md" E1 to E6), `design/guard` (`proposals/guard.md` section 12) and `design/learn-policy` (`proposals/learn-policy.md` section 9), as of December 2026. "Fixed here" means this document changed; "theirs" means the other proposal should change when the integration pass runs.
+
+| # | Their assumption | This proposal | Resolution |
+|---|---|---|---|
+| E1 | `GET /api/runs/:id/events`, SSE, CloudEvents-style `{id, type, source, time, subject, data}`, `Last-Event-ID` | The same route and envelope. `type` is `com.halolang.<short>` in the envelope and the short name on SSE's `event:` line; `id` is `<runId>/<seq>.<writer>`, and `Last-Event-ID` is `<writer>.<seq>` | Compatible. Theirs: match on the short name from `event:`, not on `type` |
+| E2 | `paused` data has `pauseId`, `waitingFor`, `stage`, and for branch pauses `branch: { index, waiting, of }` | `run.paused` has `pauseId`, `waitingFor`, `stage: {index, label}`, and `branches: { kind, arm?, count?, asking?, waiting?, done? }` | Mismatch in names. This document owns the shape (it mirrors the snapshot's `branches`): theirs maps `branch.index` to `branches.asking`, `of` to `count`. The event is `run.paused`, not `paused` (the runtime's name) |
+| E3 | An event when a pause ends, with `pauseId`, `by`, `via`; answers from `halo resume` too | `pause.answered`, emitted by the runtime after the claim (fixed here: the draft emitted it from the server, after `run.started`). `via` gains `card` and `expiry` (fixed here); `outcome` gains `cancelled` | Compatible. Not covered: `halo resume` in a terminal runs in its own process, which doesn't write the server's `events.db`, so the server sees only that the pause is gone. Theirs keeps its fallback for that case |
+| E3b | Cards' `expires:` with `onExpire: "reject"` answers a pause; `keep` ends the card, not the pause | The draft's contract said "a pause does not expire" | Fixed here: the runtime still sets no deadline; an `onExpire: "reject"` answer is a `pause.answered` with `via: "expiry"`, `outcome: "declined"`, `by: "expiry"` |
+| E4 | A per-user stream across runs, filtered by **who may act**, for the PWA's inbox | `/api/events` filters by **owner** (admins see all) | Mismatch: `cards.approvers` lets bob answer pauses of runs he doesn't own, and he would see none of them. Open decision 1 below |
+| E5 | How a browser authenticates SSE, since `EventSource` can't send `Authorization`; fallback `fetch()` streaming with the device session | Bearer through `identify` (device sessions included, as cards.md's latest version has it) or tickets | Compatible. Fixed here: a device session is capped at `summary` like a ticket; `EventSource` with a ticket needs `stream.ticket` to reconnect |
+| E6 | A WebSocket `answer` `{type, runId, pauseId, payload}` that accepts the card answer envelope and runs `answerCard()`'s checks | `answer {runId, pauseId, answer \| payload}`, checked like `/signal` | Partly. The message shape matches. Fixed here: every answer path (stream `answer`, `/signal` with `Halo-Ticket`) calls cards' `answerableVia(card, channel)` once cards ship, a ticket counting as channel `link` (a bearer, like a link). Accepting a device-signed card proof over the socket is cards' to add; until then cards answer over HTTPS, as they plan |
+| C1 | New types `card.issued`, `card.stale`, `card.answered`, `card.cosigned`, `card.expired`, data without card content | Not in the draft's catalogue, and not `RuntimeEvent`s | Fixed here: reserved in the catalogue, produced through the server's `publish` (masking, allowlist, log). Each `summary` allowlist is cards' to define |
+| C2 | Slack can answer a wallet pause today (cards: read, not run) | The draft said it can't | Fixed here (What exists today, row 10, step 0) |
+| G1 | Guard emits `agent_tool` and `violation` with `runId` = a guard session and `pipeline` = `guard:<config-id>` | The stream is `halo serve`'s; guard runs in `halo guard`, with no runs, owner or `events.db` | Compatible by separation: guard's events never reach serve's stream, its owner filter, or its sinks. Guard may use `toHaloEvent` for its own output, with `source: /guard/<config-id>` and `subject: sessions/<id>`; `halorun` and `haloowner` then mean nothing and are left out |
+| G2 | Two new kinds, `guard_drift` and `guard_approval` | No such types | Fixed here: reserved as `guard.drift` and `guard.approval`. If they become `RuntimeEvent` variants, the exhaustive switch makes the catalogue map them (or list them as not streamed) |
+| G3 | Guard approval answers use `decision: "allow" \| "deny"` and `via: "elicitation" \| "terminal" \| "card" \| "link"` | `pause.answered` uses `outcome: approved \| declined …` and `via: api \| stream \| link \| slack \| card \| expiry` | Different vocabularies for different things (guard approvals aren't run pauses). If guard ever emits `pause.answered`-shaped events, it maps `allow` to `approved` and `deny` to `declined`; `elicitation` and `terminal` join the `via` list then |
+| G4 | "An events bus must not require values beyond what `forLog` returns" | `agent.tool` `args` at `full` only, and through `forLog` already | Compatible |
+| L1 | `agent_tool` gains `effect`, `stage`, `branch`, `scope` | `agent.tool` `summary` had `agent`, `target`, `decision` | Fixed here: the four join `summary` when present (they are names, not values) |
+| L2 | A new `would_refuse` event | Not in the catalogue | Fixed here: `policy.would_refuse`. Open between guard and learn-policy (not this document's to settle): guard records `decision: "observed"` with `would: …`, learn-policy `decision: "would_refuse"`; the stream follows whichever the runtime emits |
+| L3 | learn-policy reads approvals and declines | `pause.answered.outcome` and `agent.tool.decision` | Compatible; learn-policy reads recordings, not the stream, for its evidence |
 
 ## Threat model
 
