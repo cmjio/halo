@@ -138,7 +138,43 @@ const done = await runtime.signal(paused.runId, "approval", "approve");
 | `halo serve` | A signed approval link, Studio, a Slack button, or `POST /api/runs/<id>/signal` (see [Serving pipelines](./production/serving.md#human-approval)) |
 | The library | `onInterrupt`, or `runtime.signal(runId, "approval", answer)` |
 
-**Only a top-level agent stage can pause.** If the call that needs approval is inside `|* { ... }`, `|* each`, a branch arm, or a pipeline called from another pipeline, there is no way to stop there and pick up later. Without an `onInterrupt` handler, the call fails with `APPROVAL_NEEDED`. `halo serve` and `halo mcp` register no handler, so use approvals only on top-level agent stages there.
+### Where a run can pause
+
+A run can pause for an approval when the agent is called by the pipeline that was started:
+
+| The agent is | Pauses? |
+|---|---|
+| A stage: `\|> Clerk.work(...)` | Yes |
+| A branch of `\|* { Clerk.work(...), Other.work(...) }` | Yes. The other branches finish first |
+| The call of `\|* each(x in list) => Clerk.work(...)` | Yes. The other items finish first |
+| A branch arm: `\|? { (cond) => Clerk.work(...), else => ... }` | Yes. Resuming continues the same arm |
+| Inside a pipeline that another pipeline calls (also from a fan-out) | No |
+
+In a fan-out or `each`, a branch that waits doesn't stop the others. When every branch has finished or is waiting, the run pauses. The saved run keeps each finished branch's result, and each waiting branch's conversation. The pause asks about one waiting branch, the lowest-numbered. Answering it continues **only that branch**: finished branches aren't run again, their models aren't asked again, and their tools aren't called again. If other branches are still waiting, the run pauses again for the next one, with a new pause (and a new approval link). When none are left, the stage ends with every branch's result, in order, and the run goes on.
+
+```halo
+pipeline Tidy(task: String) -> Result:
+  task |* { Clerk.work(tools: [Files]), Clerk.review(tools: [Files]) }
+```
+
+```ts
+const paused = await runtime.run("Tidy", { task: "merge the duplicate notes" });
+// Branch 0 waits for approval; branch 1 has finished.
+const next = await runtime.signal(paused.runId, "approval", "approve");
+// next.status is "paused" again if branch 1 also waits, else "completed"
+```
+
+A branch that fails still fails the run, as before, even if another branch waits. If the `|* { }` or `each` changed while the run waited (a different number of branches, or a different list), the resumed run fails with `RESUME_MISMATCH`.
+
+The run still can't pause, and the call fails with `APPROVAL_NEEDED` when nothing can ask at once, for:
+
+- a call inside a **pipeline called from another pipeline**. `halo validate` warns about these: call the agent from the calling pipeline instead;
+- a question a **tool asks itself** (a browser's [wallet](../stdlib/wallet.md)) inside a branch;
+- a fan-out or `each` whose branches each have their own **Docker sandbox** (a `Remote` tool). Those can't be kept while a run waits.
+
+`halo run` in a terminal asks at once, one question at a time, even when several branches ask together. `halo serve`, `halo mcp`, and `halo run` without a terminal pause.
+
+If the process dies after an answer but before the stage ends, picking the run up again (`resumeRuns` in [`halo serve`](./production/serving.md#runs-cut-short), or `runtime.continueRun`) keeps the finished branches. The branch that was answered asks again, and a call it had already made runs again with the same idempotency key, as for a top-level agent.
 
 ## Testing with mocks
 

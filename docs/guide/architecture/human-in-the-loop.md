@@ -19,7 +19,7 @@ pipeline Deploy(commit: String) -> Result:
     |> DeployHook.trigger(commit: commit)
 ```
 
-Only a top-level pipeline can pause. If a pipeline you call reaches `yield` or `listen` with no handler, the run fails. A gate that halts inside a called pipeline stops only that pipeline, and the caller continues with its output.
+Only a top-level pipeline can pause. If a pipeline you call reaches `yield` or `listen` with no handler, the run fails. A gate that halts inside a called pipeline stops only that pipeline, and the caller continues with its output. (An agent's tool call that needs approval can also pause a fan-out branch, an `each` item, or a branch arm of the top-level pipeline: see [Where a run can pause](../agents-with-tools.md#where-a-run-can-pause).)
 
 ## Three ways to answer
 
@@ -91,4 +91,4 @@ While the run waits, a Docker sandbox is saved and stopped, and started from the
 
 ## Approving tool calls
 
-An agent that chooses its own tool calls can be made to ask first, with `ApproveTools(...)` or `ApproveEffects(...)`. Those requests come to the same `onInterrupt` handler (with `channel: "approval"`), or pause the run waiting for `"approval"`. See [Agents with Tools](../agents-with-tools.md#approvals).
+An agent that chooses its own tool calls can be made to ask first, with `ApproveTools(...)` or `ApproveEffects(...)`. Those requests come to the same `onInterrupt` handler (with `channel: "approval"`), or pause the run waiting for `"approval"`. That works for an agent in a fan-out, an `each` or a branch arm too: the other branches finish, and answering continues only the waiting one. See [Agents with Tools](../agents-with-tools.md#approvals).
