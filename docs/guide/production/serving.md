@@ -391,7 +391,7 @@ curl -X POST localhost:8080/api/pipelines/PayWinners/runs \
 
 - **Stop** works on a run this server is running. A run waiting for an answer isn't running: reject it to end it.
 - **Resume** and **rewind** need `@checkpoint` on the pipeline, since they start from the state it saved after each stage. Resume continues the same run after its last finished stage (the stage it failed or was stopped in runs again from its start). Rewind starts a new run from any step. Both use the pipeline as the server loaded it.
-- **The budget** is the lowest `MaxSpend` among the agents (`limit`; `limits` lists them all) plus what has been `added`, against what the run has `spent`. A resumed or rewound run carries its spend over, so a run that ran out needs more added to get anywhere: send `addBudget` with the resume. An extension belongs to that run, is kept through checkpoints, resumes and rewinds, and never changes the file. Studio offers it once a run has spent 80% of its budget.
+- **The budget** is the lowest `MaxSpend` among the agents (`limit`; `limits` lists them all) plus what has been `added`, against what the run has `spent`. A resumed or rewound run carries its spend over, so a run that ran out needs more added to get anywhere: send `addBudget` with the resume. An extension belongs to that run, is kept through checkpoints, resumes and rewinds, and never changes the file. A paused run keeps it for when it is answered; a raise and an answer that arrive together are taken one after the other, so the answer gets the raise and the pause can't be answered twice. Studio offers it once a run has spent 80% of its budget.
 
 ```bash
 curl -X POST localhost:8080/api/runs/$RUN/budget -H 'Content-Type: application/json' -d '{"add": 1}'
