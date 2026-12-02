@@ -40,6 +40,7 @@ import { ListenOpContext } from "./HaloParser.js";
 import { LoopOpContext } from "./HaloParser.js";
 import { LoopConditionContext } from "./HaloParser.js";
 import { BindingContext } from "./HaloParser.js";
+import { ScopeClauseContext } from "./HaloParser.js";
 import { CondArmContext } from "./HaloParser.js";
 import { ElseArmContext } from "./HaloParser.js";
 import { FanoutItemContext } from "./HaloParser.js";
@@ -307,6 +308,12 @@ export class HaloVisitor<Result> extends AbstractParseTreeVisitor<Result> {
      * @return the visitor result
      */
     visitBinding?: (ctx: BindingContext) => Result;
+    /**
+     * Visit a parse tree produced by `HaloParser.scopeClause`.
+     * @param ctx the parse tree
+     * @return the visitor result
+     */
+    visitScopeClause?: (ctx: ScopeClauseContext) => Result;
     /**
      * Visit a parse tree produced by the `condArm`
      * labeled alternative in `HaloParser.branchArm`.

@@ -68,6 +68,17 @@ export interface Migration {
 
 const names = (v: unknown[]) => v.join(", ");
 
+/** Where `within` names something, which it can't since 1.13.0 (a line with strings and comments blanked). */
+const WITHIN_AS_NAME = [
+  /\b(?:agent|tool|store|policy|schema|pipeline)\s+within\b/, // a declaration's name
+  /\bpipeline\s+\w+\s*\([^)]*\bwithin\s*:/, // a pipeline parameter
+  /\beach\s*\(\s*within\s+in\b/, // an each variable
+  /\b(?:requires|equips)\b.*\bwithin\b/, // a policy or tool named within
+  /\buse\b.*\{[^}]*\bwithin\b/, // an imported name
+  // A value: not a method or path (.within), a named argument (within:), an as name, or the keyword after a call.
+  /(?<![.\w])(?<!\bas\s+)(?<!\)\s*)within\b(?!\s*:)/,
+];
+
 // ── 1.9.0: names that did nothing are errors ──
 
 /** The validator's errors since 1.9.0 for a name that, misspelled, used to be a warning and do nothing. */
@@ -687,6 +698,26 @@ export const MIGRATIONS: Migration[] = [
         for (const d of validate(file.ast)) {
           if (d.severity === "warning" && d.message.includes("can stop for a person's approval")) out.push({ file: file.path, line: d.line, message: d.message });
         }
+      }
+      return out;
+    },
+  },
+  {
+    id: "within-reserved",
+    since: "1.13.0",
+    title: "within is a keyword: it can't name an agent, tool, policy, pipeline, parameter or each variable",
+    detail:
+      "`|> Call() within Scope` runs a call inside a scope that can only narrow what it may do (see Scopes in the guide). `within` still works as a method name, a named argument, an `as` name and in context paths, but no longer as the name of a declaration, a pipeline parameter, an each(...) variable or an imported name, so a file that used it that way doesn't parse. Rename it (e.g. to inside). Listed: each line of such a file that uses within outside strings and comments.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        if (!file.ast.errors.length) continue;
+        // Strings and comments blanked out, keeping line breaks, so line numbers stay right.
+        const blank = (m: string) => m.replace(/[^\n]/g, " ");
+        const code = readFileSync(join(project.root, file.path), "utf8").replace(/"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, blank);
+        code.split("\n").forEach((line, i) => {
+          if (WITHIN_AS_NAME.some((re) => re.test(line))) out.push({ file: file.path, line: i + 1, message: `"within" is used as a name here, and is now a keyword: rename it` });
+        });
       }
       return out;
     },

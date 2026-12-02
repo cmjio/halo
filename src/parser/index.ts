@@ -37,6 +37,7 @@ import {
   type UseDeclContext,
   type ValueContext,
   type BindingContext,
+  type ScopeClauseContext,
   EquipsModifierContext,
   RequiresModifierContext,
   SystemModifierContext,
@@ -336,7 +337,7 @@ class Walker {
   private pipelineOp(ctx: PipelineOpContext): PipelineStage {
     const loc = this.loc(ctx);
     if (ctx instanceof PipeOpContext) {
-      return { ...this.call(ctx.callExpr()), bind: bindName(ctx.binding()), loc };
+      return { ...this.call(ctx.callExpr()), ...this.within(ctx.scopeClause()), bind: bindName(ctx.binding()), loc };
     }
     if (ctx instanceof GateOpContext) {
       return { kind: "gate", condition: this.sourceText(ctx.condExpr()), expr: this.orExpr(ctx.condExpr().orExpr()), ...(ctx.getText().endsWith("=>") ? { arrow: true as const } : {}), loc };
@@ -369,7 +370,7 @@ class Walker {
         item: ctx.IDENTIFIER().getText(),
         list: this.callValue(ctx.callValue()),
         options: this.args(ctx.callArgs()),
-        call: this.call(ctx.callExpr()),
+        call: { ...this.call(ctx.callExpr()), ...this.within(ctx.scopeClause()) },
         bind: bindName(ctx.binding()),
         loc,
       };
@@ -419,6 +420,13 @@ class Walker {
       argList,
       loc: this.loc(ctx),
     };
+  }
+
+  /** `within X` after a call: a policy's name, a ref, or a context path. */
+  private within(ctx: ScopeClauseContext | null): { within?: Value } {
+    if (!ctx) return {};
+    const cref = ctx.contextRef();
+    return { within: cref ? this.contextRef(cref) : this.dotted(ctx.dottedId()!) };
   }
 
   private args(ctx: CallArgsContext | null): Arg[] {

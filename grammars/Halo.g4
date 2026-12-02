@@ -14,7 +14,7 @@ name
     : IDENTIFIER
     | 'policy' | 'tool' | 'store' | 'schema' | 'agent' | 'pipeline'
     | 'equips' | 'requires' | 'system' | 'context' | 'yield' | 'listen' | 'loop' | 'as'
-    | 'each' | 'in' | 'else' | 'use' | 'with'
+    | 'each' | 'in' | 'else' | 'use' | 'with' | 'within'
     ;
 
 dottedId: IDENTIFIER ('.' pathPart)*;
@@ -82,12 +82,12 @@ pipeline
     ;
 
 pipelineOp
-    : PIPE callExpr binding?                                     # pipeOp
+    : PIPE callExpr scopeClause? binding?                        # pipeOp
     | GATE '(' condExpr ')' '=>'?                                # gateOp
     | GATE '{' branchArm (',' branchArm)* ','? '}' binding?      # branchOp
     | INTERRUPT 'yield' '(' callArgs? ')' binding?               # interruptOp
     | FANOUT '{' fanoutItem (',' fanoutItem)* ','? '}' binding?  # fanoutOp
-    | FANOUT 'each' '(' IDENTIFIER 'in' callValue (',' callArgs)? ')' '=>' callExpr binding?  # eachOp
+    | FANOUT 'each' '(' IDENTIFIER 'in' callValue (',' callArgs)? ')' '=>' callExpr scopeClause? binding?  # eachOp
     | LISTEN 'listen' '(' callValue ')' binding?                 # listenOp
     | LOOP 'loop' '(' IDENTIFIER ',' loopCondition (',' callArgs)? ')' binding?  # loopOp
     ;
@@ -97,6 +97,10 @@ pipelineOp
 loopCondition: '(' condExpr ')' | STRING | TRIPLE_STRING;
 
 binding: 'as' name;
+
+// `within BillingOnly` (a declared policy) or `within t.scope` / `within context.data.plan.0.scope`
+// (a value from the run): limits the call may only narrow. See proposals/halo-scopes.md.
+scopeClause: 'within' (contextRef | dottedId);
 
 // `|? { (cond) => Call(...), else => Call(...) }`: the first matching arm runs.
 branchArm
