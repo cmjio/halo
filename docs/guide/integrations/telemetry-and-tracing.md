@@ -5,6 +5,7 @@ Every run returns its own record in `result.context`:
 - `meta.calls`: every agent, tool, and shadow call, with model, latency, cost, tokens, attempts, and whether it was mocked
 - `meta.cost` and `meta.tokens`: totals for the run
 - `meta.violations` and `meta.shadows`
+- `meta.remote`: each call to a machine over SSH: the host, the login, the command, its exit code, and a hash of what came back (see [A machine over SSH](../../stdlib/remote.md#what-the-trace-records))
 - `trace`: one hash-chained entry per stage. Check it with `verifyTrace(trace)`.
 
 ## What the trace vouches for
@@ -28,6 +29,7 @@ Pass `onEvent` in `RuntimeConfig` to observe a run as it happens, or iterate `ru
 | `tool` | Each tool call: tool, method, output, latency, mocked |
 | `tool_progress` | A tool call still running said how far it has got: tool, method, progress, total, message (an MCP server's progress reports; see [MCP](mcp.md#long-calls)) |
 | `agent_tool` | A tool call an agent chose: target, args, and whether it was allowed, approved, declined, refused, or failed (see [Agents with Tools](../agents-with-tools.md#events)) |
+| `remote` | A call to a machine over SSH: host, login, command, exit code, output hash (see [What the trace records](../../stdlib/remote.md#what-the-trace-records)) |
 | `retry` | A retry under `@retry` |
 | `correction` | `@correct` asking an agent again |
 | `violation` | A policy failure |
