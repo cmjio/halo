@@ -122,3 +122,130 @@ test("the validator knows the limits and checks their values", () => {
   ]);
   expect(diags(`tool Big : MCP("npx x", max_page: 5)`).join("\n")).toContain('no setting "max_page"; did you mean max_pages?');
 });
+
+describe("a response body that decodes to more than max_response_bytes", () => {
+  const MiB = 1024 * 1024;
+  const target = (url: string) => ({ kind: "http" as const, url, headers: {} });
+  const answer = (id: number, bytes: number) => JSON.stringify({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "A".repeat(bytes) }] } });
+  /** The answer as a gzip body: 100 KB or so on the wire, `bytes` once decoded. */
+  const gzipped = (id: number, bytes: number, type = "application/json", wrap = (s: string) => s) =>
+    new Response(Bun.gzipSync(wrap(answer(id, bytes))), { headers: { "Content-Type": type, "Content-Encoding": "gzip" } });
+  const callTool = (client: McpClient) => client.request("tools/call", { name: "t", arguments: {} });
+
+  test("a gzip bomb is refused, naming the server and max_response_bytes", async () => {
+    const http = fakeHttp((msg) => gzipped(msg.id, 20 * MiB));
+    const client = new McpClient("Big", target(http.url), fetch, 60_000, 60_000, undefined, {}, { maxResponseBytes: MiB });
+    try {
+      const err: any = await callTool(client).then(() => undefined, (e) => e);
+      expect(err?.code).toBe("MCP_LIMIT");
+      expect(err.message).toContain("Big");
+      expect(err.message).toContain("max_response_bytes");
+    } finally {
+      await client.close();
+      http.stop();
+    }
+  });
+
+  test("the default is 16 MiB: 15 MiB passes and 17 MiB doesn't", async () => {
+    const http = fakeHttp((msg) => gzipped(msg.id, Number(msg.params?.arguments?.mib ?? 0) * MiB));
+    const client = new McpClient("Big", target(http.url), fetch);
+    try {
+      const ok = await client.request("tools/call", { name: "t", arguments: { mib: 15 } });
+      expect(ok.content[0].text).toHaveLength(15 * MiB);
+      const err: any = await client.request("tools/call", { name: "t", arguments: { mib: 17 } }).then(() => undefined, (e) => e);
+      expect(err?.code).toBe("MCP_LIMIT");
+    } finally {
+      await client.close();
+      http.stop();
+    }
+  });
+
+  test("an event stream is bounded the same way", async () => {
+    const http = fakeHttp((msg) => gzipped(msg.id, 20 * MiB, "text/event-stream", (json) => `event: message\ndata: ${json}\n\n`));
+    const client = new McpClient("Big", target(http.url), fetch, 60_000, 60_000, undefined, {}, { maxResponseBytes: MiB });
+    try {
+      const err: any = await callTool(client).then(() => undefined, (e) => e);
+      expect(err?.code).toBe("MCP_LIMIT");
+      expect(err.message).toContain("max_response_bytes");
+    } finally {
+      await client.close();
+      http.stop();
+    }
+  });
+
+  test("a body that never ends is cancelled as soon as it is over the limit, not read to the end", async () => {
+    let cancelled = false;
+    const chunk = new Uint8Array(64 * 1024).fill(65);
+    const http = fakeHttp(
+      () =>
+        new Response(
+          new ReadableStream({
+            async pull(c) {
+              await Bun.sleep(1);
+              c.enqueue(chunk);
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    const client = new McpClient("Big", target(http.url), fetch, 3000, 3000, undefined, {}, { maxResponseBytes: MiB });
+    try {
+      const err: any = await callTool(client).then(() => undefined, (e) => e);
+      expect(err?.code).toBe("MCP_LIMIT");
+      // The client lets go of the connection; the server hears of it a moment later.
+      for (let i = 0; i < 100 && !cancelled; i++) await Bun.sleep(20);
+      expect(cancelled).toBe(true);
+    } finally {
+      await client.close();
+      http.stop();
+    }
+  });
+
+  test("an error page is read only as far as the message needs", async () => {
+    let cancelled = false;
+    const chunk = new Uint8Array(64 * 1024).fill(69);
+    const http = fakeHttp(
+      () =>
+        new Response(
+          new ReadableStream({
+            async pull(c) {
+              await Bun.sleep(1);
+              c.enqueue(chunk);
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { status: 500 },
+        ),
+    );
+    const client = new McpClient("Big", target(http.url), fetch, 3000, 3000);
+    try {
+      const err: any = await callTool(client).then(() => undefined, (e) => e);
+      expect(err.message).toContain("answered 500");
+      expect(err.message.length).toBeLessThan(1000);
+      // The client lets go of the connection; the server hears of it a moment later.
+      for (let i = 0; i < 100 && !cancelled; i++) await Bun.sleep(20);
+      expect(cancelled).toBe(true);
+    } finally {
+      await client.close();
+      http.stop();
+    }
+  });
+
+  test("max_response_bytes: on the declaration raises it", async () => {
+    const http = fakeHttp((msg) => (msg.method === "tools/list" ? { tools: [tool(0)] } : gzipped(msg.id, 20 * MiB)));
+    try {
+      const big = (await mcpProvider(call({ 0: http.url, max_response_bytes: 30 * MiB }, "t0"), services)) as string;
+      expect(big).toHaveLength(20 * MiB);
+      const err: any = await mcpProvider(call({ 0: http.url }, "t0"), services).then(() => undefined, (e) => e);
+      expect(err?.code).toBe("MCP_LIMIT");
+    } finally {
+      await closeMcpClients();
+      http.stop();
+    }
+  });
+});

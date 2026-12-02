@@ -129,6 +129,104 @@ function answerServerRequest(msg: JsonRpcMessage): JsonRpcMessage {
   return { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: `Method not supported by Halo: ${msg.method}` } };
 }
 
+// ── Bounded reading ──
+
+const utf8 = new TextDecoder();
+
+function concatBytes(parts: Uint8Array[], size: number): Uint8Array {
+  if (parts.length === 1) return parts[0]!;
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) (out.set(p, at), (at += p.length));
+  return out;
+}
+
+/**
+ * Splits bytes into lines in linear time: only the new bytes are scanned for a newline, and an
+ * unfinished line is kept as pieces and joined once. A line over `maxBytes` (finished or not) throws
+ * `tooLong()`, so a server can't make Halo hold, or re-scan, an endless line.
+ */
+class LineSplitter {
+  private pieces: Uint8Array[] = [];
+  private size = 0;
+
+  constructor(private maxBytes: number, private tooLong: () => Error) {}
+
+  push(chunk: Uint8Array, line: (text: string) => void): void {
+    for (let start = 0; ; ) {
+      const nl = chunk.indexOf(10, start);
+      const end = nl < 0 ? chunk.length : nl;
+      if (this.size + (end - start) > this.maxBytes) throw this.tooLong();
+      if (nl < 0) {
+        // A copy: the chunk's buffer may be reused by the stream.
+        if (end > start) (this.pieces.push(chunk.slice(start)), (this.size += end - start));
+        return;
+      }
+      const bytes = this.pieces.length ? concatBytes([...this.pieces, chunk.subarray(start, nl)], this.size + nl - start) : chunk.subarray(start, nl);
+      this.pieces = [];
+      this.size = 0;
+      line(utf8.decode(bytes));
+      start = nl + 1;
+    }
+  }
+
+  /** The last line, when the stream ended without a newline after it. */
+  finish(line: (text: string) => void): void {
+    if (!this.size) return;
+    const bytes = concatBytes(this.pieces, this.size);
+    this.pieces = [];
+    this.size = 0;
+    line(utf8.decode(bytes));
+  }
+}
+
+/**
+ * A response body's chunks, counted as they arrive (decoded: a gzip bomb is as big as it unpacks to).
+ * Past `max` bytes the stream is cancelled and `tooBig()` thrown, so the rest is never read; the
+ * stream is also let go when the caller stops reading.
+ */
+async function* boundedChunks(body: ReadableStream<Uint8Array>, max: number, tooBig: () => Error): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader();
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      total += value.length;
+      if (total > max) throw tooBig();
+      yield value;
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+}
+
+/** A response body as text, at most `max` bytes decoded. */
+async function boundedText(body: ReadableStream<Uint8Array> | null, max: number, tooBig: () => Error): Promise<string> {
+  const parts: Uint8Array[] = [];
+  if (body) for await (const chunk of boundedChunks(body, max, tooBig)) parts.push(chunk);
+  return new Blob(parts).text();
+}
+
+/** The first `bytes` of a response body as text; the rest is not read (an error page's message needs no more). */
+async function bodyStart(res: Response, bytes: number): Promise<string> {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  try {
+    while (size < bytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      size += value.length;
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+  return utf8.decode(concatBytes(parts, size).subarray(0, bytes));
+}
+
 // ── Command lines ──
 
 /**
@@ -398,22 +496,24 @@ class StdioTransport implements Transport {
 // ── Streamable HTTP ──
 
 /** Parse a text/event-stream body into its `data:` payloads. */
-async function* sseMessages(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  const decoder = new TextDecoder();
-  let buf = "";
+async function* sseMessages(body: AsyncIterable<Uint8Array>, maxBytes: number, tooBig: () => Error): AsyncGenerator<string> {
+  const lines = new LineSplitter(maxBytes, tooBig);
   let data: string[] = [];
+  // yield can't be called from inside the splitter's callback, so a finished event is held until the chunk is done.
+  const events: string[] = [];
+  const onLine = (raw: string) => {
+    const line = raw.replace(/\r$/, "");
+    if (line === "") {
+      if (data.length) events.push(data.join("\n"));
+      data = [];
+    } else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+  };
   for await (const chunk of body) {
-    buf += decoder.decode(chunk, { stream: true });
-    let nl: number;
-    while ((nl = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, nl).replace(/\r$/, "");
-      buf = buf.slice(nl + 1);
-      if (line === "") {
-        if (data.length) yield data.join("\n");
-        data = [];
-      } else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
-    }
+    lines.push(chunk, onLine);
+    for (const event of events.splice(0)) yield event;
   }
+  lines.finish(onLine);
+  for (const event of events.splice(0)) yield event;
   if (data.length) yield data.join("\n");
 }
 
@@ -424,7 +524,10 @@ class HttpTransport implements Transport {
   readonly alive = true;
 
   /** `connection`: the OAuth connection that signs the requests (fetchFn is the broker's), if any. */
-  constructor(private label: string, private url: string, private headers: Record<string, string>, private fetchFn: typeof fetch, private connection?: string) {}
+  constructor(private label: string, private url: string, private headers: Record<string, string>, private fetchFn: typeof fetch, private connection?: string, private maxBytes = DEFAULT_LIMITS.maxResponseBytes) {}
+
+  /** A body that decodes to more than max_response_bytes: its own error, naming the setting. */
+  private tooBig = () => new HaloError(`${this.label}: the MCP server's response is larger than ${this.maxBytes} bytes once decoded, so Halo stopped reading it; raise the limit with max_response_bytes: on the declaration (now max_response_bytes: ${this.maxBytes})`, { code: "MCP_LIMIT" });
 
   private async post(msg: JsonRpcMessage, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...this.headers };
@@ -437,7 +540,7 @@ class HttpTransport implements Transport {
   }
 
   private async fail(res: Response): Promise<never> {
-    const text = (await res.text().catch(() => "")).slice(0, 500);
+    const text = (await bodyStart(res, 4096).catch(() => "")).slice(0, 500);
     // 404 with a session means the server forgot it: the client re-initializes.
     if (res.status === 404 && this.sessionId) {
       this.sessionId = undefined;
@@ -472,7 +575,7 @@ class HttpTransport implements Transport {
       return m.id === msg.id ? m : undefined;
     };
     if (type.includes("text/event-stream") && res.body) {
-      for await (const data of sseMessages(res.body)) {
+      for await (const data of sseMessages(boundedChunks(res.body, this.maxBytes, this.tooBig), this.maxBytes, this.tooBig)) {
         let parsed: JsonRpcMessage | JsonRpcMessage[];
         try {
           parsed = JSON.parse(data);
@@ -481,15 +584,13 @@ class HttpTransport implements Transport {
         }
         for (const m of Array.isArray(parsed) ? parsed : [parsed]) {
           const found = handle(m);
-          if (found) {
-            void res.body.cancel().catch(() => {});
-            return found;
-          }
+          // Returning stops the stream: the rest of the body is let go.
+          if (found) return found;
         }
       }
       throw new HaloError(`${this.label}: MCP server closed the stream without answering ${msg.method}`, { code: "TOOL_FAILED", retryable: true });
     }
-    const text = await res.text();
+    const text = await boundedText(res.body, this.maxBytes, this.tooBig);
     let parsed: JsonRpcMessage | JsonRpcMessage[];
     try {
       parsed = JSON.parse(text);
@@ -581,7 +682,7 @@ export class McpClient {
 
   private open(): Transport {
     const t = this.target;
-    if (t.kind === "http") return new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection);
+    if (t.kind === "http") return new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection, this.limits.maxResponseBytes);
     const transport = new StdioTransport(this.label, t.argv, t.env, t.cwd, this.life.killGraceMs);
     transport.onExit = (e) => {
       // A server that ran a good while before exiting starts the count again.
