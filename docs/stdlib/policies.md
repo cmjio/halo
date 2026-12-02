@@ -155,7 +155,9 @@ A limit that belongs to the tool, whoever calls it, goes on the tool's declarati
 
 In a Halo string, a regular expression's backslash is written `\\`: `"\\.test\\."` is the regex `\.test\.`. `halo validate` reports a pattern that isn't a valid regular expression, an effect that isn't one of the four, and a tool name that isn't declared.
 
-Tool rules don't apply to tool calls the pipeline makes itself (`|> Files.write(...)`) or to `Agent.task(tool: T)`, which runs `T` before the agent sees anything. Those calls are written in the pipeline, so `halo plan` lists them.
+Tool rules don't apply to tool calls the pipeline makes itself (`|> Files.write(...)`) or to `Agent.task(tool: T)`, which runs `T` before the agent sees anything. Those calls are written in the pipeline, so `halo plan` lists them. Inside a [scope](../guide/architecture/scopes.md) (`|> Call() within S`), the scope's `tools` apply to them too.
+
+**As a scope.** A policy named by `within` (`|> Dev.work() within BillingOnly`) narrows one call instead of an agent: its `AllowTools`, `DenyTools`, `AllowEffects`, `AllowFiles`, `AllowHosts`, `AllowSecrets` and `MaxSpend` (a budget counted for that call alone) bind everything the call does. Any other rule is an error there. See [Scopes](../guide/architecture/scopes.md).
 
 ## Not enforced
 

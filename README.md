@@ -98,6 +98,7 @@ halo test pipelines/fix.halo -p FixIssue --arg number=42 --mocks samples/mocks.j
 | `\|<> loop(Agent, (cond), max: 3)` | While the condition holds, go back to the agent's stage (e.g. until tests pass) |
 | `\|! yield(msg: "...")` | Ask a human |
 | `~> listen(Slack.Reaction)` | Wait for an external event |
+| `\|> Call() within Scope` | Run a call inside a [scope](docs/guide/architecture/scopes.md): limits (files, hosts, secrets, tools, budget, isolation) that can only narrow what the code allows |
 
 Directives: `@retry(3, 2s)`, `@timeout(5m)`, `@checkpoint` (snapshot every step, for `halo history` and `halo rewind`), `@thread(user_id)` (keep state between runs, per user), `@shadow(Primary)` (runs this agent alongside `Primary` and records its output), `@correct(2)` (when a policy rejects an answer, tells the agent why and asks again), `@expect("output.labels.length <= 3")` (hard checks on the output, for `halo test`, `halo compare` and `halo evolve`).
 
@@ -252,6 +253,7 @@ Checked on every prompt (input) and answer (output) of agents that `requires` th
 - `Validate("amount", "<=", "context.data.coverage.max_payout")`: compare an output field with a context value
 - `LogViolation()`
 - Tool rules, for tool calls an agent chooses: `AllowTools("Files.*")`, `DenyTools("Files.delete")`, `AllowEffects(read)`, `ApproveTools(...)` / `ApproveEffects(write, external)` (a person approves first), `DenyArgs("Shell.run", "command", "^(?!bun test)")`
+- Scopes, for one call: `|* each(t in plan) => Task(task: t.task) within t.scope` gives each task a fresh sandbox narrowed to its own files, hosts and secrets, and a budget of its own. A scope that asks for more than the code allows is refused ([Scopes](docs/guide/architecture/scopes.md))
 
 `Tone`, `Anonymize` and `MaxDensity` need a model to judge them and are **not enforced yet**; `validate` warns wherever they're used. Anything else a policy can't check (an unknown rule like `maxspend`, a category it can't detect, `Require(Approver)`) is an error, with the name you probably meant, so a misspelled rule never runs as no rule at all.
 
