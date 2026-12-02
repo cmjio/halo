@@ -84,6 +84,8 @@ export function loadKey(alg: KeyAlg, raw: string, where: string): LoadedKey {
   const bad = (why: string) => new HaloError(`${where}: ${why}`, { code: "KEY_INVALID" });
   const value = raw.replace(/\r?\n$/, "");
   if (alg === "HS256") {
+    // A PEM used as an HMAC secret is the classic confusion (a public key that verifies as HS256).
+    if (value.includes("-----BEGIN")) throw bad("this is a PEM key, not an HS256 secret; declare the key's own alg");
     const secret = Buffer.from(value, "utf8");
     if (secret.length < HMAC_MIN_BYTES) {
       secret.fill(0);
@@ -257,6 +259,10 @@ const ARGS: Record<string, readonly string[]> = { sign: ["data", "encoding"], ve
 const mentionsEnv = (v: Value): boolean =>
   (v.kind === "ref" && v.path[0] === "Env") || (v.kind === "string" && /^Env\.\w+$/.test(v.value)) || (v.kind === "list" && v.items.some(mentionsEnv));
 
+/** A setting as written: a literal, or `{ kind }` for anything else (which keyDeclProblems refuses). */
+const written = (v: Value | undefined): unknown =>
+  v === undefined ? undefined : v.kind === "string" || v.kind === "bool" || v.kind === "number" ? v.value : v.kind === "null" ? null : { kind: v.kind };
+
 /** What a result is checked for before it leaves: the key as its source held it. */
 function holdsKey(result: unknown, raw: string | undefined): boolean {
   const v = raw?.trim();
@@ -285,7 +291,8 @@ export const keyProvider: ToolProvider = async (call, services) => {
   if (call.tool.argList.some((a) => !a.name || mentionsEnv(a.value))) {
     throw new HaloError(`Tool "${name}" (Key) takes named settings that say where its key is (source:, alg:, item:, op:), never the key itself or Env.X`, { code: "TOOL_CONFIG" });
   }
-  const decl = keyDecl(name, (k) => call.config(k));
+  // Read as written, never resolved: nothing from the run (a {{placeholder}}, a name) chooses the key.
+  const decl = keyDecl(name, (k) => written(call.tool.argList.find((a) => a.name === k)?.value));
   const allowed = ARGS[call.method];
   if (!allowed) throw new HaloError(`${name} (Key) has sign, verify and public_key. Its key is never returned`, { code: "TOOL_METHOD" });
   if (services.serving && !decl.serve && decl.source !== "mock") {

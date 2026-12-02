@@ -262,8 +262,9 @@ export interface SourceRead {
 export async function keychainRead(service: string, account: string, r: SourceRead): Promise<string | undefined> {
   if (backends.keychain) return backends.keychain(account, { reveal: true, service });
   if (process.platform !== "darwin") throw new HaloError(`${r.owner}: source "keychain" is the macOS Keychain; on this system use "1password" or "env"`, { code: "TOOL_CONFIG" });
-  // -w prints the value.
-  const p = await runQuiet(["security", "find-generic-password", "-s", service, "-a", account, "-w"], toolEnv({}), r.signal);
+  // -w prints the value. Found on the PATH it's started with (toolEnv's), not the one Bun read at startup.
+  const security = Bun.which("security", { PATH: process.env.PATH ?? "" }) ?? "/usr/bin/security";
+  const p = await runQuiet([security, "find-generic-password", "-s", service, "-a", account, "-w"], toolEnv({}), r.signal);
   if (p.code === 44) return undefined;
   if (p.code !== 0) throw new HaloError(`${r.what}: the Keychain refused (${p.err.trim() || `exit ${p.code}`}); was the macOS prompt denied?`, { code: r.denied });
   return p.out.replace(/\n$/, "");
@@ -282,8 +283,10 @@ export async function keychainHas(service: string, account: string): Promise<boo
  */
 export async function onePasswordRead(path: string, r: SourceRead & { environ?: Record<string, string | undefined> }): Promise<string | undefined> {
   if (backends.onePassword) return backends.onePassword(path);
-  if (!Bun.which("op")) throw new HaloError(`${r.owner}: source "1password" needs the 1Password CLI (op) on PATH`, { code: "TOOL_CONFIG" });
-  const p = await runQuiet(["op", "read", "--no-newline", path], toolEnv(r.environ ?? process.env, (n) => n.startsWith("OP_")), r.signal);
+  // Found on the PATH op is started with (toolEnv's), not the one Bun read at startup.
+  const op = Bun.which("op", { PATH: process.env.PATH ?? "" });
+  if (!op) throw new HaloError(`${r.owner}: source "1password" needs the 1Password CLI (op) on PATH`, { code: "TOOL_CONFIG" });
+  const p = await runQuiet([op, "read", "--no-newline", path], toolEnv(r.environ ?? process.env, (n) => n.startsWith("OP_")), r.signal);
   if (p.code !== 0) {
     if (/isn't an item|could not find|not found/i.test(p.err)) return undefined;
     throw new HaloError(`${r.what}: 1Password refused (${p.err.trim().split("\n")[0] || `exit ${p.code}`})`, { code: r.denied });

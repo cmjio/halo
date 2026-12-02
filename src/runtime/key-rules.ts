@@ -45,6 +45,13 @@ const OP_REF = /^op:\/\/[^/\s]+\/[^/]+\/[^/][^\u0000-\u001f\u007f]*$/;
 /** What's wrong with a Key's settings, as written (`get` returns a literal, or `{ kind }` for anything else). */
 export function keyDeclProblems(get: (key: string) => unknown): string[] {
   const out: string[] = [];
+  // Where the key is must be fixed when the program is written: a {{placeholder}} would let a run's input choose the key.
+  for (const k of KEY_SETTINGS) {
+    const v = get(k);
+    if (typeof v === "string" && v.includes("{{")) out.push(`${k}: is written out; a {{placeholder}} would let a run's input choose the key`);
+    else if (v !== undefined && typeof v === "object" && v !== null) out.push(`${k}: is written out as a ${k === "serve" ? "true or false" : "quoted string"}, not a name or a value from the run`);
+  }
+  if (out.length) return out;
   const source = get("source");
   const alg = get("alg");
   if (source === undefined) out.push(`source: is required: ${KEY_SOURCES.map((s) => `"${s}"`).join(", ")}`);
