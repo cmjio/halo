@@ -259,7 +259,7 @@ Runs started over `/mcp` appear in Studio and the API like any other run.
 
 If the client cancels a call (or, over HTTP, drops the request), Halo aborts the run. A request id belongs to the caller that sent it: the API token, or under `halo serve --package` each consumer key. So a `notifications/cancelled` stops only that caller's own call with that id, never another client's.
 
-Neither `halo mcp` nor `/mcp` asks anyone at `|! yield`, `~> listen`, or a tool call that needs approval: the run pauses. A tool call that needs approval inside a fan-out, `each`, branch, or called pipeline fails with `APPROVAL_NEEDED` (see [Approvals](../agents-with-tools.md#approvals)).
+Neither `halo mcp` nor `/mcp` asks anyone at `|! yield`, `~> listen`, or a tool call that needs approval: the run pauses. That includes an agent in a fan-out, an `each` or a branch arm of the pipeline called: the other branches finish, and answering continues only the waiting one. A tool call that needs approval inside a pipeline called from another pipeline fails with `APPROVAL_NEEDED` (see [Where a run can pause](../agents-with-tools.md#where-a-run-can-pause)).
 
 ## From TypeScript
 
