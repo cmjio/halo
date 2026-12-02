@@ -28,6 +28,9 @@ import { argRules } from "../runtime/tool-rules.js";
 import { AdapterRegistry } from "../runtime/adapter.js";
 import { priceOf, type Prices } from "../runtime/prices.js";
 import { hasLegacyTrust } from "../registry/trust.js";
+import { scopePath } from "../parser/builtins.js";
+import { copiedIn, projectFiles } from "../runtime/providers/sandbox-kit.js";
+import { sandboxChoice, sandboxLimits } from "../runtime/sandbox-agents.js";
 
 export interface ProjectFile {
   /** Relative to the project, with forward slashes. */
@@ -755,6 +758,42 @@ export const MIGRATIONS: Migration[] = [
           // In code or in a {{...}} in a string; a method named by or via isn't one.
           const m = /\.(by|via)\b(?!\s*\()/.exec(line.replace(/\/\/.*$/, ""));
           if (m) out.push({ file: file.path, line: i + 1, message: `reads .${m[1]}: an answer's ${m[1]} is now set by halo serve, not by whoever sent it` });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    id: "remote-from-symlinks",
+    since: "1.13.0",
+    title: "A sandbox's from: copy leaves behind symlinks that lead out of it or to a file it doesn't copy in",
+    detail:
+      "from: copied a symlink as the file it points to, wherever that was: a file outside the from: folder or outside the project, a credential file (.npmrc, .env...), .git/config or a file git ignores. Now a symlink, or a path through a symlinked folder, is copied (as the file it leads to) only when that file is copied in anyway: inside from:, listed by git (or the folder walk), inside files:, and not a credential file files: leaves out. Others are left out, and info() lists them as skipped. Without git, symlinks to such files are now copied, where before every symlink was left out. Copy the file itself into the project if the sandbox needs it. Listed: each symlink a sandbox's from: will now leave behind.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const policies = new Map(file.ast.policies.map((p) => [p.name, p]));
+        const copies: { name: string; line?: number; root?: string; from: string; files?: string[] }[] = [];
+        const text = (v: { kind: string; value?: unknown } | undefined) => (v?.kind === "string" && typeof v.value === "string" ? v.value : undefined);
+        for (const tool of file.ast.tools) {
+          if (tool.provider !== "Remote") continue;
+          const arg = (n: string) => tool.argList.find((a) => a.name === n)?.value;
+          const from = text(arg("from"));
+          if (from === undefined) continue;
+          const files = arg("files");
+          const list = files?.kind === "list" ? files.items.map(text).filter((x): x is string => x !== undefined) : text(files) !== undefined ? [text(files)!] : undefined;
+          copies.push({ name: tool.name, line: tool.loc?.line, root: text(arg("root")), from, files: list?.map((f) => scopePath(f) ?? f) });
+        }
+        for (const agent of file.ast.agents) {
+          const choice = sandboxChoice(agent);
+          const limits = sandboxLimits(agent, policies);
+          if (choice.kind === "service" && limits.files) copies.push({ name: choice.tool, line: agent.loc?.line, from: ".", files: limits.files });
+        }
+        for (const c of copies) {
+          const dir = resolve(project.root, c.root ?? ".", c.from);
+          if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
+          const { skipped } = projectFiles(dir, (p) => copiedIn(p, c.files));
+          for (const link of skipped) out.push({ file: file.path, line: c.line, message: `${c.name}: from: "${c.from}" now leaves out ${link}, a symlink that leads out of it or to a file it doesn't copy in` });
         }
       }
       return out;

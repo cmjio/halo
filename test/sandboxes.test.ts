@@ -5,7 +5,7 @@
  */
 
 import { test, expect, describe, beforeAll, afterAll, afterEach } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "../src/parser/index";
@@ -16,6 +16,7 @@ import { chooseSandbox, closeRemoteSessions, dockerRunArgs, mask, pickVmRuntime,
 import { compareTrees, credentialFile, hostAllowed, parseHashes, privateAddress, tarball, tlsServerName } from "../src/runtime/providers/sandbox-kit";
 import { HOST_PATTERN, RESERVED_SECRET } from "../src/parser/builtins";
 import type { ToolCall, ToolServices } from "../src/runtime/tools";
+import { loadProject, MIGRATIONS } from "../src/migrate/index";
 
 let tmp: string;
 let docker: string;
@@ -463,6 +464,61 @@ describe("Red team: what a hostile sandbox can't get out", () => {
     // files: can still hand one over by naming it exactly.
     const named = remote(makeCall("run", { command: "ls -A" }, { 0: "docker", docker, from: "repo", root, files: [".env", "app.py"] }, "rt4"), services()) as Promise<any>;
     expect((await named).stdout.split("\n").sort()).toEqual([".env", "app.py"]);
+  });
+
+  test("the project copy doesn't follow a symlink out of from:, to a credential file, or to anything it leaves behind", async () => {
+    const root = join(tmp, "rt-links");
+    const repo = join(root, "repo");
+    mkdirSync(join(repo, "src"), { recursive: true });
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(root, "beside.txt"), "canary-beside\n"); // in root:, outside from:
+    const away = mkdtempSync(join(tmpdir(), "halo-away-"));
+    writeFileSync(join(away, "token"), "canary-away\n"); // outside root: altogether
+    writeFileSync(join(repo, ".npmrc"), "//r/:_authToken=canary-npm\n");
+    writeFileSync(join(repo, "src/app.ts"), "app\n");
+    writeFileSync(join(repo, "docs/guide.md"), "guide\n");
+    writeFileSync(join(repo, ".gitignore"), "ignored.txt\n");
+    writeFileSync(join(repo, "ignored.txt"), "canary-ignored\n");
+    const links: Record<string, string> = {
+      "src/settings": "../.npmrc", // a credential file, through ..
+      "src/beside": "../../beside.txt", // out of from:, through ..
+      "src/away": join(away, "token"), // absolute, out of root:
+      "src/gitconfig": "../.git/config", // inside, but never copied itself
+      "src/ignored": "../ignored.txt", // inside, but git ignores it
+      "src/guide": "../docs/guide.md", // inside, outside files: below
+      "src/same": "app.ts", // inside, and copied anyway: fine
+    };
+    for (const [at, to] of Object.entries(links)) symlinkSync(to, join(repo, at));
+    const git = (...args: string[]) => Bun.spawnSync(["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", ...args], { stdout: "ignore", stderr: "ignore" });
+    git("init", "-q");
+    git("add", ".gitignore", "src/app.ts", "docs/guide.md", "src/settings", "src/beside", "src/gitconfig", "src/ignored", "src/same");
+    git("commit", "-qm", "x");
+    // src/away and .npmrc stay untracked (but not ignored).
+    const SHOW = "find . -type f -o -type l | LC_ALL=C sort; cat src/* 2>/dev/null; true";
+    const call = (method: string, named: Record<string, unknown>, decl: Record<string, unknown>, run: string) => remote(makeCall(method, named, { 0: "docker", docker, root, ...decl }, run), services()) as Promise<any>;
+
+    const all = await call("run", { command: SHOW }, { from: "repo" }, "ln1");
+    expect(all.stdout).toBe("./.gitignore\n./docs/guide.md\n./src/app.ts\n./src/guide\n./src/same\napp\nguide\napp");
+    expect((await call("info", {}, { from: "repo" }, "ln1")).skipped).toEqual(["src/away", "src/beside", "src/gitconfig", "src/ignored", "src/settings"]);
+    // With files:, a link must lead to a file files: copies in.
+    const some = await call("run", { command: SHOW }, { from: "repo", files: ["src"] }, "ln2");
+    expect(some.stdout).toBe("./src/app.ts\n./src/same\napp\napp");
+    // A link files: names exactly still can't lead to a credential file files: doesn't name.
+    expect((await call("run", { command: SHOW }, { from: "repo", files: ["src/settings", "src/app.ts"] }, "ln3")).stdout).toBe("./src/app.ts\napp");
+
+    // Not a repository: the same rules on the folder walk.
+    rmSync(join(repo, ".git"), { recursive: true, force: true });
+    symlinkSync("../.git-gone", join(repo, "src/dangling"));
+    const walked = await call("run", { command: SHOW }, { from: "repo" }, "ln4");
+    expect(walked.stdout).toBe("./.gitignore\n./docs/guide.md\n./ignored.txt\n./src/app.ts\n./src/guide\n./src/ignored\n./src/same\napp\nguide\ncanary-ignored\napp");
+    expect((await call("info", {}, { from: "repo" }, "ln4")).skipped).toEqual(["src/away", "src/beside", "src/dangling", "src/gitconfig", "src/settings"]);
+    for (const out of [all.stdout, some.stdout, walked.stdout]) expect(out).not.toMatch(/canary-(npm|beside|away)|\[core\]/);
+
+    // halo migrate lists the links a project's sandboxes now leave behind.
+    writeFileSync(join(root, "box.halo"), `tool Box : Remote("docker", from: "repo", files: ["src"])\ntool Plain : Remote("docker")\n`);
+    const found = MIGRATIONS.find((m) => m.id === "remote-from-symlinks")!.find(loadProject(root));
+    expect(found.map((f) => [f.file, f.line, f.message.replace(/,.*/, "")])).toEqual(["src/away", "src/beside", "src/dangling", "src/gitconfig", "src/guide", "src/ignored", "src/settings"].map((l) => ["box.halo", 1, `Box: from: "repo" now leaves out ${l}`]));
+    rmSync(away, { recursive: true, force: true });
   });
 
   test("secrets: and hosts: refuse values that aren't names", async () => {
