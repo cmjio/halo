@@ -24,7 +24,7 @@ import { checkLinked, entryPipelines, isPrivate } from "../linker/index.js";
 import { linkFile } from "../linker/node.js";
 import type { ParseResult, PipelineDeclaration } from "../parser/types.js";
 import { AdapterRegistry } from "../runtime/adapter.js";
-import { FileRunStore, HaloRuntime, SignalError, type RunResult, type RuntimeConfig, type RuntimeEvent } from "../runtime/runtime.js";
+import { FileRunStore, HaloRuntime, SignalError, type RunResult, type RunSnapshot, type RuntimeConfig, type RuntimeEvent } from "../runtime/runtime.js";
 import { readSnapshot } from "../runtime/snapshots.js";
 import { readSteps, stepsPathFor } from "../runtime/history.js";
 import { mailFromRaw } from "../runtime/mail/provider.js";
@@ -943,6 +943,14 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     }
   };
 
+  /** For a run paused because a branch's agent waits for approval: which branch the pause asks about. */
+  const branchAsking = (snap: RunSnapshot): { kind: "fanout" | "each"; index: number; of: number; waiting: number[] } | { kind: "branch"; arm: number } | undefined => {
+    const b = snap.waitingFor !== undefined && snap.branches?.stage === snap.nextStage ? snap.branches : undefined;
+    if (!b) return undefined;
+    if (b.kind === "branch") return { kind: "branch", arm: b.arm };
+    return { kind: b.kind, index: b.asking, of: b.count, waiting: Object.keys(b.waiting).map(Number).sort((x, y) => x - y) };
+  };
+
   let baseUrl = "";
   const linkFor = (runId: string, pauseId: string) => `${(options.publicUrl ?? baseUrl).replace(/\/+$/, "")}/approve/${runId}?sig=${sign(runId, pauseId)}`;
   const approvalUrl = async (runId: string) => {
@@ -1852,8 +1860,17 @@ ${files}
         if (run && req.method === "GET") {
           const runId = run[1]!;
           const snap = await runStore.load(runId);
+          const branch = snap ? branchAsking(snap) : undefined;
           const paused = snap?.waitingFor
-            ? { waitingFor: snap.waitingFor, message: snap.meta.paused?.message, stage: snap.nextStage, approveUrl: await approvalUrl(runId), ...(waitingConnection(snap) ? { connection: waitingConnection(snap), connectUrl: await connectUrl(runId, caller) } : {}) }
+            ? {
+                waitingFor: snap.waitingFor,
+                message: snap.meta.paused?.message,
+                stage: snap.nextStage,
+                ...(snap.meta.paused?.id ? { pauseId: snap.meta.paused.id } : {}),
+                ...(branch ? { branch } : {}),
+                approveUrl: await approvalUrl(runId),
+                ...(waitingConnection(snap) ? { connection: waitingConnection(snap), connectUrl: await connectUrl(runId, caller) } : {}),
+              }
             : undefined;
           const events = telemetry.run(runId);
           const pipeline = events.find((r) => r.type === "stream_start")?.stage as string | undefined;
@@ -1945,9 +1962,19 @@ ${files}
 
         const signal = path.match(/^\/api\/runs\/([\w-]+)\/signal$/);
         if (signal && req.method === "POST") {
-          const body = ((await readJson(req)) ?? {}) as { event?: string; payload?: unknown; answer?: string; wait?: boolean };
+          const body = ((await readJson(req)) ?? {}) as { event?: string; payload?: unknown; answer?: string; wait?: boolean; pauseId?: unknown };
+          if (body.pauseId !== undefined && typeof body.pauseId !== "string") throw new ServeError("pauseId must be the string GET /api/runs/<id> gives as paused.pauseId");
+          // Branches waiting in a fan-out or each are asked one at a time, each with a new pause: an
+          // answer without the pause it is for could land on whichever branch is asking by then.
+          if (body.pauseId === undefined) {
+            const snap = await runStore.load(signal[1]!);
+            const branch = snap?.waitingFor === "approval" ? branchAsking(snap) : undefined;
+            if (branch && branch.kind !== "branch") {
+              return json({ error: "Branches of this run's stage wait for approval one at a time: send the pauseId of the one you are answering (GET /api/runs/<id> gives it as paused.pauseId)" }, 409);
+            }
+          }
           const payload = body.payload !== undefined ? body.payload : body.answer !== undefined ? answerToEvent(body.answer) : APPROVED;
-          const outcome = await resume(signal[1]!, payload, body.event);
+          const outcome = await resume(signal[1]!, payload, body.event, body.pauseId);
           if (!("work" in outcome)) return json({ error: outcome.error }, outcome.status);
           if (!body.wait) return json({ runId: signal[1], status: "running" }, 202);
           const result = await outcome.work;

@@ -242,7 +242,7 @@ function ConnectBanner({ runId, paused, onAnswered }: { runId: string; paused: N
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/runs/${runId}/signal`, { method: "POST", body: JSON.stringify({}) });
+      await api(`/api/runs/${runId}/signal`, { method: "POST", body: JSON.stringify({ pauseId: paused.pauseId }) });
       onAnswered();
     } catch (e) {
       setError(message(e));
@@ -288,7 +288,7 @@ function WaitingBanner({ runId, paused, onAnswered }: { runId: string; paused: N
     setBusy(answer);
     setError(null);
     try {
-      await api(`/api/runs/${runId}/signal`, { method: "POST", body: JSON.stringify({ answer }) });
+      await api(`/api/runs/${runId}/signal`, { method: "POST", body: JSON.stringify({ answer, pauseId: paused.pauseId }) });
       onAnswered();
     } catch (e) {
       setError(message(e));
