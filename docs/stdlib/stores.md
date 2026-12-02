@@ -1,6 +1,6 @@
 # Stores
 
-`store` is another way to write `tool` that reads better for things that hold data. Two built-in providers keep state across runs, and both are local files. When an agent `equips` one, the agent also gets context from it automatically.
+`store` is another way to write `tool` that reads better for things that hold data. Three built-in providers keep state across runs, and all are local files (`VectorStore` can also use Postgres). When an agent `equips` one, the agent also gets context from it automatically.
 
 ## `VectorStore`
 
@@ -24,7 +24,8 @@ pipeline Ask(question: String) -> Result:
 
 | Method | Arguments | Returns |
 |---|---|---|
-| `log` / `insert` / `add` / `upsert` / `save` / `store` | `content:` (or the input), `tags:`, any other named args as metadata | the saved entry: `{ stored, namespace, id, content, tags, metadata, createdAt }` |
+| `log` / `insert` / `add` / `save` / `store` | `content:` (or the input), `tags:`, any other named args as metadata | the saved entry: `{ stored, namespace, id, content, tags, metadata, createdAt }` |
+| `upsert` | as `log`, plus `key:` | with a `key:`, replaces the entry that has that key in the namespace (and says how many it `replaced`); without one it adds, like `log`. On Postgres (`url:`) `key:` isn't supported yet and it adds |
 | `search` / `query` / `find` / `recall` / `similar` | `query:` (or the input), `limit` (5), `min_score` (0), `tags:` (must have all), `exclude_tags:` (must have none), `order:` (`"score"`, or `"recent"` for newest first) | a list of `{ id, content, tags, metadata, createdAt, score }` |
 | `delete` / `forget` | `id:` or `tags:` | `{ deleted }` |
 | `count` | — | a number |
@@ -32,6 +33,16 @@ pipeline Ask(question: String) -> Result:
 `namespace:` keeps stores in the same file apart. It defaults to the store's name.
 
 **When equipped:** every call to the agent first searches the store with the call's input and adds up to 3 matches (score ≥ 0.1) to the prompt as "Relevant context". In `Ask` above, `Helper.answer()` gets that context without an explicit search. An agent call with `tool: Notes` searches the store with its arguments instead.
+
+## `Index`
+
+For documents rather than notes: text is cut into passages with their positions in the source, kept with a BM25 index and vectors, and searched by keyword, by meaning, or both fused. See [Retrieval](./retrieval.md). It is a separate store with its own file (`.halo/index.sqlite`); `VectorStore` stays as it was.
+
+```halo
+store Handbook : Index(chunk: "headings", size: 800)
+```
+
+An agent that `equips` an `Index` gets no automatic context yet: call `search` in a pipeline and pass the passages on, as in the [example](https://github.com/cmjio/halo/blob/main/examples/patterns/hybrid-retrieval.halo).
 
 ## `File`
 

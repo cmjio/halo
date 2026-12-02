@@ -38,6 +38,7 @@ Field types:
 | `Document` | a document: PDF, Word, PowerPoint, Excel, email, CSV, Markdown, HTML, JSON or text |
 | `Audio` | a recording: MP3, WAV, M4A, AAC, Ogg, FLAC, WebM |
 | `Video` | a video: MP4, MOV, WebM, or a YouTube link |
+| `Passage` | a piece of a document with where it came from, as retrieval steps return it: an object with `id` and `text`, and optionally `source`, `doc`, `span`, `heading`, `score`, `scores`, `tags`, `metadata` (see [Retrieval](/stdlib/retrieval)) |
 | another schema's name | an object matching that schema |
 
 Every field is required. Extra fields are allowed.

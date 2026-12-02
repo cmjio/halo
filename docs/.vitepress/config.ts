@@ -108,6 +108,7 @@ export default defineConfig({
           { text: 'Policies', link: '/stdlib/policies' },
           { text: 'Stores', link: '/stdlib/stores' },
           { text: 'Embeddings', link: '/stdlib/embeddings' },
+          { text: 'Retrieval', link: '/stdlib/retrieval' },
         ]
       },
       {
