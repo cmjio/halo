@@ -16,6 +16,7 @@ import { chromeProvider } from "./providers/chrome.js";
 import { vaultProvider, type WalletItem, type WalletLimits } from "./wallet.js";
 import { keyProvider } from "./keys.js";
 import { authFetch, type OAuthConnection, type ToolAuth } from "./oauth.js";
+import type { McpLockEntry } from "./mcp-effects.js";
 
 export interface ToolCall {
   tool: ToolDeclaration;
@@ -166,6 +167,10 @@ export interface ToolServices {
   progress?(p: { progress: number; total?: number; message?: string }): void;
   /** OAuth: the connection a tool's `auth:` names, and the broker that signs its requests (see oauth.ts). */
   oauth?: ToolAuth;
+  /** halo.lock's pinned tool definitions for an MCP declaration (`halo mcp lock`), if it has an entry. */
+  mcpLock?(tool: ToolDeclaration): McpLockEntry | undefined;
+  /** Record a violation of a tool's own rule for the run (an MCP tool that drifted, under drift: "warn"). */
+  violation?(v: { policy: string; rule: string; message: string }): void;
 }
 
 export type ToolProvider = (call: ToolCall, services: ToolServices) => Promise<unknown>;

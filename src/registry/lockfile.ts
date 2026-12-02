@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCK_FILE, PACKAGES_DIR, type LockfileV2 } from "./contract.js";
 import type { Lockfile } from "./packages.js";
+import { keptLockSections } from "../runtime/mcp-lock.js";
 
 /** The old in-project trust file: ignored, kept only so callers can name it. */
 export const TRUST_FILE = ".halo/trust.json";
@@ -42,7 +43,8 @@ export function writeLockV2(root: string, lock: LockfileV2) {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, p]) => [name, { ...p, dependencies: Object.fromEntries(Object.entries(p.dependencies).sort(([a], [b]) => a.localeCompare(b))) }]),
   );
-  writeFileSync(join(root, LOCK_FILE), JSON.stringify({ lockfileVersion: 2, packages }, null, 2) + "\n");
+  // The pinned MCP tool definitions (halo mcp lock) live in the same file.
+  writeFileSync(join(root, LOCK_FILE), JSON.stringify({ lockfileVersion: 2, packages, ...keptLockSections(root) }, null, 2) + "\n");
 }
 
 /** Where an installed package lives: .halo/packages/@scope/name (or .halo/packages/<name> for a v1 bare name). */

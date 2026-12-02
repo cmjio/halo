@@ -25,6 +25,9 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 import { HaloError, TimeoutError } from "./errors.js";
 import { inlineFiles } from "./media.js";
 import { bearerChallenge, connectionId } from "./mcp-auth.js";
+import { annotationEffect, declaredEffects, MCP_DRIFT, mcpEffect, type McpDrift } from "./mcp-effects.js";
+import { compareTools, type McpToolDefinition } from "./mcp-lock.js";
+import { bareName } from "../linker/names.js";
 import { AuthRequired, authName, defaultBroker, type OAuthConnection, type TokenBroker } from "./oauth.js";
 import type { ToolDeclaration } from "../parser/types.js";
 import pkg from "../../package.json" with { type: "json" };
@@ -37,6 +40,30 @@ export const MCP_SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 const DEFAULT_TIMEOUT_MS = 60_000;
 /** The most a tools/call that keeps reporting progress may take, unless the declaration sets max_ms:. */
 const DEFAULT_MAX_MS = 15 * 60_000;
+/** How long a closing server's group has between SIGTERM and SIGKILL, unless the declaration sets kill_grace_ms:. */
+const DEFAULT_KILL_GRACE_MS = 2_000;
+/** How long a stdio server may sit unused under `halo serve` or `halo mcp` before it is stopped, unless the declaration sets idle_ms:. */
+const SERVING_IDLE_MS = 10 * 60_000;
+
+/** How a client starts, stops and restarts its server. */
+export interface McpLifetime {
+  /** How long initialize may take (start_ms:; the default is timeout_ms). */
+  startMs: number;
+  /** Stop a stdio server after this long without requests; 0 never does (idle_ms:). */
+  idleMs: number;
+  /** Between SIGTERM and SIGKILL when closing (kill_grace_ms:). */
+  killGraceMs: number;
+  /** The first wait before restarting a server that exited; it doubles with each exit, up to backoffCapMs. */
+  backoffMs: number;
+  backoffCapMs: number;
+  /** After this many exits within windowMs, calls fail with MCP_CRASHING until the oldest is windowMs old. */
+  maxExits: number;
+  windowMs: number;
+  /** A server that ran this long before exiting starts the count again. */
+  cleanRunMs: number;
+}
+
+const DEFAULT_LIFETIME: McpLifetime = { startMs: DEFAULT_TIMEOUT_MS, idleMs: 0, killGraceMs: DEFAULT_KILL_GRACE_MS, backoffMs: 500, backoffCapMs: 30_000, maxExits: 5, windowMs: 5 * 60_000, cleanRunMs: 2 * 60_000 };
 
 /** One notifications/progress from the server, for a call in flight. */
 export interface McpProgress {
@@ -133,25 +160,81 @@ export function splitCommand(command: string): string[] {
 
 // ── stdio ──
 
+/**
+ * Each stdio server runs in its own process group (POSIX), so closing it reaches what it started:
+ * `npx`'s and `uvx`'s `node` or `python` child, a shell wrapper's program. On Windows a server is
+ * one process, as before.
+ */
+const GROUPS = process.platform !== "win32";
+
+/** Servers whose process group may still hold a process, for the exit and signal hooks. */
+const liveGroups = new Set<StdioTransport>();
+let hooksInstalled = false;
+
+/**
+ * A server in its own group doesn't get the terminal's Ctrl-C, so Halo passes it on: on SIGINT,
+ * SIGTERM or SIGHUP every group gets SIGTERM, and Halo then dies of the signal as it would have,
+ * unless something else in the process handles that signal (`halo serve` stops gracefully and
+ * closes its servers itself). On exit, any group still there gets SIGKILL.
+ */
+function installExitHooks(): void {
+  if (hooksInstalled || !GROUPS) return;
+  hooksInstalled = true;
+  process.on("exit", () => {
+    for (const t of liveGroups) t.signalGroup("SIGKILL");
+  });
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  const handlers = new Map<NodeJS.Signals, () => void>();
+  for (const sig of signals) {
+    const handler = () => {
+      if (process.listenerCount(sig) > 1) return;
+      for (const t of liveGroups) t.signalGroup("SIGTERM");
+      // Nothing else handles it: die of it, as Halo would have without this hook.
+      for (const [s, h] of handlers) process.off(s, h);
+      process.kill(process.pid, sig);
+    };
+    handlers.set(sig, handler);
+    process.on(sig, handler);
+  }
+}
+
+/** How a stdio server ended, when it ended by itself (not because Halo closed it). */
+export interface McpExit {
+  code: number | null;
+  /** How long it ran, in ms. */
+  ranMs: number;
+  /** The last of what it wrote to stderr. */
+  stderr: string;
+}
+
 class StdioTransport implements Transport {
   private proc: ReturnType<typeof Bun.spawn<"pipe", "pipe", "pipe">>;
   private pending = new Map<JsonRpcId, { resolve: (m: JsonRpcMessage) => void; reject: (e: unknown) => void }>();
   private stderrTail = "";
   private exited = false;
+  /** Set once Halo starts closing it: its exit then isn't the server's doing. */
+  private closing = false;
+  private readonly startedAt = Date.now();
   protocolVersion?: string;
   onNotification?: (msg: JsonRpcMessage) => void;
+  /** Called when the server exits by itself. */
+  onExit?: (exit: McpExit) => void;
 
   /** The private empty folder the server runs in, when the declaration has no cwd: (removed when it exits). */
   private scratch?: string;
 
-  constructor(private label: string, argv: string[], env: Record<string, string>, cwd?: string) {
+  constructor(private label: string, argv: string[], env: Record<string, string>, cwd?: string, private killGraceMs = DEFAULT_KILL_GRACE_MS) {
     try {
       // mkdtemp makes the folder 0700: only this user can look in it.
       if (cwd === undefined) this.scratch = mkdtempSync(join(tmpdir(), "halo-mcp-"));
-      this.proc = Bun.spawn(argv, { env, cwd: cwd ?? this.scratch, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+      this.proc = Bun.spawn(argv, { env, cwd: cwd ?? this.scratch, stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: GROUPS });
     } catch (err) {
       this.removeScratch();
       throw new HaloError(`${label}: could not start MCP server "${argv.join(" ")}": ${(err as Error).message}`, { code: "TOOL_CONFIG", cause: err });
+    }
+    if (GROUPS) {
+      installExitHooks();
+      liveGroups.add(this);
     }
     void this.readStdout();
     void this.readStderr();
@@ -162,11 +245,44 @@ class StdioTransport implements Transport {
       const err = new HaloError(`${label}: MCP server exited (code ${code})${tail ? `: ${tail.slice(-500)}` : ""}`, { code: "TOOL_FAILED", retryable: true });
       for (const p of this.pending.values()) p.reject(err);
       this.pending.clear();
+      if (!this.closing) {
+        // What it started may outlive it: end the rest of its group too.
+        void this.endGroup();
+        try {
+          this.onExit?.({ code, ranMs: Date.now() - this.startedAt, stderr: tail.slice(-500) });
+        } catch {}
+      }
     });
   }
 
   get alive(): boolean {
     return !this.exited;
+  }
+
+  get pid(): number {
+    return this.proc.pid;
+  }
+
+  /** Send a signal to the server's whole group (on Windows, to the server). False when nothing was there to get it. */
+  signalGroup(signal: NodeJS.Signals | 0): boolean {
+    try {
+      if (GROUPS) process.kill(-this.proc.pid, signal);
+      else if (signal !== 0 && !this.exited) this.proc.kill(signal);
+      else return !this.exited;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** SIGTERM the group, wait up to the grace period for it to empty, then SIGKILL what is left. */
+  private async endGroup(): Promise<void> {
+    if (!this.signalGroup("SIGTERM")) return void liveGroups.delete(this);
+    const deadline = Date.now() + this.killGraceMs;
+    while (Date.now() < deadline && (!this.exited || this.signalGroup(0))) await Bun.sleep(Math.min(25, Math.max(1, deadline - Date.now())));
+    if (!this.exited || this.signalGroup(0)) this.signalGroup("SIGKILL");
+    if (!this.exited) await this.proc.exited;
+    liveGroups.delete(this);
   }
 
   private removeScratch(): void {
@@ -255,14 +371,15 @@ class StdioTransport implements Transport {
   }
 
   async close(): Promise<void> {
-    if (this.exited) return;
-    try {
-      this.proc.stdin.end();
-    } catch {}
-    // Give the server a moment to exit on EOF, then make sure.
-    const timer = setTimeout(() => this.proc.kill(), 1000);
-    await this.proc.exited;
-    clearTimeout(timer);
+    if (this.closing) return;
+    this.closing = true;
+    if (!this.exited) {
+      try {
+        this.proc.stdin.end();
+      } catch {}
+    }
+    // Even when the server itself has gone, its children may not have.
+    await this.endGroup();
   }
 }
 
@@ -392,13 +509,16 @@ class HttpTransport implements Transport {
 
 // ── Client ──
 
-export interface McpToolInfo {
-  name: string;
-  title?: string;
-  description?: string;
-  inputSchema?: JsonSchema;
-  outputSchema?: JsonSchema;
-  annotations?: { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
+export type McpToolInfo = McpToolDefinition;
+
+/** Wait `ms`, or until the signal aborts (then reject with its reason). */
+function sleepUnless(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const onAbort = () => (clearTimeout(timer), reject(signal.reason));
+    const timer = setTimeout(() => (signal.removeEventListener("abort", onAbort), resolve()), ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export type McpTarget =
@@ -424,30 +544,78 @@ export class McpClient {
     private maxMs = DEFAULT_MAX_MS,
     /** The OAuth connection whose broker signs this client's requests (fetchFn), if any. */
     readonly connection?: string,
-  ) {}
+    lifetime: Partial<McpLifetime> = {},
+  ) {
+    this.life = { ...DEFAULT_LIFETIME, startMs: timeoutMs, ...lifetime };
+  }
+
+  private readonly life: McpLifetime;
+  /** When the server last exited by itself, within the restart window (ms since epoch). */
+  private exits: number[] = [];
+  private lastStderr = "";
+  private inFlight = 0;
+  private idleTimer?: ReturnType<typeof setTimeout>;
 
   /** Where the tokens a signed client sends are reported, for the runs' secret masking. */
   readonly secretSinks = new Set<(name: string, value: string) => void>();
 
+  /** The running stdio server's process id (its group's), if one is running. */
+  get pid(): number | undefined {
+    return this.transport instanceof StdioTransport && this.transport.alive ? this.transport.pid : undefined;
+  }
+
   private open(): Transport {
     const t = this.target;
-    return t.kind === "stdio" ? new StdioTransport(this.label, t.argv, t.env, t.cwd) : new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection);
+    if (t.kind === "http") return new HttpTransport(this.label, t.url, t.headers, this.fetchFn, this.connection);
+    const transport = new StdioTransport(this.label, t.argv, t.env, t.cwd, this.life.killGraceMs);
+    transport.onExit = (e) => {
+      // A server that ran a good while before exiting starts the count again.
+      if (e.ranMs >= this.life.cleanRunMs) this.exits = [];
+      this.exits.push(Date.now());
+      this.lastStderr = e.stderr;
+    };
+    return transport;
+  }
+
+  /**
+   * Before starting a server that exited by itself: wait (0.5s, doubling with each recent exit, up
+   * to the cap), or refuse with MCP_CRASHING after too many exits in the window.
+   */
+  private async restartWait(signal: AbortSignal): Promise<void> {
+    if (!this.exits.length) return;
+    const now = Date.now();
+    this.exits = this.exits.filter((t) => now - t < this.life.windowMs);
+    const n = this.exits.length;
+    if (n >= this.life.maxExits) {
+      const again = Math.ceil((this.exits[0]! + this.life.windowMs - now) / 1000);
+      throw new HaloError(
+        `${this.label}: the MCP server exited ${n} times in ${Math.round(this.life.windowMs / 60_000) || 1} minute(s), so Halo stopped starting it; it tries again in ${again}s${this.lastStderr ? `. Its last output: ${this.lastStderr}` : ""}`,
+        { code: "MCP_CRASHING" },
+      );
+    }
+    if (!n) return;
+    const wait = this.exits[n - 1]! + Math.min(this.life.backoffMs * 2 ** (n - 1), this.life.backoffCapMs) - now;
+    if (wait > 0) await sleepUnless(wait, signal);
   }
 
   private connect(signal: AbortSignal): Promise<Transport> {
     if (this.ready && this.transport?.alive !== false) return this.ready;
     this.toolCache = undefined;
-    const transport = this.open();
-    transport.onNotification = (m) => {
-      if (m.method === "notifications/tools/list_changed") this.toolCache = undefined;
-      if (m.method === "notifications/progress") {
-        const p = m.params ?? {};
-        this.progress.get(p.progressToken)?.({ progress: Number(p.progress), ...(typeof p.total === "number" ? { total: p.total } : {}), ...(typeof p.message === "string" ? { message: p.message.slice(0, 500) } : {}) });
-      }
-    };
-    this.transport = transport;
+    this.transport = undefined;
+    let opened: Transport | undefined;
     const ready = (async () => {
-      const init = await this.send(transport, "initialize", { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO }, signal);
+      await this.restartWait(signal);
+      const transport = (opened = this.open());
+      transport.onNotification = (m) => {
+        if (m.method === "notifications/tools/list_changed") this.toolCache = undefined;
+        if (m.method === "notifications/progress") {
+          const p = m.params ?? {};
+          this.progress.get(p.progressToken)?.({ progress: Number(p.progress), ...(typeof p.total === "number" ? { total: p.total } : {}), ...(typeof p.message === "string" ? { message: p.message.slice(0, 500) } : {}) });
+        }
+      };
+      this.transport = transport;
+      // initialize has its own limit (start_ms): `npx -y` may download the server first.
+      const init = await this.send(transport, "initialize", { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO }, signal, undefined, this.life.startMs);
       if (!MCP_SUPPORTED_VERSIONS.includes(init?.protocolVersion)) {
         await transport.close();
         throw new HaloError(`${this.label}: MCP server speaks protocol version ${init?.protocolVersion}, Halo supports ${MCP_SUPPORTED_VERSIONS.join(", ")}`, { code: "TOOL_CONFIG" });
@@ -463,8 +631,8 @@ export class McpClient {
       if (this.ready === ready) {
         this.ready = undefined;
         this.transport = undefined;
-        void transport.close().catch(() => {});
       }
+      void opened?.close().catch(() => {});
     });
     return ready;
   }
@@ -473,7 +641,7 @@ export class McpClient {
    * Send one request. It may go `timeoutMs` without an answer; with `onProgress`, it carries a
    * progressToken, and each progress notification for it restarts that wait, up to `maxMs` in all.
    */
-  private async send(transport: Transport, method: string, params: unknown, signal: AbortSignal, onProgress?: (p: McpProgress) => void): Promise<any> {
+  private async send(transport: Transport, method: string, params: unknown, signal: AbortSignal, onProgress?: (p: McpProgress) => void, limitMs = this.timeoutMs): Promise<any> {
     const id = this.nextId++;
     const timer = new AbortController();
     let why: string | undefined;
@@ -481,14 +649,14 @@ export class McpClient {
       why = reason;
       timer.abort(new TimeoutError(reason));
     };
-    const idleText = `${this.label}: MCP ${method} took longer than ${this.timeoutMs}ms${onProgress ? " without reporting progress" : ""}`;
-    let idle = setTimeout(() => stop(idleText), this.timeoutMs);
+    const idleText = `${this.label}: MCP ${method} took longer than ${limitMs}ms${onProgress ? " without reporting progress" : ""}${method === "initialize" && limitMs !== this.timeoutMs ? " (start_ms)" : ""}`;
+    let idle = setTimeout(() => stop(idleText), limitMs);
     const total = onProgress ? setTimeout(() => stop(`${this.label}: MCP ${method} took longer than ${this.maxMs}ms in all (max_ms)`), this.maxMs) : undefined;
     if (onProgress) {
       params = { ...(params as object), _meta: { ...((params as { _meta?: object })._meta ?? {}), progressToken: id } };
       this.progress.set(id, (p) => {
         clearTimeout(idle);
-        idle = setTimeout(() => stop(idleText), this.timeoutMs);
+        idle = setTimeout(() => stop(idleText), limitMs);
         try {
           onProgress(p);
         } catch {}
@@ -510,6 +678,8 @@ export class McpClient {
 
   /** Send a request, connecting (or reconnecting) first. */
   async request(method: string, params: unknown, signal: AbortSignal = new AbortController().signal, onProgress?: (p: McpProgress) => void): Promise<any> {
+    this.inFlight++;
+    clearTimeout(this.idleTimer);
     try {
       return await this.send(await this.connect(signal), method, params, signal, onProgress);
     } catch (err) {
@@ -519,7 +689,21 @@ export class McpClient {
         return this.send(await this.connect(signal), method, params, signal, onProgress);
       }
       throw err;
+    } finally {
+      this.inFlight--;
+      this.armIdle();
     }
+  }
+
+  /** With idle_ms, stop a stdio server that has had no requests for that long. The next call starts it again. */
+  private armIdle(): void {
+    if (this.inFlight || !(this.life.idleMs > 0) || this.target.kind !== "stdio" || !this.transport) return;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      if (!this.inFlight) void this.close();
+    }, this.life.idleMs);
+    // An idle server never keeps Halo running.
+    (this.idleTimer as { unref?: () => void }).unref?.();
   }
 
   /** All the server's tools, following `nextCursor`. Cached until the server says they changed. */
@@ -548,6 +732,7 @@ export class McpClient {
   }
 
   async close(): Promise<void> {
+    clearTimeout(this.idleTimer);
     const t = this.transport;
     this.transport = undefined;
     this.ready = undefined;
@@ -645,18 +830,20 @@ export interface McpAuth {
  * refreshes and retries once, and a redirect to another origin is refused. One client per account,
  * so two people's runs never share a session.
  */
-export function mcpClient(label: string, config: Config, fetchFn: typeof fetch = fetch, environ?: Record<string, string | undefined>, auth?: McpAuth): McpClient {
+export function mcpClient(label: string, config: Config, fetchFn: typeof fetch = fetch, environ?: Record<string, string | undefined>, auth?: McpAuth, options: { serving?: boolean } = {}): McpClient {
   const target = mcpTarget(label, config, environ);
-  const ms = (name: string, fallback: number) => {
+  const ms = (name: string, fallback: number, zero = false) => {
     const n = Number(config(name) ?? fallback);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
+    return Number.isFinite(n) && (n > 0 || (zero && n === 0)) ? n : fallback;
   };
   const timeoutMs = ms("timeout_ms", DEFAULT_TIMEOUT_MS);
   const maxMs = Math.max(timeoutMs, ms("max_ms", DEFAULT_MAX_MS));
+  // A server that sits unused is stopped under halo serve and halo mcp (never for halo run), unless idle_ms: says otherwise.
+  const lifetime = { startMs: ms("start_ms", timeoutMs), idleMs: ms("idle_ms", options.serving ? SERVING_IDLE_MS : 0, true), killGraceMs: ms("kill_grace_ms", DEFAULT_KILL_GRACE_MS) };
   const signer = auth && target.kind === "http" ? auth : undefined;
   const c = signer?.conn;
   // Hash the config, so keys and tokens don't sit in the map's keys as plain text.
-  const key = String(Bun.hash(JSON.stringify([target, timeoutMs, maxMs, c ? [connectionId(c), c.tokenUrl, c.clientSecret ?? "", c.resource ?? "", c.scopes] : null])));
+  const key = String(Bun.hash(JSON.stringify([target, timeoutMs, maxMs, lifetime, c ? [connectionId(c), c.tokenUrl, c.clientSecret ?? "", c.resource ?? "", c.scopes] : null])));
   let client = clients.get(key);
   if (!client) {
     if (signer && target.kind === "http") {
@@ -672,9 +859,9 @@ export function mcpClient(label: string, config: Config, fetchFn: typeof fetch =
           },
           crossOriginRedirects: "refuse",
         })) as typeof fetch;
-      client = made = new McpClient(label, target, signed, timeoutMs, maxMs, signer.conn.name);
+      client = made = new McpClient(label, target, signed, timeoutMs, maxMs, signer.conn.name, lifetime);
     } else {
-      client = new McpClient(label, target, fetchFn, timeoutMs, maxMs);
+      client = new McpClient(label, target, fetchFn, timeoutMs, maxMs, undefined, lifetime);
     }
     clients.set(key, client);
   }
@@ -687,13 +874,14 @@ export function mcpClient(label: string, config: Config, fetchFn: typeof fetch =
  */
 async function clientFor(tool: ToolDeclaration, config: Config, services: ToolServices): Promise<McpClient> {
   const name = authName(tool);
-  if (name === undefined) return mcpClient(tool.name, config, services.fetch, services.env);
+  const options = { serving: services.serving === true };
+  if (name === undefined) return mcpClient(tool.name, config, services.fetch, services.env, undefined, options);
   const target = mcpTarget(tool.name, config, services.env);
   if (target.kind !== "http") throw new HaloError(`Tool "${tool.name}": auth: is for an MCP server reached by url:; a command's server signs in by itself`, { code: "TOOL_CONFIG" });
   const oauth = services.oauth;
   const conn = name === "discover" ? await oauth?.discovered?.(tool, target.url) : oauth?.connection(tool);
   if (!conn) throw new HaloError(`Tool "${tool.name}": auth: needs a runtime that signs requests (this one has no OAuth broker)`, { code: "TOOL_CONFIG" });
-  const client = mcpClient(tool.name, config, services.fetch, services.env, { conn, broker: oauth?.broker ?? defaultBroker() });
+  const client = mcpClient(tool.name, config, services.fetch, services.env, { conn, broker: oauth?.broker ?? defaultBroker() }, options);
   if (oauth?.secret) client.secretSinks.add(oauth.secret);
   return client;
 }
@@ -747,21 +935,68 @@ function errorText(result: any): string {
 
 // ── Provider ──
 
-function effectOf(tool: McpToolInfo): ToolEffect {
-  const a = tool.annotations ?? {};
-  if (a.readOnlyHint === true) return "read";
-  if (a.destructiveHint === true || a.openWorldHint === true) return "external";
-  return "write";
-}
-
-/** Map a server tool to the method an agent sees. */
-export function mcpToolMethod(tool: McpToolInfo): ToolMethod {
+/** Map a server tool to the method an agent sees, with its effect under the declaration (by default, its annotations'). */
+export function mcpToolMethod(tool: McpToolInfo, effect: ToolEffect = annotationEffect(tool.annotations)): ToolMethod {
   return {
     name: tool.name,
     description: tool.description ?? tool.annotations?.title ?? tool.title ?? tool.name,
     params: tool.inputSchema ?? { type: "object", properties: {} },
-    effect: effectOf(tool),
+    effect,
   };
+}
+
+/** A server tool as the declaration and halo.lock leave it. */
+interface Vetted {
+  effect: ToolEffect;
+  /** Not offered, and a pipeline's call fails: hidden by other: "hide" (TOOL_METHOD), or drifted (MCP_DRIFT). */
+  refused?: { code: "TOOL_METHOD" | "MCP_DRIFT"; message: string };
+  /** Changed or new since halo.lock, under drift: "warn": offered, and reported. */
+  drift?: string;
+}
+
+export function driftMode(config: Config): McpDrift {
+  const d = config("drift");
+  return (MCP_DRIFT as readonly unknown[]).includes(d) ? (d as McpDrift) : "refuse";
+}
+
+/**
+ * Each server tool's effect (declared read:/write:/external: first, then other:), and whether
+ * halo.lock still vouches for it. A tool with no lock entry for its declaration isn't checked.
+ */
+function vet(decl: ToolDeclaration, config: Config, services: ToolServices, tools: McpToolInfo[]): Map<string, Vetted> {
+  const declared = declaredEffects((k) => config(k));
+  const mode = driftMode(config);
+  const entry = mode === "off" ? undefined : services.mcpLock?.(decl);
+  const drift = entry ? compareTools(entry, tools) : undefined;
+  const name = bareName(decl.name);
+  const out = new Map<string, Vetted>();
+  for (const t of tools) {
+    const e = mcpEffect(declared, t.name, () => annotationEffect(t.annotations));
+    if (e.hidden) {
+      out.set(t.name, { effect: "external", refused: { code: "TOOL_METHOD", message: `${name}.${t.name} is not offered: no read:, write: or external: pattern on ${name} names it, and it says other: "hide"` } });
+      continue;
+    }
+    const what = drift?.changed.includes(t.name) ? `${name}.${t.name}'s definition changed since halo.lock pinned it` : drift?.added.includes(t.name) ? `${name}.${t.name} is new since halo.lock pinned ${name}'s tools` : undefined;
+    if (what && mode === "refuse") {
+      out.set(t.name, {
+        effect: e.effect,
+        refused: { code: "MCP_DRIFT", message: `${what}, so it is refused: a server can change what a tool says to steer the model. Read it with \`halo mcp diff\`, then accept it with \`halo mcp lock ${name}\`` },
+      });
+    } else out.set(t.name, { effect: e.effect, ...(what ? { drift: `${what} (drift: "warn" lets it through)` } : {}) });
+  }
+  return out;
+}
+
+const reportDrift = (decl: ToolDeclaration, services: ToolServices, message: string) => services.violation?.({ policy: decl.name, rule: "MCP_DRIFT", message });
+
+/**
+ * What a declaration's server offers now, and what it said about itself, for `halo mcp lock` and
+ * `halo mcp diff`: it connects as a call would (env:, apiKey:, auth:), and reads the full tool list.
+ */
+export async function mcpServerTools(decl: ToolDeclaration, config: Config, services: ToolServices, signal?: AbortSignal): Promise<{ tools: McpToolInfo[]; server: McpClient["server"] }> {
+  const client = await clientFor(decl, config, services);
+  const tools = await client.listTools(signal);
+  return { tools, server: client.server };
 }
 
 /** Call args: named args, plus an explicit positional object merged in, or a lone value for the tool's first required param. */
@@ -800,11 +1035,15 @@ export const mcpProvider: ToolProvider = async (call, services) => {
     }
   }
   const tools = await client.listTools(signal);
+  const vetted = vet(call.tool, call.config, services, tools);
   const tool = tools.find((t) => t.name === call.method);
   if (!tool) {
-    const names = [...tools.map((t) => t.name), ...BUILTIN_METHODS];
+    const names = [...tools.filter((t) => !vetted.get(t.name)?.refused).map((t) => t.name), ...BUILTIN_METHODS];
     throw new HaloError(`MCP tool "${call.tool.name}" has no method "${call.method}" (use ${names.join(", ")})`, { code: "TOOL_METHOD" });
   }
+  const v = vetted.get(tool.name)!;
+  if (v.refused) throw new HaloError(v.refused.message, { code: v.refused.code });
+  if (v.drift) reportDrift(call.tool, services, v.drift);
   // A file goes to the server inline, as a data: URI string.
   const args = await inlineFiles(toolArguments(call, tool), (ref) => {
     if (!services.media) throw new HaloError(`${call.tool.name}: this runtime can't read the files its runs hold, so it can't send them`, { code: "TOOL_CONFIG" });
@@ -820,8 +1059,18 @@ export const MCP_INFO: ProviderInfo = {
   description: "A Model Context Protocol server's tools, over stdio (a command) or Streamable HTTP (url:).",
   methods: async (ctx: ToolInfoContext, services: ToolServices): Promise<ToolMethod[]> => {
     const client = await clientFor(ctx.tool, ctx.config, services);
-    // A server tool named like one of Halo's own methods can't be called (Halo's wins), so it isn't offered.
-    const methods = (await client.listTools(ctx.signal)).filter((t) => !BUILTIN_METHODS.has(t.name)).map(mcpToolMethod);
+    const tools = await client.listTools(ctx.signal);
+    const vetted = vet(ctx.tool, ctx.config, services, tools);
+    const methods: ToolMethod[] = [];
+    for (const t of tools) {
+      // A server tool named like one of Halo's own methods can't be called (Halo's wins), so it isn't offered.
+      if (BUILTIN_METHODS.has(t.name)) continue;
+      // Hidden (other: "hide") and drifted tools are never shown to a model.
+      const v = vetted.get(t.name)!;
+      if (v.refused) continue;
+      if (v.drift) reportDrift(ctx.tool, services, v.drift);
+      methods.push(mcpToolMethod(t, v.effect));
+    }
     // Resources are offered to agents only when the server has some.
     if (client.server?.capabilities.resources) {
       methods.push(
