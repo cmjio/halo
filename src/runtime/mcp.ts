@@ -204,8 +204,9 @@ async function* boundedChunks(body: ReadableStream<Uint8Array>, max: number, too
 /** A response body as text, at most `max` bytes decoded. */
 async function boundedText(body: ReadableStream<Uint8Array> | null, max: number, tooBig: () => Error): Promise<string> {
   const parts: Uint8Array[] = [];
-  if (body) for await (const chunk of boundedChunks(body, max, tooBig)) parts.push(chunk);
-  return new Blob(parts).text();
+  let size = 0;
+  if (body) for await (const chunk of boundedChunks(body, max, tooBig)) (parts.push(chunk), (size += chunk.length));
+  return utf8.decode(concatBytes(parts, size));
 }
 
 /** The first `bytes` of a response body as text; the rest is not read (an error page's message needs no more). */
