@@ -616,6 +616,56 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "vectorstore-upsert-key",
+    since: "1.13.0",
+    title: "VectorStore.upsert with key: replaces the entry that has that key",
+    detail:
+      "upsert used to be another name for log: it added an entry every time, and a key: argument was stored as metadata. Now upsert with a key: replaces the entry that has that key in the namespace (the old one is deleted, the new one gets a new id), so calling it twice leaves one entry. Without key: it still adds. Entries saved before this change have no key to match (their key: sits in metadata only), so the first upsert after upgrading adds, and later ones replace. Postgres (url:) still adds. If you relied on two entries with the same key: rename the argument (source:, ref:), or call log. Listed: upsert calls on a VectorStore that pass key:.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const stores = new Set([...file.ast.tools, ...file.ast.stores].filter((t) => t.provider === "VectorStore").map((t) => t.name));
+        if (!stores.size) continue;
+        const text = readFileSync(join(project.root, file.path), "utf8");
+        for (const m of text.matchAll(/\b(\w+)\.upsert\(/g)) {
+          if (!stores.has(m[1]!)) continue;
+          // The call's own arguments: up to the matching parenthesis, strings skipped.
+          let depth = 1;
+          let i = m.index! + m[0].length;
+          let quote = "";
+          for (; i < text.length && depth > 0; i++) {
+            const c = text[i]!;
+            if (quote) {
+              if (c === "\\") i++;
+              else if (c === quote) quote = "";
+            } else if (c === '"' || c === "'") quote = c;
+            else if (c === "(") depth++;
+            else if (c === ")") depth--;
+          }
+          const args = text.slice(m.index! + m[0].length, i);
+          // `key:` at the call's top level (not inside a nested list or object).
+          let level = 0;
+          let q = "";
+          let top = "";
+          for (let j = 0; j < args.length; j++) {
+            const c = args[j]!;
+            if (q) {
+              if (c === "\\") j++;
+              else if (c === q) q = "";
+              continue;
+            }
+            if (c === '"' || c === "'") q = c;
+            else if ("([{".includes(c)) level++;
+            else if (")]}".includes(c)) level--;
+            else if (level === 0) top += c;
+          }
+          if (/(?:^|,)\s*key\s*:/.test(top)) out.push({ file: file.path, line: text.slice(0, m.index).split("\n").length, message: `${m[1]}.upsert passes key:, so it now replaces the entry with that key instead of adding another` });
+        }
+      }
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {

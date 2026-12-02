@@ -392,7 +392,11 @@ const vectorStore: ToolProvider = async (call, services) => {
       if (content === undefined) throw new HaloError(`${call.tool.name}.${call.method} needs content`);
       const tagList = tags(t);
       const text = typeof content === "string" ? content : JSON.stringify(content);
+      // `upsert` with a `key:` replaces the entry that has that key, on a backend that can (the local file).
+      // Without a key, or on Postgres (not yet), it adds, as it always did.
+      const key = method === "upsert" && metadata.key !== undefined && metadata.key !== null && metadata.key !== "" ? String(metadata.key) : undefined;
       const embedding = await vector(hashed ? `${text} ${tagList.join(" ")}` : text, "document");
+      if (key !== undefined && store.upsert) return { stored: true, namespace: ns, ...(await store.upsert(ns, key, content, tagList, metadata, embedding)) };
       return { stored: true, namespace: ns, ...(await store.insert(ns, content, tagList, metadata, embedding)) };
     }
     case "search":

@@ -43,6 +43,8 @@ export interface ModelVector {
 /** What VectorStore's provider needs from a backend (local SQLite, or Postgres + pgvector). */
 export interface VectorBackend {
   insert(namespace: string, content: unknown, tags?: string[], metadata?: Record<string, unknown>, embedding?: ModelVector): MemoryRecord | Promise<MemoryRecord>;
+  /** Replace the entry with this key (or add it): one entry per key in a namespace. Not every backend has it. */
+  upsert?(namespace: string, key: string, content: unknown, tags?: string[], metadata?: Record<string, unknown>, embedding?: ModelVector): (MemoryRecord & { replaced: number }) | Promise<MemoryRecord & { replaced: number }>;
   search(namespace: string, query: unknown, options?: SearchOptions, embedding?: ModelVector): SearchHit[] | Promise<SearchHit[]>;
   delete(namespace: string, filter: { id?: number; tags?: string[] }): number | Promise<number>;
   count(namespace: string): number | Promise<number>;
@@ -142,6 +144,9 @@ export class LocalVectorStore implements VectorBackend {
     const cols = new Set((this.db.query("PRAGMA table_info(entries)").all() as Array<{ name: string }>).map((c) => c.name));
     if (!cols.has("model")) this.db.run("ALTER TABLE entries ADD COLUMN model TEXT");
     if (!cols.has("dims")) this.db.run("ALTER TABLE entries ADD COLUMN dims INTEGER");
+    // upsert's key (added later): NULL for every entry made without one, so older files read as before.
+    if (!cols.has("key")) this.db.run("ALTER TABLE entries ADD COLUMN key TEXT");
+    this.db.run("CREATE INDEX IF NOT EXISTS entries_key ON entries(namespace, key)");
   }
 
   /** The model and dimensions a namespace's entries use, or undefined when it's empty. */
@@ -157,15 +162,40 @@ export class LocalVectorStore implements VectorBackend {
 
   /** Store an entry. With `embedding`, the entry gets that model vector instead of a hashed one. */
   insert(namespace: string, content: unknown, tags: string[] = [], metadata: Record<string, unknown> = {}, embedding?: ModelVector): MemoryRecord {
+    return this.add(namespace, undefined, content, tags, metadata, embedding).record;
+  }
+
+  /**
+   * Store an entry under `key`, replacing the entry that has it: the old one is deleted and the new
+   * one added in one transaction, so a namespace never holds two for a key. The new entry has a new id.
+   */
+  upsert(namespace: string, key: string, content: unknown, tags: string[] = [], metadata: Record<string, unknown> = {}, embedding?: ModelVector): MemoryRecord & { replaced: number } {
+    const { record, replaced } = this.add(namespace, key, content, tags, metadata, embedding);
+    return { ...record, replaced };
+  }
+
+  private add(namespace: string, key: string | undefined, content: unknown, tags: string[], metadata: Record<string, unknown>, embedding?: ModelVector): { record: MemoryRecord; replaced: number } {
     const createdAt = new Date().toISOString();
     const want = embedding ? { model: embedding.model, dims: embedding.vector.length } : { model: HASHED_MODEL, dims: HASHED_DIMS };
     this.checkModel(namespace, want);
     const vec = embedding?.vector ?? embed(`${asText(content)} ${tags.join(" ")}`);
     const bytes = new Uint8Array(vec.buffer, vec.byteOffset, vec.byteLength);
-    const row = this.db
-      .query("INSERT INTO entries (namespace, content, tags, metadata, embedding, created_at, model, dims) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
-      .get(namespace, JSON.stringify(content), JSON.stringify(tags), JSON.stringify(metadata), bytes, createdAt, embedding ? embedding.model : null, embedding ? want.dims : null) as { id: number };
-    return { id: row.id, content, tags, metadata, createdAt };
+    const insert = () =>
+      (
+        this.db
+          .query("INSERT INTO entries (namespace, content, tags, metadata, embedding, created_at, model, dims, key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
+          .get(namespace, JSON.stringify(content), JSON.stringify(tags), JSON.stringify(metadata), bytes, createdAt, embedding ? embedding.model : null, embedding ? want.dims : null, key ?? null) as { id: number }
+      ).id;
+    let replaced = 0;
+    let id = 0;
+    if (key === undefined) id = insert();
+    else {
+      this.db.transaction(() => {
+        replaced = this.db.query("DELETE FROM entries WHERE namespace = ? AND key = ?").run(namespace, key).changes;
+        id = insert();
+      })();
+    }
+    return { record: { id, content, tags, metadata, createdAt }, replaced };
   }
 
   /**
