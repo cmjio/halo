@@ -376,6 +376,31 @@ export function safeLink(url: unknown): string | undefined {
 }
 
 /**
+ * Headers for a page this server renders for a person who holds a link (approval, connect): it
+ * loads nothing but its own pictures, sound and video, can't be put in a frame, and doesn't send its
+ * address (which carries the signature) anywhere. `formTo` is an extra place a form may send the
+ * browser: Chrome checks `form-action` against redirects too, so the Connect button's sign-in
+ * address has to be named for it to work.
+ */
+export function pageHeaders(formTo?: string): Record<string, string> {
+  return {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'${formTo && /^https?:\/\/[^\s;,']+$/.test(formTo) ? ` ${formTo}` : ""}; frame-ancestors 'none'; base-uri 'none'`,
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+  };
+}
+
+/** Headers for Studio's own page: it can't be framed, and says nothing about where it was opened from. Its scripts are left alone. */
+const STUDIO_HEADERS = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
+/**
  * `text` as HTML, with each of `strings` found in it marked as written by an agent: a model's
  * words can sit in the middle of a question, so a person is shown which ones they are.
  */
@@ -1102,10 +1127,10 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     if (!connectOffered(snap, callerOf(who))) return { error: "This run can't be connected from a link." };
     return { snap, pauseId, sig, exp, who };
   };
-  const connectPage = (title: string, body: string, status = 200) =>
+  const connectPage = (title: string, body: string, status = 200, formTo?: string) =>
     new Response(
       `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Halo: connect</title><style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;color:#1f2937}button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #10b981;background:#10b981;color:#fff;cursor:pointer}.note{color:#6b7280}</style><h2>${escapeHtml(title)}</h2>${body}`,
-      { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } },
+      { status, headers: { ...pageHeaders(formTo), "Cache-Control": "no-store" } },
     );
 
   async function connectRoute(req: Request, url: URL, runId: string, connection: string): Promise<Response> {
@@ -1116,16 +1141,16 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     // An MCP tool with auth: "discover": its server says where to sign in (fetched with the SSRF checks).
     let discover: ReturnType<HaloRuntime["discoverTarget"]>;
     let conn: OAuthConnection | undefined;
-    let shown: { host: string; scopes: string[]; dynamic: boolean };
+    let shown: { host: string; origin: string; scopes: string[]; dynamic: boolean };
     try {
       discover = rt.discoverTarget(connection, snap.meta.owner);
       if (discover) {
         const d = await discoverMcp(discover.url, { challenge: (await probeMcp(discover.url, { fetch: options.fetch })) ?? {}, scopes: discover.settings.scopes, fetch: options.fetch, guard: discoveryGuard });
-        shown = { host: new URL(d.authorizeUrl).host, scopes: d.scopes, dynamic: !discover.settings.clientId };
+        shown = { host: new URL(d.authorizeUrl).host, origin: new URL(d.authorizeUrl).origin, scopes: d.scopes, dynamic: !discover.settings.clientId };
       } else {
         conn = rt.connection(connection, snap.meta.owner);
         if (!conn.authorizeUrl || conn.grant !== "authorization_code") return connectPage("Can't connect here", `<p>${escapeHtml(connection)} doesn't sign in through a browser (${escapeHtml(conn.grant)}). Run <code>halo auth login ${escapeHtml(connection)}</code> on the server, then resume the run.</p>`, 409);
-        shown = { host: new URL(conn.authorizeUrl).host, scopes: conn.scopes, dynamic: false };
+        shown = { host: new URL(conn.authorizeUrl).host, origin: new URL(conn.authorizeUrl).origin, scopes: conn.scopes, dynamic: false };
       }
     } catch (err) {
       return connectPage("Can't connect", `<p>${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`, 409);
@@ -1143,6 +1168,8 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
 <p>You'll sign in at <strong>${escapeHtml(shown.host)}</strong>${shown.scopes.length ? `, which will ask to allow: ${shown.scopes.map(escapeHtml).join(", ")}` : ""}.${discover ? ` ${escapeHtml(new URL(discover.url).host)} named it as its sign-in.` : ""}${shown.dynamic ? " Halo registers itself there as a new client (dynamic client registration)." : ""}</p>
 <p class="note">${note}</p>
 <form method="post" action="${escapeHtml(url.pathname + url.search)}"><button>Continue to ${escapeHtml(shown.host)}</button></form>`,
+        200,
+        shown.origin,
       );
     }
     if (!spend(sig, exp)) return connectPage("Can't connect", "<p>This link was already used. Open the run in Halo Studio for a new one.</p>", 403);
@@ -1528,9 +1555,9 @@ pre{background:#f3f4f6;padding:12px;border-radius:8px;white-space:pre-wrap;max-h
 button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;margin-right:8px}
 mark{background:#fef3c7;color:inherit}small.agent{font-size:11px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:0 4px;margin-left:4px;white-space:nowrap}
 button.approve{background:#10b981;color:#fff;border-color:#10b981}input{font:inherit;padding:8px;border:1px solid #d1d5db;border-radius:8px;width:60%}</style>`;
-    if (done) return new Response(`${head}<h2>${escapeHtml(done)}</h2>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-    if (!snap?.waitingFor) return new Response(`${head}<h2>This run is no longer waiting.</h2>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-    if (walletPause(snap)) return new Response(`${head}<h2>${escapeHtml(WALLET_LINK)}</h2>`, { status: 403, headers: { "Content-Type": "text/html; charset=utf-8" } });
+    if (done) return new Response(`${head}<h2>${escapeHtml(done)}</h2>`, { headers: pageHeaders() });
+    if (!snap?.waitingFor) return new Response(`${head}<h2>This run is no longer waiting.</h2>`, { headers: pageHeaders() });
+    if (walletPause(snap)) return new Response(`${head}<h2>${escapeHtml(WALLET_LINK)}</h2>`, { status: 403, headers: pageHeaders() });
     const message = snap.meta.paused?.message ?? (snap.waitingFor === "yield" ? "Approve this run?" : `Waiting for ${snap.waitingFor}`);
     const sig = sign(runId, linked!.pauseId);
     const action = `/approve/${runId}?sig=${sig}`;
@@ -1557,7 +1584,7 @@ ${files}
 <p><button class="approve" name="answer" value="approve">Approve</button><button name="answer" value="reject">Reject</button></p>
 <p><input name="custom" placeholder="Or another answer (a word or JSON)"> <button name="answer" value="custom">Send</button></p>
 </form>`,
-      { headers: { "Content-Type": "text/html; charset=utf-8" } },
+      { headers: pageHeaders() },
     );
   };
 
@@ -1759,17 +1786,31 @@ ${files}
     { name: "halo", version: pkg.version },
   );
 
+  const studioPath = `/_halo-studio-${crypto.randomUUID()}`;
+  const bound: { port?: number } = {};
+  const loopback = host === "0.0.0.0" || host === "" ? "127.0.0.1" : host === "::" ? "[::1]" : host.includes(":") ? `[${host}]` : host;
   const server = Bun.serve({
     port: options.port ?? 8080,
     hostname: host,
     development: false,
     // A run's arguments may carry files: uploaded (multipart), or as data: URIs (a third larger than the file).
     maxRequestBodySize: 256 * 1024 * 1024,
-    ...(options.studio === false ? {} : { routes: { "/": studioPage } }),
+    // Studio's page is Bun's bundled HTML, which has no place for headers. So Bun serves it at a path nobody is
+    // told of, and "/" is that page with the headers added (see below).
+    ...(options.studio === false ? {} : { routes: { [studioPath]: studioPage } }),
     async fetch(req) {
       const url = new URL(req.url);
       const path = url.pathname;
       try {
+        if (path === "/" && options.studio !== false && (req.method === "GET" || req.method === "HEAD")) {
+          const inner = await fetch(`http://${loopback}:${bound.port}${studioPath}`, { method: req.method, headers: { "Accept-Encoding": "identity", ...(req.headers.get("if-none-match") ? { "If-None-Match": req.headers.get("if-none-match")! } : {}) } });
+          const headers = new Headers(inner.headers);
+          headers.delete("content-encoding");
+          headers.delete("content-length");
+          // Not a script policy (the page needs its own scripts): only that no one frames it, and what it sends along.
+          for (const [k, v] of Object.entries(STUDIO_HEADERS)) headers.set(k, v);
+          return new Response(req.method === "HEAD" ? null : inner.body, { status: inner.status, headers });
+        }
         // Approval links carry their own signature; they work without the API token.
         // So does a file the paused run shows, and only while that pause waits.
         const approveFile = path.match(/^\/approve\/([\w-]+)\/file\/([0-9a-f]{64})$/);
@@ -2082,6 +2123,7 @@ ${files}
       }
     },
   });
+  bound.port = server.port;
 
   baseUrl = `http://${host.includes(":") ? `[${host}]` : host}:${server.port}`;
   if (!options.publicUrl && (host === "0.0.0.0" || host === "::")) {

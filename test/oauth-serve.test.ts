@@ -69,6 +69,9 @@ describe("/connect", () => {
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain(`Continue to ${new URL(t.fake.issuer).host}`);
+    // The page can't be framed, and its form may send the browser to the sign-in address it names (a 303 away from this origin: Chrome holds a redirect to form-action too).
+    expect(page.headers.get("content-security-policy")).toContain(`form-action 'self' ${new URL(t.fake.issuer).origin};`);
+    expect(page.headers.get("x-frame-options")).toBe("DENY");
     expect(html).toContain("Whoever opens this link chooses the account this run acts as");
     expect(html).toContain("only for runs this server's operator started");
 

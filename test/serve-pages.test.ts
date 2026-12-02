@@ -120,3 +120,51 @@ describe("text the agent wrote, inside the question", () => {
     }
   });
 });
+
+const APPROVAL_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+const hardened = (res: Response, csp: string) => {
+  expect(res.headers.get("content-security-policy")).toBe(csp);
+  expect(res.headers.get("x-frame-options")).toBe("DENY");
+  expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+};
+
+describe("security headers on pages this server renders", () => {
+  test("the approval page, its answer page and the connect page can't be framed or leak the link", async () => {
+    const s = await serve();
+    try {
+      const { res, link } = await page(s, "Named", { who: "Ada" });
+      expect(res.status).toBe(200);
+      hardened(res, APPROVAL_CSP);
+      // The form still submits, and the page it answers with is hardened too.
+      const done = await fetch(link, { method: "POST", body: new URLSearchParams({ answer: "approve" }) });
+      expect(await done.text()).toContain("The run continues");
+      hardened(done, APPROVAL_CSP);
+      // The same link once the step is answered: no run waits any more.
+      const gone = await fetch(link);
+      expect(gone.status).toBe(403);
+      // The connect page, even for a link that is wrong.
+      const connect = await fetch(`${s.url}/connect/nope/Google?sig=x&exp=1`);
+      expect(connect.headers.get("content-type")).toContain("text/html");
+      hardened(connect, APPROVAL_CSP);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("Studio's page can't be framed; its scripts are left alone", async () => {
+    const s = await serve();
+    try {
+      const res = await fetch(`${s.url}/`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(await res.text()).toContain("<script");
+      expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    } finally {
+      await s.stop();
+    }
+  });
+});
