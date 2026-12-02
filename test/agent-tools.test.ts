@@ -368,4 +368,16 @@ describe("fixes from review", () => {
       expect({ cut, leaked: shown.includes(token.slice(0, 8)) }).toEqual({ cut, leaked: false });
     }
   });
+
+  test("a tool's error message passes through the agent's Redact rules, in the conversation and in the event", async () => {
+    const token = "ghp_" + "Q7x9ZkL2mN4pR8sT1vW3yB5dF6gH0jKaMbXc".slice(0, 36);
+    const events: RuntimeEvent[] = [];
+    const { mock, seen } = script([useTool("Files.read", { path: "x.md" })], "ok");
+    const r = rt(`policy P1 : Redact(APIKey)\ntool Files : Workspace("${workspace()}")\nagent A [openai/gpt-4o] equips Files requires P1\npipeline P(x: String) -> Result:\n  x |> A.go(tools: [Files])`, { "A.go": mock, "Files.read": () => { throw new Error(`upstream said ${token}`); } }, { onEvent: (e) => events.push(e) });
+    await r.run("P", { x: "" });
+    const shown = seen[1]!.messages!.find((m) => m.role === "tool")!.content;
+    expect(shown).toStartWith("Error: upstream said ");
+    expect(shown).not.toContain(token.slice(0, 8));
+    expect(JSON.stringify(events.filter((e) => e.type === "agent_tool"))).not.toContain(token.slice(0, 8));
+  });
 });
