@@ -55,7 +55,7 @@ import { findLockEntry, type McpLock, type McpLockEntry } from "./mcp-effects.js
 import { readMcpLock } from "./mcp-lock.js";
 import { discoveredConnection, type DiscoverSettings } from "./mcp-auth.js";
 import { closeChromeSessions } from "./providers/chrome.js";
-import { closeRemoteSessions, endRemoteBranches, seedRemoteSessions, snapshotRemoteSessions, suspendRemoteSessions } from "./providers/remote.js";
+import { closeRemoteSessions, endRemoteBranches, remoteBranchesOpen, seedRemoteSessions, snapshotRemoteSessions, suspendRemoteSessions } from "./providers/remote.js";
 import { closeKvDatabases, closeSqliteDatabases } from "./providers/index.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "../parser/sql.js";
 import { LocalVectorStore } from "./vectors.js";
@@ -300,7 +300,34 @@ export interface RunSnapshot {
   thread?: ThreadContext;
   /** Snapshots of the run's Docker sandboxes (tool → image), so rewind and resume start from the same files. */
   sandboxes?: Record<string, string>;
+  /** A fan-out, each or branch stage paused because a branch's agent waits for approval: where its branches stand. */
+  branches?: BranchesPaused;
 }
+
+/**
+ * Where a stage with branches stands while one waits for a person to approve an agent's tool call.
+ * A branch arm keeps the arm it chose (its conversation is in `sessions`, as for an agent stage).
+ * A fan-out or each keeps every finished branch's result and every waiting branch's conversation,
+ * so resuming continues only the branch that was answered.
+ */
+export type BranchesPaused =
+  | { kind: "branch"; stage: number; arm: number }
+  | {
+      kind: "fanout" | "each";
+      stage: number;
+      /** How many branches the stage has; a resume of a stage that changed is refused. */
+      count: number;
+      /** For each: a hash of the list, so the state is only used for the same list. */
+      listHash?: string;
+      /** Finished branches, by index, with their results. */
+      done: Record<number, { value: unknown }>;
+      /** Waiting branches, by index: the agent's conversation and the request it waits on (none: it waits for a connection). */
+      waiting: Record<number, { session: AgentSession; key?: string; message?: string }>;
+      /** The waiting branch the run's pause asks about. */
+      asking: number;
+      /** What finished branches' tool calls did, for the stage's trace entry. */
+      effects?: string[];
+    };
 
 /** Where an agent's tool conversation stopped to wait for approval: its turns so far and the calls still to run (the first is the one waiting). */
 export interface AgentSession {
@@ -551,6 +578,12 @@ interface ExecutionContext {
   branch?: string;
   /** Hashes of what the current stage's tool calls did, for its trace entry. */
   effects?: string[];
+  /** Top-level context: the paused stage's branches (see BranchesPaused), until that stage runs again. */
+  branchesPaused?: BranchesPaused;
+  /** Top-level context: a person's answer for the branch `branchesPaused.asking` waits on. */
+  branchAnswer?: { value: unknown };
+  /** In a branch (or branch arm) that can pause for approval: the agent it calls. */
+  pauseAs?: string;
 }
 
 /** Thrown inside a run to pause it at a yield/listen with no handler. */
@@ -726,6 +759,8 @@ const DONE = new HaloError("Done");
 
 /** How many calls to machines over SSH one run keeps in `meta.remote`. */
 const REMOTE_RECORDS_MAX = 10_000;
+/** A branch of a fan-out or each that is waiting for a person (see branchWork). */
+const WAITING = Symbol("waiting");
 
 function directiveArgs(d: Directive | undefined): string[] {
   return d?.value ? d.value.split(/\s*,\s*/) : [];
@@ -1358,8 +1393,16 @@ export class HaloRuntime {
       // An agent waiting for approval of a tool call: its stage runs again, picking up its conversation with the answer.
       // A tool stage waiting for its provider's approval (a wallet fill the pipeline makes itself) runs again too.
       if (snap.waitingFor === "approval") {
+        // A branch of a fan-out or each: the answer goes to the branch the pause asked about; only that branch continues.
+        const held = snap.branches?.stage === snap.nextStage ? snap.branches : undefined;
+        if (held && held.kind !== "branch" && stage?.kind === held.kind && held.waiting[held.asking]?.key !== undefined) {
+          ctx.branchAnswer = { value: payload };
+          return { pipeline: snap.pipeline, result: this.runTop(ctx, snap.nextStage).then(done, failed) };
+        }
         const toolStage = stage?.kind === "call" && this.tools.has(stage.callee) && snap.meta.paused?.key !== undefined;
-        if (stage?.kind !== "call" || (!snap.sessions?.[snap.nextStage] && !toolStage)) throw new SignalError(`Run ${runId} is not waiting for an approval`, "RUN_NOT_FOUND");
+        // A branch arm's agent waits like an agent stage, on the arm it chose.
+        const arm = stage?.kind === "branch" && held?.kind === "branch" && !!snap.sessions?.[snap.nextStage];
+        if ((stage?.kind !== "call" && !arm) || (!snap.sessions?.[snap.nextStage] && !toolStage)) throw new SignalError(`Run ${runId} is not waiting for an approval`, "RUN_NOT_FOUND");
         ctx.approvals = { [snap.nextStage]: payload };
         ctx.approvalKeys = { [snap.nextStage]: snap.meta.paused?.key };
         return { pipeline: snap.pipeline, result: this.runTop(ctx, snap.nextStage).then(done, failed) };
@@ -1383,7 +1426,7 @@ export class HaloRuntime {
     const pipeline = this.pipelines.get(snap.pipeline);
     if (!pipeline) throw new HaloError(`Saved run is for pipeline "${snap.pipeline}", which is not loaded`);
     const ctx = this.newContext(pipeline, snap.input, 0, signal);
-    Object.assign(ctx, { data: snap.data, trace: snap.trace, current: snap.current, loops: snap.loops ?? {}, loopFeedback: snap.loopFeedback, sessions: snap.sessions, thread: snap.thread });
+    Object.assign(ctx, { data: snap.data, trace: snap.trace, current: snap.current, loops: snap.loops ?? {}, loopFeedback: snap.loopFeedback, sessions: snap.sessions, thread: snap.thread, branchesPaused: snap.branches });
     ctx.meta = { ...snap.meta, halted: undefined, paused: undefined, finishedAt: undefined, durationMs: undefined };
     seedRemoteSessions(ctx.meta.runId, snap.sandboxes);
     return ctx;
@@ -1630,7 +1673,7 @@ export class HaloRuntime {
   }
 
   private toSnapshot(ctx: ExecutionContext, nextStage: number, waitingFor?: string): RunSnapshot {
-    const { input, data, meta, trace, current, loops, loopFeedback, sessions } = ctx;
+    const { input, data, meta, trace, current, loops, loopFeedback, sessions, branchesPaused } = ctx;
     return {
       version: 1,
       pipeline: ctx.pipeline.name,
@@ -1645,6 +1688,7 @@ export class HaloRuntime {
       loopFeedback,
       ...(sessions && Object.keys(sessions).length ? { sessions } : {}),
       ...(ctx.thread ? { thread: ctx.thread } : {}),
+      ...(branchesPaused ? { branches: branchesPaused } : {}),
     };
   }
 
@@ -1661,6 +1705,8 @@ export class HaloRuntime {
       const label = stageLabel(stage);
       const t0 = performance.now();
       ctx.stageIndex = i;
+      // What a paused stage's branches did is only for that stage, the first one a resume runs.
+      if (ctx.branchesPaused && ctx.branchesPaused.stage !== i) ctx.branchesPaused = undefined;
       // One list per stage, made before any branch copies the context, so every branch adds to it.
       ctx.effects = [];
       this.emit({ type: "stage", pipeline: name, runId: ctx.meta.runId, index: i, kind: stage.kind, label, status: "start" });
@@ -2455,7 +2501,8 @@ export class HaloRuntime {
         content = await this.agentTool(agent, kit, call, ctx, hooks, resultChars, media);
       } catch (err) {
         // Keep the conversation and the calls still to run, so approving (or connecting) picks up right here.
-        const connecting = isAuthRequired(err) && ctx.depth === 0 && !ctx.branch;
+        // A branch that can pause keeps its own (its stage decides whether the state is kept).
+        const connecting = isAuthRequired(err) && ctx.depth === 0 && (!ctx.branch || ctx.pauseAs !== undefined);
         if ((err instanceof Pause && err.waitingFor === "approval") || connecting) {
           (ctx.sessions ??= {})[ctx.stageIndex] = { messages: copy(messages), pending: calls.slice(i), step: steps.done };
         }
@@ -2585,17 +2632,19 @@ export class HaloRuntime {
   private async approval(agent: Agent, target: string, args: unknown, policy: string, ctx: ExecutionContext): Promise<unknown> {
     const message = `Allow ${agent.name} to call ${target} with ${clip(formatValue(this.guard.forLog(agent, args)), 2000)}? (policy ${policy})`;
     const key = `tool:${target}:${sha256(safeJson(args)).slice(0, 16)}`;
-    return this.ask(ctx, { target, key, message, attachments: [args], named: { target, args, policy, agent: agent.name } }, agent.name, `${agent.name} needs approval to call ${target} (policy ${policy})`);
+    return this.ask(ctx, { target, key, message, attachments: [args], named: { target, args, policy, agent: agent.name }, beforeCall: true }, agent.name, `${agent.name} needs approval to call ${target} (policy ${policy})`);
   }
 
   /**
    * Put a question to a person: the answer already given to this exact request when the run paused
    * (by key), a mock, onInterrupt, or a pause. Only a top-level stage that is itself the call (an
-   * agent stage, or a tool stage for a provider's own question) can stop and pick up again.
+   * agent stage, or a tool stage for a provider's own question) can stop and pick up again, and a
+   * top-level fan-out, each or branch arm whose branch is the agent (for a question asked before
+   * the call runs, `beforeCall`: resuming asks at the same point, with nothing run in between).
    */
   private async ask(
     ctx: ExecutionContext,
-    req: { target: string; key: string; message: string; attachments: unknown[]; named: Record<string, unknown>; wallet?: { mock: boolean } },
+    req: { target: string; key: string; message: string; attachments: unknown[]; named: Record<string, unknown>; wallet?: { mock: boolean }; beforeCall?: boolean },
     owner: string,
     needs: string,
   ): Promise<unknown> {
@@ -2618,9 +2667,19 @@ export class HaloRuntime {
     const interrupt: InterruptRequest = { pipeline: ctx.pipeline.name, message: req.message, channel: "approval", attachments: req.attachments, args: [], named, current: ctx.current, context: this.snapshot(ctx) };
     if (this.config.onInterrupt) return recorded(await raceAbort(Promise.resolve(this.config.onInterrupt(interrupt)), ctx.signal));
     const stage = ctx.pipeline.pipeline[i];
+    if (ctx.pauseAs !== undefined && ctx.depth === 0) {
+      if (ctx.pauseAs === owner && req.beforeCall) {
+        if (ctx.branch && remoteBranchesOpen(this.topMeta(ctx).runId, [ctx.branch])) {
+          throw new HaloError(`${needs}, but this branch has a Docker sandbox of its own, which can't be kept while the run waits; register runtime.onInterrupt(...), or ask outside the fan-out`, { code: "APPROVAL_NEEDED" });
+        }
+        throw new Pause("approval", req.message, req.key);
+      }
+      throw new HaloError(`${needs}, but only the agent's own tool calls can pause a branch (this question comes from inside ${owner}'s tool); register runtime.onInterrupt(...)`, { code: "APPROVAL_NEEDED" });
+    }
     const own = stage?.kind === "call" && stage.callee === owner;
     if (ctx.depth > 0 || !own || ctx.branch) {
-      throw new HaloError(`${needs}, but this stage can't pause (it's inside a called pipeline, fan-out, each, or branch); register runtime.onInterrupt(...)`, { code: "APPROVAL_NEEDED" });
+      const where = ctx.depth > 0 ? `inside pipeline "${this.displayName(ctx.pipeline.name)}", which another pipeline called` : "inside a fan-out, each, or branch arm whose branch isn't the agent itself";
+      throw new HaloError(`${needs}, but this stage can't pause (it's ${where}); register runtime.onInterrupt(...), or move the agent to a top-level stage or branch`, { code: "APPROVAL_NEEDED" });
     }
     throw new Pause("approval", req.message, req.key);
   }
@@ -3392,13 +3451,113 @@ export class HaloRuntime {
 
   private async fanout(stage: FanOutStage, ctx: ExecutionContext): Promise<unknown[]> {
     const keys = stage.stages.map((_, i) => this.branchKey(ctx, i));
+    const work = this.branchWork(ctx, "fanout", keys);
     try {
-      const results = await branches(ctx.signal, (signal) => stage.stages.map((sub, i) => this.callStage(sub, { ...ctx, signal, branch: keys[i] })));
+      const results = work.settle(await branches(ctx.signal, (signal) => stage.stages.map((sub, i) => work.run(i, sub, { ...ctx, signal, branch: keys[i] }))));
       if (stage.bind) ctx.data[stage.bind] = results;
       return results;
+    } catch (err) {
+      work.failed(err);
+      throw err;
     } finally {
       await endRemoteBranches(this.topMeta(ctx).runId, keys);
     }
+  }
+
+  /**
+   * Runs the branches of a top-level fan-out or each so that one whose agent stops to ask a person
+   * (an approval its policy wants, with no one to ask at once) doesn't stop the others. `run` runs
+   * branch i, or returns WAITING when it waits (or still waits, on a resume that answered another).
+   * `settle` gives the results once every branch finished, or else pauses the run, saving what each
+   * branch did (BranchesPaused) so resuming continues only the branch that was answered. Without
+   * an approval, branches run, fail and report exactly as before.
+   */
+  private branchWork(ctx: ExecutionContext, kind: "fanout" | "each", keys: string[], list?: () => string) {
+    const count = keys.length;
+    const top = ctx.depth === 0 && !ctx.branch;
+    const held = top && ctx.branchesPaused?.stage === ctx.stageIndex ? ctx.branchesPaused : undefined;
+    const answer = held ? ctx.branchAnswer : undefined;
+    if (top) (ctx.branchesPaused = undefined), (ctx.branchAnswer = undefined);
+    if (held && (held.kind !== kind || held.count !== count || held.listHash !== list?.())) {
+      throw new HaloError(`Run ${ctx.meta.runId} paused in stage ${ctx.stageIndex + 1} of "${this.displayName(ctx.pipeline.name)}", which has changed since (its branches or its list are not the same), so it can't continue`, { code: "RESUME_MISMATCH" });
+    }
+    const saved = held?.kind === kind ? held : undefined;
+    // What the saved stage's finished branches' tool calls did still counts in its trace entry.
+    if (saved?.effects) (ctx.effects ??= []).push(...saved.effects);
+    const done: Record<number, { value: unknown }> = {};
+    const waiting: Record<number, { session: AgentSession; key?: string; message?: string }> = {};
+    const connecting: Record<number, AgentSession> = {};
+    const stage = ctx.stageIndex;
+
+    const run = async (i: number, call: CallStage, base: ExecutionContext): Promise<unknown> => {
+      const finished = saved?.done[i];
+      if (finished) {
+        done[i] = finished;
+        return finished.value;
+      }
+      const was = saved?.waiting[i];
+      const answered = was?.key !== undefined && i === saved!.asking && answer !== undefined;
+      // Waiting for a person who hasn't answered it yet: it stays as it is.
+      if (was?.key !== undefined && !answered) {
+        waiting[i] = was;
+        return WAITING;
+      }
+      // Only a branch that is itself an agent call can stop and pick up its conversation later.
+      const agent = top && !!call.method && this.agents.has(call.callee);
+      const own: ExecutionContext = agent
+        ? {
+            ...base,
+            pauseAs: call.callee,
+            sessions: was ? { [stage]: copy(was.session) } : {},
+            approvals: answered ? { [stage]: answer!.value } : undefined,
+            approvalKeys: answered ? { [stage]: was!.key } : undefined,
+          }
+        : base;
+      try {
+        const value = await this.callStage(call, own);
+        done[i] = { value };
+        return value;
+      } catch (err) {
+        const session = own.sessions?.[stage];
+        if (agent && err instanceof Pause && err.waitingFor === "approval" && session) {
+          waiting[i] = { session, key: err.key, message: err.message };
+          return WAITING;
+        }
+        if (agent && isAuthRequired(err) && session) connecting[i] = session;
+        throw err;
+      }
+    };
+
+    const keep = (asking: number, w: typeof waiting): void => {
+      ctx.branchesPaused = { kind, stage, count, ...(list ? { listHash: list() } : {}), done, waiting: w, asking, ...(ctx.effects?.length ? { effects: [...ctx.effects] } : {}) };
+    };
+
+    const settle = (results: unknown[]): unknown[] => {
+      const asking = Object.keys(waiting).map(Number).sort((a, b) => a - b)[0];
+      if (asking === undefined) return results;
+      const w = waiting[asking]!;
+      // A branch's own Docker sandbox isn't kept while a run waits (and keep(fork:) needs every branch's).
+      if (remoteBranchesOpen(this.topMeta(ctx).runId, keys)) {
+        throw new HaloError(`${w.message ?? "A branch needs approval"}: a branch of this ${kind === "each" ? "each" : "fan-out"} waits for a person, but its branches have Docker sandboxes of their own, which can't be kept while the run waits; register runtime.onInterrupt(...)`, { code: "APPROVAL_NEEDED" });
+      }
+      keep(asking, waiting);
+      throw new Pause("approval", w.message, w.key);
+    };
+
+    // A connection a branch needs pauses the run (see executePipeline). Once an approval is part of
+    // this stage, what the branches did is kept for that pause too; otherwise the stage runs again
+    // from the start when the run resumes, as it always has.
+    const failed = (err: unknown): void => {
+      if (!top || !isAuthRequired(err) || ctx.signal.aborted || (!saved && !Object.keys(waiting).length)) return;
+      const w = { ...waiting };
+      // A branch the failure stopped goes back to where it last waited.
+      for (const [i, was] of Object.entries(saved?.waiting ?? {})) if (!done[+i] && !w[+i]) w[+i] = was;
+      // The branch that needs the connection continues its conversation once it's connected.
+      for (const [i, session] of Object.entries(connecting)) w[+i] = { session };
+      keep(Object.keys(w).map(Number).filter((i) => w[i]!.key !== undefined).sort((a, b) => a - b)[0] ?? -1, w);
+    };
+
+    return { run, settle, failed };
   }
 
   /** Branch `i` of the fan-out at the current stage: unique within the run, nested under the branch it's in. */
@@ -3407,10 +3566,33 @@ export class HaloRuntime {
   }
 
   private async branch(stage: BranchStage, ctx: ExecutionContext): Promise<unknown> {
-    const arm = stage.arms.findIndex((a) => !a.expr || truthy(this.evalCond(a.expr, ctx)));
+    const top = ctx.depth === 0 && !ctx.branch;
+    const held = top && ctx.branchesPaused?.stage === ctx.stageIndex ? ctx.branchesPaused : undefined;
+    if (held) ctx.branchesPaused = undefined;
+    if (held && (held.kind !== "branch" || !stage.arms[held.arm])) {
+      throw new HaloError(`Run ${ctx.meta.runId} paused in stage ${ctx.stageIndex + 1} of "${this.displayName(ctx.pipeline.name)}", which has changed since, so it can't continue`, { code: "RESUME_MISMATCH" });
+    }
+    // A run that paused in an arm continues in that arm, without evaluating the conditions again.
+    const arm = held?.kind === "branch" ? held.arm : stage.arms.findIndex((a) => !a.expr || truthy(this.evalCond(a.expr, ctx)));
     this.emit({ type: "branch", pipeline: ctx.pipeline.name, runId: ctx.meta.runId, index: ctx.stageIndex, arm, condition: stage.arms[arm]?.condition });
     // No matching arm and no else: the value passes through unchanged.
-    const value = arm < 0 ? ctx.current : await this.callStage(stage.arms[arm]!.call, ctx);
+    if (arm < 0) {
+      if (stage.bind) ctx.data[stage.bind] = ctx.current;
+      return ctx.current;
+    }
+    const call = stage.arms[arm]!.call;
+    // An arm that is an agent call can pause for approval of a tool call it chose, like an agent stage.
+    const pausable = top && !!call.method && this.agents.has(call.callee);
+    if (pausable) ctx.pauseAs = call.callee;
+    let value: unknown;
+    try {
+      value = await this.callStage(call, ctx);
+    } catch (err) {
+      if (pausable && err instanceof Pause) ctx.branchesPaused = { kind: "branch", stage: ctx.stageIndex, arm };
+      throw err;
+    } finally {
+      if (pausable) ctx.pauseAs = undefined;
+    }
     if (stage.bind) ctx.data[stage.bind] = value;
     return value;
   }
@@ -3431,7 +3613,10 @@ export class HaloRuntime {
     }
     const { callee, method } = stage.call;
 
-    const results: unknown[] = new Array(list.length);
+    const keys = list.map((_, i) => this.branchKey(ctx, i));
+    const items = list;
+    const work = this.branchWork(ctx, "each", keys, () => sha256(safeJson(items)));
+    let results: unknown[] = new Array(list.length);
     let next = 0;
     let failed = false;
     const worker = async (signal: AbortSignal) => {
@@ -3441,7 +3626,8 @@ export class HaloRuntime {
         const data: Record<string, unknown> = { ...ctx.data, [stage.item]: list[i], index: i };
         if (isPlainObject(data[callee])) data[callee] = { ...(data[callee] as object) };
         try {
-          results[i] = await this.callStage(stage.call, { ...ctx, data, current: list[i], signal, branch: this.branchKey(ctx, i) });
+          // An item waiting for a person doesn't stop the worker: it goes on to the next item.
+          results[i] = await work.run(i, stage.call, { ...ctx, data, current: list[i], signal, branch: keys[i] });
         } catch (err) {
           failed = true;
           throw err;
@@ -3450,8 +3636,12 @@ export class HaloRuntime {
     };
     try {
       await branches(ctx.signal, (signal) => Array.from({ length: Math.min(concurrency, list.length) }, () => worker(signal)));
+      results = work.settle(results);
+    } catch (err) {
+      work.failed(err);
+      throw err;
     } finally {
-      await endRemoteBranches(this.topMeta(ctx).runId, list.map((_, i) => this.branchKey(ctx, i)));
+      await endRemoteBranches(this.topMeta(ctx).runId, keys);
     }
 
     if (callee !== "System" && !this.isThreadCall(callee)) this.store(ctx, callee, method, results);

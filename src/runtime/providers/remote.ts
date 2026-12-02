@@ -1393,6 +1393,14 @@ export function seedRemoteSessions(runId: string, images: Record<string, string>
 }
 
 /**
+ * Whether any of these fan-out branches (or a branch nested in one) has a sandbox of its own in
+ * this run. Those aren't kept while a run waits, so a fan-out with one can't pause.
+ */
+export function remoteBranchesOpen(runId: string, branches: string[]): boolean {
+  return [...sessions.values()].some((s) => s.runId === runId && s.branch !== "" && branches.some((b) => s.branch === b || s.branch.startsWith(`${b}/`)));
+}
+
+/**
  * A fan-out ended: snapshot and stop the sandboxes its branches forked, keeping the snapshots so
  * `keep(fork: n)` can carry one branch's work on. `branches` are the branch keys, in order.
  */
