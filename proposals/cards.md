@@ -214,7 +214,7 @@ The tier is the highest of these. None of them reads a model's words.
 
 | Tier | Answer from | Needs |
 |---|---|---|
-| `low` | A notification action (only for cards the notification shows whole: a `yield` with author text and no evidence), Slack or Telegram buttons, the card, Studio, a legacy link | An enrolled device's signature, or a verified, mapped chat user. Without `users`, a chat click is anyone in the channel and counts as a legacy link |
+| `low` | A notification action or Slack / Telegram buttons, only for cards the message shows whole (a `yield` with author text and no evidence; a tool approval gets an **Open card** button instead), the card, Studio, a legacy link | An enrolled device's signature, or a verified, mapped chat user. Without `users`, a chat click is anyone in the channel and counts as a legacy link |
 | `medium` | The opened card in the PWA, Studio, the API, a legacy link (until `cards.links` says otherwise) | The card on screen for at least 1 second; once step 5 ships, a passkey with user verification, and then the API, WebSocket, tickets and legacy links are refused too |
 | `high` | The opened card in the PWA, or Studio with a passkey prompt (same origin, same RP ID) | Passkey, and **two different users**. A bearer token alone (`/signal`, the WebSocket, a stream ticket), a legacy link and chat buttons are refused, the operator's token included. The break-glass path is `halo resume` on the host. With no `users`, there is one person: `high` needs the operator's passkey and says "one approver" |
 
