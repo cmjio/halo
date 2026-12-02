@@ -28,7 +28,6 @@ import { checkLinked, type LinkedProgram } from "../linker/index.js";
 import { linkFile } from "../linker/node.js";
 import { parse } from "../parser/index.js";
 import { SCHEMA_TYPES } from "../parser/builtins.js";
-import type { CallStage, ParseResult, PipelineDeclaration } from "../parser/types.js";
 import {
   checkPackageManifest,
   PACK_EXCLUDE,
@@ -42,6 +41,7 @@ import { packFiles, PackageError, sha256, type PackageData, type Packed } from "
 import { hostedProblems, reachableFromExports } from "./check.js";
 import { HaloRuntime } from "../runtime/runtime.js";
 import { plan } from "../plan.js";
+import { pausePath } from "../parser/pauses.js";
 import type { ProviderInfo } from "../runtime/tools.js";
 import { hostOf } from "./manifest.js";
 
@@ -92,45 +92,8 @@ export function hostedSources(dir: string, manifest: PackageManifest): HostedSou
 
 // ── Pauses ──
 
-/**
- * How `pipeline` can pause, as a chain of names (`DraftReply → Review → |! yield`), or
- * undefined when it can't. Follows calls into other pipelines; an agent whose policies
- * ask for approval counts as a pause.
- */
-export function pausePath(program: ParseResult, pipeline: string): string | undefined {
-  const pipelines = new Map(program.pipelines.map((p) => [p.name, p]));
-  const agents = new Map(program.agents.map((a) => [a.name, a]));
-  const policies = new Map(program.policies.map((p) => [p.name, p]));
-  const show = (n: string) => program.names?.[n] ?? n;
-  const approves = (agent: string) =>
-    (agents.get(agent)?.requires ?? []).find((p) => (policies.get(p)?.rules ?? []).some((r) => r.name === "ApproveTools" || r.name === "ApproveEffects"));
-  const visit = (p: PipelineDeclaration, chain: string[], seen: Set<string>): string | undefined => {
-    const call = (c: CallStage): string | undefined => {
-      const isPipeline = !c.method || (c.implicit && !agents.has(c.callee) && pipelines.has(c.callee));
-      if (isPipeline) {
-        const next = pipelines.get(c.callee);
-        if (!next || seen.has(next.name)) return undefined;
-        seen.add(next.name);
-        return visit(next, [...chain, show(next.name)], seen);
-      }
-      const policy = agents.has(c.callee) ? approves(c.callee) : undefined;
-      return policy ? [...chain, `${show(c.callee)}.${c.method} (policy ${show(policy)} asks for approval)`].join(" → ") : undefined;
-    };
-    for (const s of p.pipeline) {
-      let hit: string | undefined;
-      if (s.kind === "interrupt") hit = [...chain, "|! yield"].join(" → ");
-      else if (s.kind === "listen") hit = [...chain, `~> listen(${show(s.target)})`].join(" → ");
-      else if (s.kind === "call") hit = call(s);
-      else if (s.kind === "fanout") for (const c of s.stages) hit ??= call(c);
-      else if (s.kind === "branch") for (const a of s.arms) hit ??= call(a.call);
-      else if (s.kind === "each") hit = call(s.call);
-      if (hit) return hit;
-    }
-    return undefined;
-  };
-  const root = pipelines.get(pipeline);
-  return root ? visit(root, [show(pipeline)], new Set([pipeline])) : undefined;
-}
+// Pure, in the parser, so `halo validate` (and the browser playground) can use it too.
+export { pausePath };
 
 // ── Interfaces ──
 
