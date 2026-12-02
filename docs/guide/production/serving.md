@@ -184,6 +184,8 @@ The page shows a file's address as a link only when it is an `http` or `https` a
 
 The same applies to a run paused because an agent's tool call needs approval (`waitingFor: "approval"`, see [Agents with Tools](../agents-with-tools.md#approvals)). The message names the agent, the call, and all of its arguments (never cut), and approving runs that call. A call whose arguments are too long to review (over 20,000 characters) is refused instead of asked about.
 
+The pages Halo renders for a link (approval, and [Connect](#connecting-an-account)) are sent with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. They load nothing from elsewhere, can't be shown inside another site's frame (which would let that site put its own buttons over Approve), and don't send the link's signature on in a `Referer`. (`media-src 'self'` is added to the policy so a recording or video in the question still plays.) A Connect page also lets its one button send the browser to the provider's sign-in address, which browsers check against `form-action` too. Studio's page at `/` gets only `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`, no script policy.
+
 ### Slack buttons
 
 With `notify.slack` alone, the announcement is a message with the link. Add your Slack app's signing secret, and it also gets **Approve** and **Reject** buttons:
