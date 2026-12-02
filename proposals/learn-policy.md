@@ -182,7 +182,7 @@ What keeps it from reaching production:
 - `halo serve` refuses to start with `observe` set in `RuntimeConfig`.
 - The run's authority is **exactly** what it would be without the flag. The flag adds records, never permissions, so an accidental `--observe` in production is a logging change, not a security change.
 
-Review correction: log-only egress changes more than private addresses. The original text said that was its one behaviour change. It is stricter in every way listed above, and each difference is printed. A run under `--observe` with hosts is therefore *not* the same run. Its agent sees refusals the production run wouldn't, and acts differently afterwards. Its acts are marked `observe: true`, and they validate a candidate but are not evidence for one. Without `AllowHosts` in the observed set, the proxy isn't started and nothing changes.
+Review correction: log-only egress changes more than private addresses. The original text said that was its one behaviour change. It is stricter in every way listed above, and each difference is printed. A run under `--observe` with hosts is therefore *not* the same run. Its agent sees refusals the production run wouldn't, and acts differently afterwards. Its `facts.candidate` is set, and its acts validate a candidate but are never learning evidence. Without `AllowHosts` in the observed set, the proxy isn't started and nothing changes.
 
 ### 3. Which runs count: the poisoning problem
 
