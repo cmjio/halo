@@ -32,6 +32,8 @@ import { mockEverything, splitMocks } from "../runtime/mocks.js";
 import { SIGNATURE_HEADER, signBody } from "../runtime/signing.js";
 import { SqliteTelemetry } from "../runtime/telemetry.js";
 import { walletNames, walletUnsafeTool } from "../runtime/wallet-rules.js";
+import { readMcpLock } from "../runtime/mcp-lock.js";
+import { mcpDeclarations, pinnedEntry, startupDrift } from "../runtime/mcp-pin.js";
 import { answerToEvent, APPROVED, formatValue, isPlainObject } from "../runtime/values.js";
 import { checkTimeZone, CronError, nextSlot, parseCron, slotsBetween, type CronSchedule } from "./cron.js";
 import { parseDuration } from "../parser/builtins.js";
@@ -218,6 +220,11 @@ export interface ServeOptions extends ServeConfig {
   project?: string;
   /** Every run is a dry run (`halo serve --mocks <file>`): no model is called and no tool runs. */
   dryRun?: boolean;
+  /**
+   * Start even when a locked MCP server's tools changed since halo.lock pinned them (`--allow-drift`).
+   * The changed tools are still refused at run time, unless their declaration says drift: "warn".
+   */
+  allowDrift?: boolean;
   /** How long to wait before each further try of a run callback. Default 2s, 10s, 60s. */
   callbackRetryMs?: number[];
   /** Start the cron timer. Default true (tests call tick() instead). */
@@ -547,6 +554,19 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
           `Every file served here runs in one process, so they can't be served together: serve them from separate processes (a separate halo serve for each, with its own stateDir)`,
       );
     }
+  }
+
+  // MCP servers whose tools changed since halo.lock pinned them: found at deploy time, not in the middle of a run.
+  const pinned = readMcpLock(resolve(options.root ?? process.cwd()));
+  if (Object.keys(pinned).length && !options.dryRun) {
+    const programs = loaded.map((l, i) => ({ ast: l.ast, rt: runtimes[i]! }));
+    const { drifted, unreadable } = await startupDrift(mcpDeclarations(programs, resolve(options.root ?? process.cwd())), pinned);
+    for (const u of unreadable) logger.warn(`[halo] couldn't compare ${u} with halo.lock; its calls are still checked`);
+    if (drifted.length && !options.allowDrift) {
+      await Promise.all(runtimes.map((r) => r.close()));
+      throw new ServeError(`These MCP servers' tools changed since halo.lock pinned them:\n  ${drifted.join("\n  ")}\nRun halo mcp diff to read them and halo mcp lock to accept them, or start with --allow-drift (the changed tools are still refused)`);
+    }
+    for (const d of drifted) logger.warn(`[halo] drifted (refused until locked): ${d}`);
   }
 
   const entry = (name: string) => {
@@ -1592,7 +1612,7 @@ ${files}
   const mcpTool = (e: Entry) => {
     let info = toolInfo.get(e.name);
     if (!info) {
-      const effects = pipelineEffects(e.ast, e.name, (provider) => e.runtime.toolProviderInfo(provider));
+      const effects = pipelineEffects(e.ast, e.name, (provider) => e.runtime.toolProviderInfo(provider), pinnedEntry(pinned, resolve(options.root ?? process.cwd())));
       info = { description: describePipelineTool({ name: e.name, params: e.decl.params, returnType: e.decl.returnType, file: basename(e.file) }, effects), annotations: effects ? annotationsFromEffects(effects) : {} };
       toolInfo.set(e.name, info);
     }
