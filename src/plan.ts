@@ -12,7 +12,7 @@ import { withSandbox } from "./runtime/sandbox-agents.js";
 import type { Agent, CallStage, ParseResult, PipelineDeclaration, PipelineStage } from "./parser/types.js";
 import { AdapterRegistry } from "./runtime/adapter.js";
 import { costAt, priceOf, type Prices } from "./runtime/prices.js";
-import { toolMatches } from "./runtime/policies.js";
+import { commandLimitsFor, toolMatches } from "./runtime/policies.js";
 import type { ProviderInfo, ToolEffect, ToolMethod } from "./runtime/tools.js";
 import { stageLabel } from "./parser/labels.js";
 import { displayText } from "./linker/names.js";
@@ -39,13 +39,28 @@ export function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string 
   return v === undefined ? undefined : lit(v);
 }
 
-/** What a Remote tool reaches: for SSH, the host, login, port, key and how its host key is checked. */
+/** The command rules a Remote declaration carries (commands:, denyCommands:), as plan words. */
+function commandNotes(tool: Pick<ToolDeclaration, "argList">): string[] {
+  const list = (name: string) => {
+    const v = literalArg(tool, name);
+    return v === undefined ? undefined : (Array.isArray(v) ? v : [v]).map(String);
+  };
+  const allow = list("commands");
+  const deny = list("denyCommands");
+  const out: string[] = [];
+  if (allow) out.push(allow.length ? `run sends only ${allow.map((p) => `"${p}"`).join(", ")} (one simple command, sent as its checked words; no env:)` : "run is refused (commands: [] allows none)");
+  if (deny) out.push(`run refuses ${deny.map((p) => `"${p}"`).join(", ")}${allow ? "" : " (and anything that isn't one simple command; no env:)"}`);
+  return out;
+}
+
+/** What a Remote tool reaches: for SSH, the host, login, port, key and how its host key is checked; and the limits on its commands. */
 export function remoteSummary(tool: Pick<ToolDeclaration, "argList" | "provider">): string | undefined {
   if (tool.provider !== "Remote") return undefined;
   const spec = literalArg(tool, 0);
   const backend = backendOf(spec);
   if (!backend) return undefined;
-  if (backend !== "ssh") return `Remote: ${backend === "auto" ? "a sandbox (Docker if it's running, else E2B, else Daytona)" : `a ${backend} sandbox`}, made for the run and deleted after`;
+  const rules = commandNotes(tool);
+  if (backend !== "ssh") return [`Remote: ${backend === "auto" ? "a sandbox (Docker if it's running, else E2B, else Daytona)" : `a ${backend} sandbox`}, made for the run and deleted after`, ...rules].join("; ");
   let t: ReturnType<typeof parseSshTarget>;
   try {
     t = parseSshTarget(spec as string);
@@ -62,13 +77,19 @@ export function remoteSummary(tool: Pick<ToolDeclaration, "argList" | "provider"
       : literalArg(tool, "accept_new_hosts") === true
         ? "trusted the first time (accept_new_hosts), then checked"
         : "must already be in known_hosts";
+  const reuse = literalArg(tool, "reuse") === true;
   return [
-    `Remote over SSH to ${t.host}`,
-    `user ${t.user ?? "from ~/.ssh/config, else yours"}`,
-    `port ${t.port ?? "from ~/.ssh/config, else 22"}`,
-    `key ${typeof key === "string" ? key : "from your ssh agent and ~/.ssh/config"}`,
-    `host key ${hostKey}`,
-  ].join(", ");
+    [
+      `Remote over SSH to ${t.host}`,
+      `user ${t.user ?? "from ~/.ssh/config, else yours"}`,
+      `port ${t.port ?? "from ~/.ssh/config, else 22"}`,
+      `key ${typeof key === "string" ? key : "from your ssh agent and ~/.ssh/config"}`,
+      `host key ${hostKey}`,
+      reuse ? "one connection shared by the run (private socket, closed when the run ends)" : "a new connection for each call",
+    ].join(", "),
+    ...rules,
+    "each call is recorded in the run's trace (host, command, exit code, output hash)",
+  ].join("; ");
 }
 
 export interface PlanStep {
@@ -403,6 +424,16 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         const remote = tools.get(name);
         const summary = remote ? remoteSummary(remote) : undefined;
         if (summary) step.notes.push(`${name}: ${summary}`);
+        // What this agent's policies add to the tool's own limits on run: each must allow the command.
+        if (remote?.provider === "Remote") {
+          for (const l of commandLimitsFor(rulesOf(agent), name)) {
+            step.notes.push(
+              l.allow
+                ? `${name}.run, by policy ${l.by}: only ${l.allow.length ? l.allow.map((p) => `"${p}"`).join(", ") : "no commands"} (one simple command, sent as its checked words; no env:)`
+                : `${name}.run, by policy ${l.by}: refuses ${l.deny!.map((p) => `"${p}"`).join(", ")} (and anything that isn't one simple command; no env:)`,
+            );
+          }
+        }
         step.notes.push(...authNote(name));
         const known = mcpMethods(remote);
         if (known) {
