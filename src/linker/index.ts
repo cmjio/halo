@@ -18,7 +18,7 @@
 
 import { parse, render } from "../parser/index.js";
 import { validate, type Diagnostic, type ValidateOptions } from "../parser/validate.js";
-import { TOOL_PROVIDERS, TOOL_RULES, includes } from "../parser/builtins.js";
+import { COMMAND_RULES, TOOL_PROVIDERS, TOOL_RULES, includes } from "../parser/builtins.js";
 import type { Agent, Arg, CallStage, Loc, ParseResult, PipelineDeclaration, PipelineStage, PolicyDeclaration, SchemaDeclaration, ToolDeclaration, UseDeclaration, Value } from "../parser/types.js";
 import { normalizePackageName, parsePackageName, qualifiedProvider, type HostedPipelineInterface, type ModelSlot, type PackageResolver, type ResolvedPackage } from "../registry/contract.js";
 import { displayText, isQualified } from "./names.js";
@@ -587,8 +587,9 @@ class Linker {
 
   private policy(unit: Unit, p: PolicyDeclaration): PolicyDeclaration {
     const rules = p.rules.map((r) => {
-      if (!includes(TOOL_RULES, r.name) || r.name.endsWith("Effects")) return r;
-      const patterns = r.name === "DenyArgs" ? 1 : r.args.length;
+      if (!(includes(TOOL_RULES, r.name) || includes(COMMAND_RULES, r.name)) || r.name.endsWith("Effects")) return r;
+      // AllowCommands(Tool, "command pattern", ...): only the first argument names a tool.
+      const patterns = r.name === "DenyArgs" || includes(COMMAND_RULES, r.name) ? 1 : r.args.length;
       return { ...r, args: r.args.map((a, i) => (i < patterns ? this.resolvePattern(unit, a) : a)) };
     });
     return { ...p, name: this.resolve(unit, p.name), rules, rawRules: rules.map((r) => `${r.name}(${r.args.join(", ")})`) };

@@ -6,7 +6,8 @@
  * as Tone(...) are reported by the validator and skipped here.
  *
  * Tool rules (AllowTools, DenyTools, AllowEffects, ApproveTools, ApproveEffects,
- * DenyArgs) run on the tool calls an agent chooses, before they run.
+ * DenyArgs) run on the tool calls an agent chooses, before they run. So do AllowCommands and
+ * DenyCommands, which check (and rewrite) the command a Remote tool's `run` sends.
  */
 
 import { aKind, type MediaKind } from "./media-ref.js";
@@ -14,6 +15,7 @@ import type { PolicyDeclaration, PolicyRule, Agent } from "../parser/types.js";
 import { HaloError, PolicyViolation } from "./errors.js";
 import { splitToolPath } from "../linker/names.js";
 import { safeRegex, type SafeRegex } from "./safe-regex.js";
+import { checkCommand, CommandRefusal, cwdProblem, envProblem, type CommandLimit } from "./command-rules.js";
 
 export interface Violation {
   policy: string;
@@ -411,6 +413,21 @@ function compare(a: unknown, op: string, b: unknown): boolean {
   }
 }
 
+/**
+ * The command limits policies put on a Remote tool's `run`, one per AllowCommands / DenyCommands
+ * rule that names the tool. `rules` are an agent's rules, in order.
+ */
+export function commandLimitsFor(rules: Array<{ policy: string; name: string; args: string[] }>, tool: string): CommandLimit[] {
+  const out: CommandLimit[] = [];
+  for (const r of rules) {
+    if (r.name !== "AllowCommands" && r.name !== "DenyCommands") continue;
+    const [named = "", ...patterns] = r.args;
+    if (!toolMatches(named, `${tool}.run`)) continue;
+    out.push(r.name === "AllowCommands" ? { by: r.policy, allow: patterns } : { by: r.policy, deny: patterns });
+  }
+  return out;
+}
+
 interface BoundRule {
   policy: string;
   rule: PolicyRule;
@@ -606,6 +623,38 @@ export class PolicyEngine {
       if (category) this.violate(b, `${target} was refused: its arguments were blocked (${DESCRIPTIONS[category] ?? category + " detected"})`, "tool", hooks);
     }
     return out;
+  }
+
+  /**
+   * Check the command an agent chose to send with a Remote tool's `run` against the agent's
+   * AllowCommands and DenyCommands rules for that tool. Returns the arguments to use: the command
+   * is rewritten to the words that were checked, each quoted, so what runs is what was matched.
+   * With a rule in force an `env` is refused too (LD_PRELOAD or PATH would change what an allowed
+   * program does). A refused call records a violation and throws.
+   */
+  checkCommand(agent: Agent, tool: string, args: unknown, hooks: PolicyHooks): unknown {
+    const bound = this.rulesFor(agent);
+    const rules = bound.map((b) => ({ policy: b.policy, name: b.rule.name, args: b.rule.args }));
+    const limits = commandLimitsFor(rules, tool);
+    if (!limits.length || !isRecord(args)) return args;
+    // The rule that spoke, for the violation: the first of that kind in the policy that was named.
+    const culprit = (rule: string, by: string) => bound.find((b) => b.rule.name === rule && b.policy === by && toolMatches(b.rule.args[0] ?? "", `${tool}.run`)) ?? bound.find((b) => b.rule.name === rule)!;
+    const refuse = (rule: string, by: string, message: string): never => this.violate(culprit(rule, by), `${tool}.run was refused: ${message}`, "tool", hooks);
+    const command = args.command;
+    // A missing or odd command is the tool's to report.
+    if (typeof command !== "string") return args;
+    const first = limits[0]!;
+    const rule = first.allow ? "AllowCommands" : "DenyCommands";
+    const env = envProblem(args.env);
+    if (env) refuse(rule, first.by, env);
+    const cwd = cwdProblem(args.cwd);
+    if (cwd) refuse(rule, first.by, cwd);
+    try {
+      return { ...args, command: checkCommand(command, limits).command };
+    } catch (e) {
+      if (e instanceof CommandRefusal) return refuse(e.rule, e.by, e.message);
+      throw e;
+    }
   }
 
   /**

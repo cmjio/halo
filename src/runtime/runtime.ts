@@ -2462,6 +2462,8 @@ export class HaloRuntime {
       check = this.guard.checkToolCall(agent, entry.target, entry.method.effect, call.args, hooks);
       // The call is part of the agent's answer: its Redact rules mask the arguments and its Block rules refuse them.
       args = this.guard.checkToolArgs(agent, entry.target, call.args, hooks);
+      // AllowCommands / DenyCommands: a command for a machine is checked as words, and sent as the words that were checked.
+      if (entry.tool.provider === "Remote" && entry.method.name === "run") args = this.guard.checkCommand(agent, entry.tool.name, args, hooks);
     } catch (err) {
       if (!(err instanceof PolicyViolation)) throw err;
       report("refused", err.message);
