@@ -18,6 +18,7 @@ import {
   BLOCK_CATEGORIES,
   CONTEXT_NAMESPACES,
   DIRECTIVES,
+  COMMAND_RULES,
   ENFORCED_RULES,
   MEDIA_FIELDS,
   MEDIA_NAMES,
@@ -43,6 +44,8 @@ import { PRESET_NAMES, findPreset } from "../runtime/presets.js";
 import { DEFAULT_LOCKED, TOOL_ARG_RULES } from "../runtime/tool-rules.js";
 import { canBacktrackBadly, FALLBACK_MS, regexProblem, type RegexOptions } from "../runtime/safe-regex.js";
 import { sandboxChoice, sandboxProblem } from "../runtime/sandbox-agents.js";
+import { patternProblem, patternWarning } from "../runtime/command-rules.js";
+import { backendOf } from "../runtime/providers/remote-target.js";
 import { PARAMETERISED_SQL_PROVIDERS, sqlArgProblem } from "./sql.js";
 import { parseCondition, render } from "./index.js";
 import { splitToolPath } from "../linker/names.js";
@@ -153,6 +156,7 @@ class Validator {
       if (t.provider === "Remote") {
         this.checkRemoteSecrets(t);
         this.checkRemoteHostKeys(t);
+        this.checkRemoteCommands(t);
       }
       if (t.provider === "Bash") this.checkBashEnv(t);
       if (t.provider === "MCP") this.checkMcp(t);
@@ -272,8 +276,64 @@ class Validator {
         }
       } else if (includes(TOOL_RULES, rule.name)) {
         this.checkToolRule(g, rule);
+      } else if (includes(COMMAND_RULES, rule.name)) {
+        this.checkCommandRule(g, rule);
       } else if ((rule.name === "MaxWords" || rule.name === "MaxChars" || rule.name === "MaxTokens" || rule.name === "MaxSpend") && !(Number(rule.args[0]) >= 0)) {
         this.add("error", `Policy "${g.name}": ${rule.name} needs a numeric limit`, g.loc);
+      }
+    }
+  }
+
+  /** AllowCommands(Tool, "pattern", ...) and DenyCommands(Tool, "pattern", ...): the tool must be a Remote, each pattern readable. */
+  private checkCommandRule(g: ParseResult["policies"][number], rule: { name: string; args: string[] }) {
+    const where = `Policy "${g.name}": ${rule.name}`;
+    const [named, ...patterns] = rule.args;
+    if (!named) return this.add("error", `${where}(...) needs a Remote tool and at least one command pattern, e.g. ${rule.name}(Box, "systemctl status *")`, g.loc);
+    if (!patterns.length) {
+      this.add("error", `${where}(${named}) needs at least one command pattern, e.g. ${rule.name}(${named}, "systemctl status *")${rule.name === "AllowCommands" ? "; with none, no command is allowed (hide run with AllowTools or DenyTools instead)" : ""}`, g.loc);
+    }
+    const tool = splitToolPath(named).tool;
+    const declared = this.tools.get(tool);
+    if (tool !== "*" && !declared && !this.sandboxTools.has(tool)) {
+      const near = didYouMean(tool, [...this.tools.values()].filter((x) => x.provider === "Remote").map((x) => x.name));
+      this.add(near ? "error" : "warning", `${where}(${named}) names "${tool}", which is not a declared tool${near ? `; did you mean ${near}?` : ""}`, g.loc, tool);
+    } else if (declared && declared.provider !== "Remote") {
+      this.add("error", `${where}(${named}): ${tool} is a ${declared.provider} tool; command rules are for Remote tools (to limit a ${declared.provider} command, use DenyArgs or a Match on the tool)`, g.loc, tool);
+    }
+    for (const p of patterns) {
+      const problem = patternProblem(p);
+      if (problem) this.add("error", `${where}: ${problem}`, g.loc);
+      else {
+        const warn = rule.name === "AllowCommands" ? patternWarning(p) : undefined;
+        if (warn) this.add("warning", `${where}: ${warn}`, g.loc);
+      }
+    }
+  }
+
+  /** A Remote's commands: and denyCommands: (lists of command patterns) and reuse: (true or false, SSH only). */
+  private checkRemoteCommands(t: ToolDeclaration) {
+    for (const key of ["commands", "denyCommands"]) {
+      const arg = t.argList.find((a) => a.name === key)?.value;
+      if (!arg) continue;
+      const items = arg.kind === "list" ? arg.items : [arg];
+      if (!items.length && key === "denyCommands") this.add("error", `Tool "${t.name}": denyCommands: needs at least one pattern`, t.loc);
+      if (!items.length && key === "commands") this.add("warning", `Tool "${t.name}": commands: [] allows no command at all, so run can't be used`, t.loc);
+      for (const v of items) {
+        if (v.kind !== "string") this.add("error", `Tool "${t.name}": ${key}: lists patterns in quotes, like ${key}: ["systemctl status *"]`, t.loc);
+        else {
+          const problem = patternProblem(v.value);
+          if (problem) this.add("error", `Tool "${t.name}": ${key}: ${problem}`, t.loc);
+          else if (key === "commands" && patternWarning(v.value)) this.add("warning", `Tool "${t.name}": commands: ${patternWarning(v.value)}`, t.loc);
+        }
+      }
+    }
+    const reuse = t.argList.find((a) => a.name === "reuse")?.value;
+    if (reuse) {
+      if (reuse.kind !== "bool") this.add("error", `Tool "${t.name}": reuse: is true or false`, t.loc);
+      else {
+        const first = t.argList.find((a) => !a.name)?.value;
+        const backend = first?.kind === "string" ? backendOf(first.value) : undefined;
+        if (reuse.value && backend && backend !== "ssh") this.add("error", `Tool "${t.name}": reuse: shares a connection to a machine over SSH; ${backend === "auto" ? "a sandbox" : `${backend}`} has none`, t.loc);
       }
     }
   }
