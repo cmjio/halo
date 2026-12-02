@@ -48,6 +48,15 @@ describe("examples folder", () => {
   });
 });
 
+/**
+ * An example whose steps need a particular kind of value (a list of passages, a list of phrasings)
+ * can't run on the generic `{ ok: true }` mock; it names the shapes it needs here.
+ */
+const PASSAGE = { id: "p1", text: "Refunds take five days.", source: "handbook/billing.md", doc: "handbook/billing.md", score: 0.9, scores: { rerank: 0.9 } };
+const SHAPED_MOCKS: Record<string, Record<string, MockValue>> = {
+  "hybrid-retrieval.halo": { Handbook: [PASSAGE], Ranker: [PASSAGE], Docs: { source: "handbook/billing.md", type: "markdown", text: "# Billing\n\nRefunds take five days." }, Rewriter: ["q1", "q2", "q3"] },
+};
+
 // Every example must be valid Halo and run end to end with generic mocks.
 describe("all examples", () => {
   for (const file of files) {
@@ -60,7 +69,7 @@ describe("all examples", () => {
     test(`${file} runs every pipeline with mocks`, async () => {
       const { ast, rt } = await load(file, { onListen: () => ({ approved: true }) });
       const tools = Object.fromEntries([...ast.tools, ...ast.stores].map((t) => [t.name, { ok: true }]));
-      rt.mockAll({ "*": (r: MockRequest) => `mock ${r.target}`, ...tools });
+      rt.mockAll({ "*": (r: MockRequest) => `mock ${r.target}`, ...tools, ...(SHAPED_MOCKS[file.split("/").pop()!] ?? {}) });
       const print = console.log;
       console.log = () => {};
       try {
