@@ -179,12 +179,35 @@ pipeline Send(report: String) -> Result:
 
 | Method | Arguments | Returns | Effect |
 |---|---|---|---|
-| `send` | `to:` (a string or a list), `subject:`, `body:` (plain text; also `text:`). Optional: `html:`, `cc:`, `bcc:`, `reply_to:`, `in_reply_to:` (a `messageId`, to stay in its thread) | `{ sent, id, to }` | external |
+| `send` | `to:` (a string or a list), `subject:`, `body:` (plain text; also `text:`). Optional: `html:`, `cc:`, `bcc:`, `reply_to:`, `in_reply_to:` (the `messageId` of the message you answer), `references:` (that message's own `references`; see [Replying in a thread](#replying-in-a-thread)) | `{ sent, id, to }` | external |
 | `list` | `unread:`, `from:`, `subject:`, `text:`, `since:` (a date, or `"24h"`, `"7d"`), `limit:` (10; at most 50), `folder:`, `full:` (include bodies) | Messages, newest first | read |
 | `read` | `id:` (from `list`), `folder:` | One message with `text`, `html` and `attachments` | read |
 | `mark` | `id:`, `read:` (`false` marks it unread) | `{ id, unread }` | external |
 
-A message is `{ id, from, fromName, to, cc, subject, date, unread, snippet, messageId, inReplyTo }`, plus `text`, `html` and `attachments` from `read` or `list(full: true)`. Each attachment has its name, type and size; one Halo can read (an image, PDF, Word, PowerPoint or text file) also has `file`, a [file](../guide/files.md) a model the message reaches is sent. It is the same shape whichever service it came from. `list` and `read` never mark anything read.
+A message is `{ id, from, fromName, to, cc, subject, date, unread, snippet, messageId, inReplyTo, references }`, plus `text`, `html` and `attachments` from `read` or `list(full: true)`. Each attachment has its name, type and size; one Halo can read (an image, PDF, Word, PowerPoint or text file) also has `file`, a [file](../guide/files.md) a model the message reaches is sent. It is the same shape whichever service it came from. `list` and `read` never mark anything read.
+
+### Replying in a thread
+
+Mail clients group a reply with the message it answers by the `In-Reply-To` and `References` headers, not by the subject. `in_reply_to:` sets both: `In-Reply-To` is the message you answer, and `References` is the thread so far with that message last. Pass the answered message's own `references:` as well (a message read with `read` has it, a list of ids) to carry the whole thread; without it `References` holds just the one id.
+
+```halo
+tool Inbox : Email(Env.IMAP_PASSWORD, via: "imap", host: "imap.example.com", smtp: "smtp.example.com", user: "support@example.com")
+
+pipeline Answer(id: String) -> Result:
+  id
+    |> Inbox.read(id: id) as mail
+    |> Inbox.send(to: context.data.mail.from, subject: "Re: {{mail.subject}}", body: "On it.",
+                  in_reply_to: context.data.mail.messageId, references: context.data.mail.references)
+```
+
+Ids are written as `<id@host>`; with or without the brackets is fine. `References` keeps the newest 20 ids (and about 900 characters), dropping the oldest, and anything that is not an id (a line break, a space) is dropped, so a message you answer can't add headers to your reply.
+
+| `via:` | Threading |
+|---|---|
+| `resend`, `postmark`, `sendgrid`, `mailgun`, `cloudflare`, `smtp`, `imap`, `gmail` | Both headers are sent |
+| `outlook` | Not possible: Microsoft Graph's `sendMail` only takes custom `x-` headers. A send with `in_reply_to:` or `references:` fails and says so, rather than going out unthreaded |
+
+A `Postmark` or other webhook that posts a parsed email gives the `Message-ID` and `References` headers in its own shape (Postmark: a `Headers` list of `Name` and `Value`); the [support inbox blueprint](https://github.com/cmjio/halo/tree/main/blueprints/support-inbox) shows reading them.
 
 `from:`, `to:` and `reply_to:` can be set on the declaration. The first argument is the service's secret:
 

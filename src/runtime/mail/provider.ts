@@ -8,7 +8,7 @@
  *   tool Mail : Email(Env.GMAIL_APP_PASSWORD, via: "gmail", user: "me@gmail.com")
  *   tool Mail : Email(Env.MS_CLIENT_SECRET, via: "outlook", tenant: Env.MS_TENANT, clientId: Env.MS_CLIENT_ID, user: "support@contoso.com")
  *
- *   send(to:, subject:, body:, html:, cc:, bcc:, reply_to:, in_reply_to:)   every service
+ *   send(to:, subject:, body:, html:, cc:, bcc:, reply_to:, in_reply_to:, references:)   every service but outlook (threading)
  *   list(unread:, from:, subject:, text:, since:, limit:, folder:, full:)    imap, gmail, outlook (and smtp with imap:)
  *   read(id:)  mark(id:, read:)                                             the same
  */
@@ -18,7 +18,7 @@ import { HaloError, HttpError } from "../errors.js";
 import type { ToolCall, ToolProvider, ToolServices } from "../tools.js";
 import { authFetch, type OAuthConnection } from "../oauth.js";
 import { ImapError, ImapSession, type ImapSearch } from "./imap.js";
-import { buildMessage, parseAddress, parseMessage, validAddress, type ParsedMessage } from "./mime.js";
+import { buildMessage, parseAddress, parseMessage, threadHeaders, validAddress, type ParsedMessage } from "./mime.js";
 import { sendSmtp, SmtpError } from "./smtp.js";
 import type { Security } from "./wire.js";
 
@@ -41,6 +41,8 @@ export interface MailMessage {
   html?: string;
   messageId?: string;
   inReplyTo?: string;
+  /** The ids of the messages earlier in the thread, oldest first: pass them as `references:` when replying. */
+  references?: string[];
   attachments?: ParsedMessage["attachments"];
 }
 
@@ -89,6 +91,7 @@ interface Outgoing {
   text?: string;
   html?: string;
   inReplyTo?: string;
+  references?: string | string[];
 }
 
 function outgoing(call: ToolCall, fromDefault?: string): Outgoing {
@@ -106,7 +109,8 @@ function outgoing(call: ToolCall, fromDefault?: string): Outgoing {
     subject: need(call, "subject:", call.named.subject),
     ...(html === undefined || plain !== undefined ? { text: need(call, "body:", plain) } : {}),
     ...(html !== undefined ? { html } : {}),
-    ...(call.named.in_reply_to !== undefined ? { inReplyTo: str(call.named.in_reply_to) } : {}),
+    ...(call.named.in_reply_to !== undefined && call.named.in_reply_to !== null ? { inReplyTo: str(call.named.in_reply_to) } : {}),
+    ...(call.named.references !== undefined && call.named.references !== null ? { references: Array.isArray(call.named.references) ? call.named.references.map(str) : str(call.named.references) } : {}),
   };
   // An address is checked before it reaches a mail server, where a line break in one would be a second command.
   for (const a of [out.from, ...out.to, ...out.cc, ...out.bcc, ...out.replyTo]) {
@@ -117,11 +121,17 @@ function outgoing(call: ToolCall, fromDefault?: string): Outgoing {
 
 const bare = (list: string[]) => list.map((a) => parseAddress(a).address);
 
+/** The headers that keep a reply in its thread (In-Reply-To, References), by name; empty when the call names no message. */
+function threadMap(m: Outgoing): Record<string, string> {
+  const t = threadHeaders(m.inReplyTo, m.references);
+  return { ...(t.inReplyTo ? { "In-Reply-To": t.inReplyTo } : {}), ...(t.references ? { References: t.references } : {}) };
+}
+
 /** The message as text, for services that take one whole (SMTP, the Gmail API). */
 function asMime(call: ToolCall, m: Outgoing): string {
   const domain = parseAddress(m.from).address.split("@")[1] ?? "localhost";
   // The id comes from the call's idempotency key, so the same step sending again sends the same message.
-  return buildMessage({ from: m.from, to: m.to, cc: m.cc, replyTo: m.replyTo, subject: m.subject, text: m.text, html: m.html, inReplyTo: m.inReplyTo, messageId: `${call.idempotencyKey ?? crypto.randomUUID()}@${domain}` });
+  return buildMessage({ from: m.from, to: m.to, cc: m.cc, replyTo: m.replyTo, subject: m.subject, text: m.text, html: m.html, inReplyTo: m.inReplyTo, references: m.references, messageId: `${call.idempotencyKey ?? crypto.randomUUID()}@${domain}` });
 }
 
 // ── Tokens for Gmail and Outlook ──
@@ -253,14 +263,16 @@ async function send(call: ToolCall, via: Via, services: ToolServices): Promise<u
   };
   const m = outgoing(call, via === "smtp" || via === "imap" || via === "gmail" || via === "outlook" ? setting(call, "user") : undefined);
   const to = m.to;
+  const thread = threadMap(m);
+  const threaded = Object.keys(thread).length > 0;
 
   if (via === "resend") {
-    const body = { from: m.from, to, subject: m.subject, ...(m.text !== undefined ? { text: m.text } : {}), ...(m.html !== undefined ? { html: m.html } : {}), ...(m.cc.length ? { cc: m.cc } : {}), ...(m.bcc.length ? { bcc: m.bcc } : {}), ...(m.replyTo.length ? { reply_to: m.replyTo } : {}) };
+    const body = { from: m.from, to, subject: m.subject, ...(m.text !== undefined ? { text: m.text } : {}), ...(m.html !== undefined ? { html: m.html } : {}), ...(m.cc.length ? { cc: m.cc } : {}), ...(m.bcc.length ? { bcc: m.bcc } : {}), ...(m.replyTo.length ? { reply_to: m.replyTo } : {}), ...(threaded ? { headers: thread } : {}) };
     const { out } = await post("Resend", "https://api.resend.com/emails", { Authorization: `Bearer ${secret(call, "a Resend API key")}`, "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, JSON.stringify(body));
     return { sent: true, id: out.id, to };
   }
   if (via === "postmark") {
-    const body = { From: m.from, To: to.join(","), Subject: m.subject, TextBody: m.text, HtmlBody: m.html, Cc: m.cc.join(",") || undefined, Bcc: m.bcc.join(",") || undefined, ReplyTo: m.replyTo.join(",") || undefined, MessageStream: call.config("stream") ?? undefined };
+    const body = { From: m.from, To: to.join(","), Subject: m.subject, TextBody: m.text, HtmlBody: m.html, Cc: m.cc.join(",") || undefined, Bcc: m.bcc.join(",") || undefined, ReplyTo: m.replyTo.join(",") || undefined, Headers: threaded ? Object.entries(thread).map(([Name, Value]) => ({ Name, Value })) : undefined, MessageStream: call.config("stream") ?? undefined };
     const { out } = await post("Postmark", "https://api.postmarkapp.com/email", { "X-Postmark-Server-Token": secret(call, "a Postmark server token"), "Content-Type": "application/json", Accept: "application/json" }, JSON.stringify(body));
     return { sent: true, id: out.MessageID, to };
   }
@@ -271,6 +283,7 @@ async function send(call: ToolCall, via: Via, services: ToolServices): Promise<u
       personalizations: [{ to: addr(to), ...(m.cc.length ? { cc: addr(m.cc) } : {}), ...(m.bcc.length ? { bcc: addr(m.bcc) } : {}) }],
       from: sender.name ? { email: sender.address, name: sender.name } : { email: sender.address },
       ...(m.replyTo.length ? { reply_to: { email: bare(m.replyTo)[0] } } : {}),
+      ...(threaded ? { headers: thread } : {}),
       subject: m.subject,
       content: [...(m.text !== undefined ? [{ type: "text/plain", value: m.text }] : []), ...(m.html !== undefined ? [{ type: "text/html", value: m.html }] : [])],
     };
@@ -286,6 +299,7 @@ async function send(call: ToolCall, via: Via, services: ToolServices): Promise<u
     if (m.text !== undefined) form.set("text", m.text);
     if (m.html !== undefined) form.set("html", m.html);
     if (m.replyTo.length) form.set("h:Reply-To", m.replyTo.join(","));
+    for (const [name, value] of Object.entries(thread)) form.set(`h:${name}`, value);
     const base = (setting(call, "apiUrl") ?? "https://api.mailgun.net").replace(/\/+$/, "");
     const { out } = await post("Mailgun", `${base}/v3/${encodeURIComponent(domain)}/messages`, { Authorization: `Basic ${btoa(`api:${secret(call, "a Mailgun API key")}`)}` }, form);
     return { sent: true, id: out.id, to };
@@ -302,7 +316,7 @@ async function send(call: ToolCall, via: Via, services: ToolServices): Promise<u
       ...(m.cc.length ? { cc: bare(m.cc) } : {}),
       ...(m.bcc.length ? { bcc: bare(m.bcc) } : {}),
       ...(m.replyTo.length ? { reply_to: bare(m.replyTo)[0] } : {}),
-      ...(m.inReplyTo ? { headers: { "In-Reply-To": `<${m.inReplyTo.replace(/[<>\s]/g, "")}>` } } : {}),
+      ...(threaded ? { headers: thread } : {}),
     };
     const { out } = await post("Cloudflare", `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/email/sending/send`, { Authorization: `Bearer ${secret(call, "a Cloudflare API token")}`, "Content-Type": "application/json" }, JSON.stringify(body));
     if (out?.success === false) throw new HaloError(`Cloudflare send failed: ${(out.errors ?? []).map((e: { message?: string }) => e.message).join("; ") || "no reason given"}`, { code: "TOOL_ERROR" });
@@ -310,6 +324,8 @@ async function send(call: ToolCall, via: Via, services: ToolServices): Promise<u
     return { sent: true, to, delivered: r.delivered ?? [], queued: r.queued ?? [], bounced: r.permanent_bounces ?? [] };
   }
   if (via === "outlook") {
+    // Graph's sendMail only takes custom (x-) headers, so a reply can't be placed in its thread. Say so rather than send it unthreaded.
+    if (threaded) throw new HaloError(`${call.tool.name}.send: Outlook can't set In-Reply-To or References (Microsoft Graph only accepts custom x- headers), so a reply can't be sent into a thread this way. Leave out in_reply_to: and references:, or send through Gmail or SMTP`, { code: "TOOL_ARGUMENT" });
     const g = graph(call, services);
     const people = (list: string[]) => list.map((a) => ({ emailAddress: parseAddress(a) }));
     const message = {
@@ -356,6 +372,7 @@ function fromParsed(id: string, p: ParsedMessage, extra: Partial<MailMessage> = 
     ...(body ? { ...(snippet ? { snippet } : {}), text: p.text, ...(p.html !== undefined ? { html: p.html } : {}), attachments: p.attachments } : {}),
     messageId: p.messageId,
     ...(p.inReplyTo ? { inReplyTo: p.inReplyTo } : {}),
+    ...(p.references.length ? { references: p.references } : {}),
   };
 }
 

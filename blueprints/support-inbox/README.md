@@ -8,7 +8,7 @@ inbound email ─▸ POST /hooks/email ─▸ HandleEmail
   ├─ triage + search help articles + search past replies   (in parallel)
   ├─ draft a reply that uses only those articles
   ├─ ‖ a person approves, edits or rejects it   (approval link, Slack, or Studio)
-  └─ send it with Resend, and remember the answer for next time
+  └─ send it with Resend, in the customer's thread, and remember the answer for next time
 ```
 
 | File | What it is |
@@ -59,7 +59,13 @@ The webhook takes Postmark's inbound JSON as it is. In Postmark, create an inbou
 https://<your server>/hooks/email?secret=<INBOUND_WEBHOOK_SECRET>
 ```
 
-Then forward your support address to the stream's inbound address. The pipeline reads `MessageID`, `From`, `FromName`, `Subject` and `TextBody`, so any other source works if it posts JSON with those fields: a Cloudflare Email Worker, a Zapier or n8n step, or your helpdesk's webhook. Senders of form-encoded bodies (Mailgun, SendGrid Inbound Parse) need a small step in between that posts JSON.
+Then forward your support address to the stream's inbound address. The pipeline reads `MessageID`, `From`, `FromName`, `Subject`, `TextBody` and `Headers`, so any other source works if it posts JSON with those fields: a Cloudflare Email Worker, a Zapier or n8n step, or your helpdesk's webhook. Senders of form-encoded bodies (Mailgun, SendGrid Inbound Parse) need a small step in between that posts JSON.
+
+### Replies stay in the customer's thread
+
+The reply is sent with `In-Reply-To` (the customer's `Message-ID`) and `References` (the thread so far, when the email carried one), so Gmail, Outlook, Apple Mail and the rest group it with the email it answers instead of starting a new conversation. Both come from the email's own headers, which Postmark posts in `Headers` (a list of `{ "Name": ..., "Value": ... }`); never from the model. Postmark's own `MessageID` is its internal id, not the email's, and isn't used.
+
+If your source doesn't post `Headers`, the reply is still sent, but may start a new thread. Add the sender's `Message-ID` to the JSON as `Headers: [{ "Name": "Message-ID", "Value": "<...>" }]` (and `References` the same way) to fix that. The blueprint sends with Resend, which sets both headers; if you change `Mail` to `via: "outlook"` the send fails rather than go out unthreaded (see [Replying in a thread](https://github.com/cmjio/halo/blob/main/docs/stdlib/tools.md#replying-in-a-thread)).
 
 ## 4. Deploy
 
@@ -98,6 +104,5 @@ On the internet, `HALO_SERVE_TOKEN` protects the API, MCP and Studio (send it as
 
 ## What it doesn't do yet
 
-- Replies start a new thread in some mail clients: they reuse the subject (`Re: ...`) but don't set `In-Reply-To`.
 - Attachments are ignored. Only the plain-text body is read.
 - One email is one run. Earlier emails from the same customer aren't part of the prompt (add `@thread(...)` to keep that state).

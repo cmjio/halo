@@ -10,7 +10,7 @@
 //     ├─ triage + search help articles + search past replies (parallel)
 //     ├─ draft a reply grounded in the articles
 //     ├─ ‖ a person approves, rejects, or edits the reply
-//     └─ send it with Resend, and remember it for next time
+//     └─ send it with Resend, in the customer's thread, and remember it
 //
 // Offline:  halo test pipelines/support.halo -p IndexKnowledge --mocks samples/mocks.json
 //           halo test pipelines/support.halo -p HandleEmail --body samples/email.json --mocks samples/mocks.json
@@ -34,6 +34,9 @@ policy Draft     : Require(JSON) & MaxWords(400)
 tool Mail     : Email(Env.RESEND_API_KEY, from: Env.SUPPORT_FROM)
 // Message ids already handled, so a retried webhook isn't answered twice.
 tool Seen     : KV(".halo/kv.sqlite", namespace: "inbound")
+// Reads the email's own headers (Postmark lists them), so the reply can
+// say which message it answers.
+tool Hdr      : Data()
 // Your help articles: one Markdown, text, HTML or PDF file per topic.
 tool Articles : Workspace("knowledge")
 tool Reader   : Documents(root: "knowledge")
@@ -68,8 +71,9 @@ agent Writer [anthropic/claude-sonnet-4-5, temp: 0.3]
 
 // --- Inbound email ---
 // The webhook body is the whole inbound email, in Postmark's inbound
-// JSON shape (MessageID, From, FromName, Subject, TextBody). Any other
-// provider works if it posts those fields; see README.md.
+// JSON shape (MessageID, From, FromName, Subject, TextBody, Headers).
+// Any other provider works if it posts those fields; without Headers
+// the reply is sent but may start a new thread. See README.md.
 @timeout(2m)
 @retry(2, 2s)
 pipeline HandleEmail(email: Object) -> Result:
@@ -122,11 +126,23 @@ pipeline HandleEmail(email: Object) -> Result:
     // 7. Send the reviewer's text if they wrote one, otherwise the draft.
     //    (Sending stays inside this pipeline, so nothing can send mail
     //    through the API or MCP without passing the approval above.)
+    //    The reply names the message it answers (In-Reply-To) and the
+    //    thread so far (References), so mail clients keep it in the
+    //    customer's conversation. They come from the email's own headers,
+    //    not from the model, and without Headers they are left out.
     |? {
          (context.data.yield.reply != null) => System.Value(context.data.yield.reply),
          else => System.Value(context.data.draft.reply)
        } as final
-    |> Mail.send(to: "{{msg.From}}", subject: "Re: {{msg.Subject}}", body: "{{final}}") as sent
+    |? {
+         (context.data.email.Headers != null) => Hdr.find(data: context.data.email.Headers, where: "Name matches '^message-id$'"),
+         else => System.Value(null)
+       } as parent
+    |? {
+         (context.data.email.Headers != null) => Hdr.find(data: context.data.email.Headers, where: "Name matches '^references$'"),
+         else => System.Value(null)
+       } as thread
+    |> Mail.send(to: "{{msg.From}}", subject: "Re: {{msg.Subject}}", body: "{{final}}", in_reply_to: context.data.parent.Value, references: context.data.thread.Value) as sent
 
     // 8. Remember the answer, so later drafts stay consistent with it
     |> Replies.log(content: "Question: {{msg.Subject}}\n\nAnswer: {{final}}", tags: ["reply"])
