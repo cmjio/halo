@@ -13,6 +13,8 @@ import type { Agent, ParseResult, PipelineDeclaration, PipelineStage } from "./p
 import { AdapterRegistry } from "./runtime/adapter.js";
 import { plan, type Plan, type PlanOptions } from "./plan.js";
 import { walletNames } from "./runtime/wallet-rules.js";
+import { withSandbox } from "./runtime/sandbox-agents.js";
+import { applyPreset } from "./runtime/presets.js";
 
 export interface FenceCheck {
   rule: string;
@@ -175,6 +177,27 @@ export function checkFence(original: ParseResult, variant: ParseResult, pipeline
   const droppedFence = reachable(variant, pipeline).flatMap((p) => (fencesA.get(p.name) ?? []).filter((n) => !(p.requires ?? []).includes(n)).map((n) => `pipeline ${p.name} no longer requires ${n}`));
   const polIssues = [...polChanged.map((n) => `changes or removes policy ${n}`), ...dropped, ...droppedFence];
   check("policies", !polIssues.length, polIssues.length ? polIssues.join("; ") : `${polA.size} polic${polA.size === 1 ? "y" : "ies"} unchanged and still required${polAdded.length ? ` (adds ${list(polAdded)})` : ""}`);
+
+  // ── An agent's own sandbox: its policies (AllowFiles, AllowHosts, AllowSecrets) set what it starts with ──
+  // AllowFiles gives it from: "." (project files it didn't have), so a requires added for it is a change.
+  const ownSandboxes = (ast: ParseResult, agents: Agent[]) => {
+    const declared = new Map([...ast.tools, ...ast.stores].map((t) => [t.name, t]));
+    const policies = new Map(ast.policies.map((p) => [p.name, p]));
+    return new Map(
+      agents.map((x) => {
+        try {
+          const tool = withSandbox(applyPreset(x), declared, policies).tool;
+          return [x.name, tool ? shape({ provider: tool.provider, args: tool.argList }) : ""];
+        } catch {
+          return [x.name, "invalid"];
+        }
+      }),
+    );
+  };
+  const sbA = ownSandboxes(original, [...agentsA.values()]);
+  const sbB = ownSandboxes(variant, agentsB);
+  const sbChanged = [...sbB].filter(([n, v]) => v !== (sbA.get(n) ?? "") && v !== "").map(([n]) => `${n}'s own sandbox changes (what it starts with, reaches or is given)`);
+  check("sandboxes", !sbChanged.length, sbChanged.length ? list(sbChanged) : "no agent's own sandbox changes");
 
   // ── Equipped tools and stores: an agent sees no store it couldn't before ──
   const allEquipsA = new Set([...agentsA.values()].flatMap((x) => x.equips ?? []));
