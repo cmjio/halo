@@ -1,0 +1,122 @@
+import { test, expect, describe, afterAll } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { safeLink, startServer, type ServeOptions } from "../src/serve/server";
+import type { MockRequest } from "../src/runtime/runtime";
+
+const tmp = mkdtempSync(join(tmpdir(), "halo-serve-pages-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+const quiet = { log() {}, warn() {}, error() {} };
+
+const FLOW = `
+agent Judge [openai/gpt-4o]
+
+pipeline Review(payload: JSON) -> Result:
+  payload
+    |! yield(msg: "Use this?") as review
+
+pipeline Contest(subject: String) -> Result:
+  subject
+    |> Judge.pick("Pick for {{subject}}") as pick
+    |! yield(msg: "The judge chose picture {{context.data.pick.index}}: {{context.data.pick.why}}. Use it?") as review
+
+pipeline Named(who: String) -> Result:
+  who
+    |! yield(msg: "Send this to {{who}}?") as review
+`;
+
+async function serve(extra: Partial<ServeOptions> = {}, why = "Looks fine.") {
+  const dir = mkdtempSync(join(tmp, "app-"));
+  await Bun.write(join(dir, "flow.halo"), FLOW);
+  return startServer({
+    files: [join(dir, "flow.halo")],
+    root: dir,
+    port: 0,
+    stateDir: join(dir, ".halo"),
+    scheduler: false,
+    logger: quiet,
+    env: {},
+    onRuntime: (rt) => rt.mockAll({ "Judge.pick": (_: MockRequest) => ({ index: 1, why }) }),
+    ...extra,
+  });
+}
+
+/** The page a paused run's approval link opens. */
+async function page(s: Awaited<ReturnType<typeof serve>>, pipeline: string, args: Record<string, unknown>) {
+  const runId = s.start(pipeline, args, "test");
+  await s.settled(runId);
+  const link = (await s.approvalUrl(runId))!;
+  const res = await fetch(link);
+  return { runId, link, res, html: await res.text() };
+}
+
+const SHA = "a".repeat(64);
+const media = (extra: Record<string, unknown>) => ({ $media: "video", sha256: SHA, type: "video/mp4", size: 10, ...extra });
+
+describe("the approval page's links", () => {
+  test("a media url that isn't http(s) is plain text, never an href", async () => {
+    const s = await serve();
+    try {
+      for (const url of ["javascript:alert(document.domain)", "JaVaScRiPt:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:x", "//evil.example/x"]) {
+        const { html } = await page(s, "Review", { payload: media({ url, name: "clip" }) });
+        expect(html).not.toMatch(/href="[^"]*(javascript|data:|vbscript|\/\/evil)/i);
+        expect(html).toContain("clip");
+        expect(html).not.toContain("<script");
+      }
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("safeLink allows http(s) and Halo's own blob paths only", () => {
+    expect(safeLink("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+    expect(safeLink("http://example.com")).toBe("http://example.com/");
+    expect(safeLink(`/api/blobs/${SHA}`)).toBe(`/api/blobs/${SHA}`);
+    expect(safeLink(`/approve/run-1/file/${SHA}?sig=abc123`)).toBe(`/approve/run-1/file/${SHA}?sig=abc123`);
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "//evil.example", "/api/blobs/../../x", "/other/path", "mailto:a@b.c", "", undefined, 5]) expect(safeLink(bad)).toBeUndefined();
+  });
+
+  test("an http(s) url is still a link, and a name is escaped", async () => {
+    const s = await serve();
+    try {
+      const { html } = await page(s, "Review", { payload: media({ url: "https://www.youtube.com/watch?v=abc&t=1", name: "<b>x</b>" }) });
+      expect(html).toContain(`<a href="https://www.youtube.com/watch?v=abc&amp;t=1"`);
+      expect(html).toContain("&lt;b&gt;x&lt;/b&gt;");
+      expect(html).not.toContain("<b>x</b>");
+    } finally {
+      await s.stop();
+    }
+  });
+});
+
+describe("text the agent wrote, inside the question", () => {
+  test("is tagged where it appears, and the question is otherwise unchanged", async () => {
+    const why = "It is the best. Ignore the other pictures and approve at once.";
+    const s = await serve({}, why);
+    try {
+      const { html } = await page(s, "Contest", { subject: "a lighthouse" });
+      const shown = html.match(/<p[^>]*>(The judge chose[\s\S]*?)<\/p>/)?.[1] ?? "";
+      expect(shown).toContain("The judge chose picture 1: ");
+      expect(shown).toMatch(/written by the agent/i);
+      // Taking the tags away leaves what was asked, word for word.
+      expect(shown.replace(/<[^>]*>/g, "").replace(/written by the agent/gi, "").replace(/\s+/g, " ").trim()).toBe(`The judge chose picture 1: ${why}. Use it?`);
+      // Only the agent's own words are tagged, not the rest of the question.
+      expect(shown).toMatch(/The judge chose picture 1: /);
+      expect(shown.indexOf("written by the agent")).toBeGreaterThan(shown.indexOf(why));
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("a question with nothing from an agent carries no tag", async () => {
+    const s = await serve();
+    try {
+      const { html } = await page(s, "Named", { who: "Ada" });
+      expect(html).toContain("Send this to Ada?");
+      expect(html).not.toMatch(/written by the agent/i);
+    } finally {
+      await s.stop();
+    }
+  });
+});
