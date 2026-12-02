@@ -18,7 +18,7 @@
  */
 
 import { appendFileSync, mkdirSync, realpathSync, renameSync, statSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import type {
   BranchStage,
   CallStage,
@@ -43,14 +43,16 @@ import { render } from "../parser/index.js";
 import { stageLabel } from "../parser/labels.js";
 export { stageLabel };
 import { producedKeys } from "../parser/validate.js";
-import { displayText, isQualified } from "../linker/names.js";
+import { bareName, displayText, isQualified } from "../linker/names.js";
 import { AdapterRegistry, type LLMMedia, type LLMMessage, type LLMRequest, type LLMToolCall, type LLMToolSpec, type ProviderAdapter } from "./adapter.js";
 import { adoptMedia, collectMedia, dataUriBytes, fetchMedia, filesFromLabels, isMediaRef, youtubeRef, MEDIA_TYPES, MediaBytes, MediaError, megabytes, mediaLabel, mediaTokens, MemoryBlobStore, mint, type BlobStore, type MediaKind, type MediaRef } from "./media.js";
 import { CostTracker, LLMRouter, type RouterConfig } from "./router.js";
 import { PolicyEngine, type PolicyHooks, type Violation } from "./policies.js";
 import { costAt, missingPriceMessage, priceOf, type Prices } from "./prices.js";
 import { BUILTIN_PROVIDER_INFO } from "./provider-info.js";
-import { closeMcpClients, mcpTarget } from "./mcp.js";
+import { closeMcpClients, mcpServerTools, mcpTarget } from "./mcp.js";
+import { findLockEntry, type McpLock, type McpLockEntry } from "./mcp-effects.js";
+import { readMcpLock } from "./mcp-lock.js";
 import { discoveredConnection, type DiscoverSettings } from "./mcp-auth.js";
 import { closeChromeSessions } from "./providers/chrome.js";
 import { closeRemoteSessions, endRemoteBranches, seedRemoteSessions, snapshotRemoteSessions, suspendRemoteSessions } from "./providers/remote.js";
@@ -493,6 +495,13 @@ export interface RuntimeConfig {
   broker?: TokenBroker;
   /** The project whose OAuth connections the runs use (their tokens are kept for it). Default: the working directory. */
   projectRoot?: string;
+  /**
+   * Pinned MCP tool definitions (halo.lock's `mcp` section, written by `halo mcp lock`), by
+   * `<file relative to projectRoot>#<tool>`. A tool whose definition changed since, or that is new,
+   * is refused (or reported, with drift: "warn"). Default: read from projectRoot's halo.lock the
+   * first time an MCP tool is used. `false`: no checks.
+   */
+  mcpLock?: McpLock | false;
 }
 
 // ── Internals ─────
@@ -2973,6 +2982,13 @@ export class HaloRuntime {
       progress: (p) => {
         if (tool) this.emit({ type: "tool_progress", pipeline: ctx.pipeline.name, runId: ctx.meta.runId, tool: tool.name, method: method ?? "", ...p });
       },
+      mcpLock: (t) => this.mcpLockEntry(t),
+      violation: (v) => {
+        const violation: Violation = { ...v, phase: "tool" };
+        ctx.meta.violations.push(violation);
+        this.emit({ type: "violation", runId: ctx.meta.runId, ...violation });
+        this.logger.warn(`[Policy] ${this.displayName(v.policy)}/${v.rule}: ${displayText(this.names, v.message)}`);
+      },
       spend: (usd) => {
         if (!(usd > 0)) return;
         ctx.meta.cost += usd;
@@ -3016,6 +3032,28 @@ export class HaloRuntime {
 
   private get projectRoot(): string {
     return this.config.projectRoot ?? process.cwd();
+  }
+
+  private pinned?: McpLock;
+
+  /** halo.lock's entry for an MCP declaration, by the file it was declared in (relative to the project) and its name. */
+  private mcpLockEntry(tool: ToolDeclaration): McpLockEntry | undefined {
+    if (this.config.mcpLock === false) return undefined;
+    // A halo.lock that can't be read fails the call: it may be pinning this very tool.
+    this.pinned ??= this.config.mcpLock ?? readMcpLock(this.projectRoot);
+    const file = tool.loc?.file;
+    return findLockEntry(this.pinned, file === undefined ? undefined : relative(this.projectRoot, file), bareName(tool.name));
+  }
+
+  /**
+   * What an MCP tool's server offers now, and what it said about itself (for `halo mcp lock` and
+   * `halo mcp diff`). It connects as a call would, with the declaration's settings, outside any run.
+   */
+  async mcpTools(toolName: string, signal?: AbortSignal): Promise<Awaited<ReturnType<typeof mcpServerTools>>> {
+    const tool = this.tools.get(toolName);
+    if (!tool || tool.provider !== "MCP") throw new HaloError(`No MCP tool "${toolName}"`, { code: "TOOL_CONFIG" });
+    const ctx = this.newContext({ name: `${toolName} (MCP lock)`, params: [], pipeline: [] } as unknown as PipelineDeclaration, {}, 0, signal);
+    return this.unechoed(() => mcpServerTools(tool, this.toolConfig(tool, ctx).config, this.toolServices(ctx, tool), signal));
   }
 
   /**

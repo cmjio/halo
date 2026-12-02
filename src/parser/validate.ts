@@ -50,6 +50,7 @@ import { WALLET_PATTERN, walletItemProblems, walletNames, walletUnsafeTool } fro
 import { KEY_ENV_PREFIX, KEY_SETTINGS, keyDeclProblems, keyEnvName } from "../runtime/key-rules.js";
 import { reparseChecks } from "../runtime/shell.js";
 import { HOSTED_PROVIDER } from "../linker/hosted.js";
+import { declaredEffects, effectOverlaps, MCP_DRIFT, MCP_EFFECT_SETTINGS, MCP_OTHER, MCP_PATTERN } from "../runtime/mcp-effects.js";
 import { endpointProblem, MCP_DISCOVER, OAUTH_AS, OAUTH_EMAIL_SERVICES, OAUTH_GRANTS, OAUTH_PRESET_NAMES, OAUTH_PRESETS, OAUTH_SETTINGS, OAUTH_TOOL_PROVIDERS } from "../runtime/oauth-presets.js";
 
 /** The calls a stage makes (a fan-out's, an each's, every branch arm's). */
@@ -566,7 +567,7 @@ class Validator {
   }
 
   private checkMcp(t: ParseResult["tools"][number]) {
-    const KNOWN = ["command", "url", "apiKey", "headers", "env", "cwd", "timeout_ms", "max_ms", "wallet_safe", "auth", "clientId", "clientSecret", "scopes", "as"];
+    const KNOWN = ["command", "url", "apiKey", "headers", "env", "cwd", "timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms", "wallet_safe", "auth", "clientId", "clientSecret", "scopes", "as", ...MCP_EFFECT_SETTINGS, "other", "drift"];
     const positional = t.argList.filter((a) => !a.name);
     // clientId:, clientSecret:, scopes: and as: describe a discovered sign-in; a declared connection has its own.
     const authV = t.argList.find((a) => a.name === "auth")?.value;
@@ -587,13 +588,48 @@ class Validator {
       const near = didYouMean(a.name, KNOWN);
       this.add("error", `Tool "${t.name}": MCP has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, t.loc, a.name);
     }
-    for (const name of ["timeout_ms", "max_ms"]) {
+    for (const name of ["timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms"]) {
       const v = t.argList.find((a) => a.name === name)?.value;
+      // idle_ms: 0 means never stop it.
+      const zero = name === "idle_ms";
       if (v && v.kind !== "number" && v.kind !== "ref") this.add("error", `Tool "${t.name}": ${name}: is a number of milliseconds, e.g. ${name}: 120000`, t.loc, name);
-      else if (v?.kind === "number" && !(v.value > 0)) this.add("error", `Tool "${t.name}": ${name}: must be more than 0`, t.loc, name);
+      else if (v?.kind === "number" && !(v.value > 0 || (zero && v.value === 0))) this.add("error", `Tool "${t.name}": ${name}: must be more than 0${zero ? " (or 0, never)" : ""}`, t.loc, name);
     }
     const env = t.argList.find((a) => a.name === "env");
     if (env?.value.kind === "list") this.checkBashEnv(t);
+    this.checkMcpEffects(t);
+  }
+
+  /** read:, write:, external: (lists of tool-name patterns), other: and drift:. */
+  private checkMcpEffects(t: ParseResult["tools"][number]) {
+    const where = `Tool "${t.name}"`;
+    const arg = (name: string) => t.argList.find((a) => a.name === name)?.value;
+    const patterns: Record<string, string[]> = {};
+    for (const effect of MCP_EFFECT_SETTINGS) {
+      const v = arg(effect);
+      if (!v) continue;
+      const items = v.kind === "list" ? v.items : [v];
+      for (const item of items) {
+        if (item.kind !== "string") this.add("error", `${where}: ${effect}: lists tool names in quotes, e.g. ${effect}: ["list_*", "get_issue"]`, t.loc, effect);
+        else if (!MCP_PATTERN.test(item.value)) this.add("error", `${where}: ${effect}: "${item.value}" isn't a tool name pattern (letters, digits, _, -, . and * for any run of characters)`, t.loc, effect);
+        else (patterns[effect] ??= []).push(item.value);
+      }
+    }
+    const choice = (name: string, options: readonly string[]) => {
+      const v = arg(name);
+      if (!v) return undefined;
+      if (v.kind === "string" && options.includes(v.value)) return v.value;
+      const written = v.kind === "string" ? v.value : v.kind === "ref" ? v.path.join(".") : undefined;
+      const near = written ? didYouMean(written, [...options]) : undefined;
+      this.add("error", `${where}: ${name}: is one of ${options.map((o) => `"${o}"`).join(", ")}${near ? `; did you mean "${near}"?` : ""}`, t.loc, name);
+      return undefined;
+    };
+    const other = choice("other", MCP_OTHER);
+    choice("drift", MCP_DRIFT);
+    const declared = declaredEffects((k) => patterns[k] ?? (k === "other" ? other : undefined));
+    if (!declared) return;
+    for (const overlap of effectOverlaps(declared)) this.add("warning", `${where}: ${overlap}`, t.loc);
+    if (other === "hide" && !declared.patterns.length) this.add("warning", `${where}: other: "hide" with no read:, write: or external: hides every tool the server has`, t.loc, "other");
   }
 
   /** A Bash env: list names variables to pass on; Env.X there would be the value, not a name. */

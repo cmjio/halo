@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, relative, resolve } from "node:path";
 import { checkManifest, MANIFEST_FILE, ManifestError, permissionsOf, safeRelative, type Permissions, type ToolManifest } from "./manifest.js";
 import { httpProvider, mcpPackageProvider, moduleProvider, type BuiltProvider } from "./providers.js";
+import { keptLockSections } from "../runtime/mcp-lock.js";
 // Checksums this machine trusts to run their code, by package name: kept outside the project (trust.ts).
 import { readTrust, writeTrust } from "./trust.js";
 
@@ -210,7 +211,7 @@ const registryPath = (name: string) => (name === "default" ? DEFAULT_REGISTRY : 
 
 function writeLock(root: string, lock: Lockfile) {
   const sorted = Object.fromEntries(Object.entries(lock.tools).sort(([a], [b]) => a.localeCompare(b)));
-  writeFileSync(join(root, LOCK_FILE), JSON.stringify({ tools: sorted }, null, 2) + "\n");
+  writeFileSync(join(root, LOCK_FILE), JSON.stringify({ tools: sorted, ...keptLockSections(root) }, null, 2) + "\n");
 }
 
 export interface InstallResult {
