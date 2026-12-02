@@ -376,3 +376,27 @@ pipeline P(x: String) -> Result:
     ]);
   });
 });
+
+describe("a fan-out's approval link", () => {
+  test("answers only its own branch: used again, it doesn't release the next one", async () => {
+    const s = await serveFanout();
+    try {
+      const runId = s.start("P", { x: "hi" }, "test");
+      await s.settled(runId);
+      const first = (await s.approvalUrl(runId))!;
+      const approve = () => new URLSearchParams({ answer: "approve" });
+      const pages = await Promise.all([1, 2].map(() => fetch(first, { method: "POST", body: approve() }).then((r) => r.text())));
+      expect(pages.filter((p) => p.includes("The run continues"))).toHaveLength(1);
+      expect((await s.settled(runId))?.status).toBe("paused");
+      expect(s.writes).toEqual(["a.md"]);
+      expect((await fetch(first, { method: "POST", body: approve() })).status).toBe(403);
+      expect(s.writes).toEqual(["a.md"]);
+      const second = (await s.approvalUrl(runId))!;
+      expect(second).not.toBe(first);
+      expect((await fetch(second, { method: "POST", body: approve() })).status).toBe(200);
+      expect((await s.settled(runId))?.output).toEqual(["A done", "B done"]);
+    } finally {
+      await s.stop();
+    }
+  });
+});
