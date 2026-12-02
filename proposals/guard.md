@@ -37,6 +37,11 @@ The claim it makes is deliberately narrow: **guard controls the MCP channel betw
 
 This reverses one non-goal of [proposals/mcp.md](mcp.md#non-goals-for-now) ("Being a general MCP gateway or proxy for other clients"). The reversal is scoped: guard is a policy proxy, not a router or marketplace. mcp.md should link here when this lands.
 
+*Review:* it reverses a second one too. mcp.md says "Roots that expose the project. Halo answers `roots/list` with no roots, and keeps doing so", and guard's default is `roots: "forward"` (§2). Neither reversal should land silently. The wording a maintainer must approve, replacing those two bullets in mcp.md's non-goals:
+
+> - Being a general MCP gateway or proxy for other clients. One exception: `halo guard` ([proposals/guard.md](guard.md)) proxies one client's MCP traffic to servers declared in a `.halo` file, under that file's policies. It does not discover, route or host servers for anyone else.
+> - Roots that expose the project. Halo's own client answers `roots/list` with no roots, and keeps doing so. Under `halo guard`, an upstream sees the roots its IDE offers, because that is what it would see without guard; a guard file can narrow them (`roots: ["src"]`) or remove them (`roots: "none"`).
+
 ## What exists today
 
 Verified by reading the code on `origin/main` (1.13.0-next.1), and re-checked by an adversarial review on 2 December 2026 (corrections are marked *Review:*):
@@ -131,7 +136,7 @@ Every policy in the file applies to every call through it. Guard builds one synt
 | Validation | `halo validate`, did-you-mean, `safeRegex` compiled at validate time, LSP in four editors | a new schema and validator |
 | Pinning | `halo.lock` keys (`guard.halo#Git`), `halo mcp lock/diff`, `startupDrift` work unchanged | a second lock format |
 | One language | the same rules a pipeline author writes; a guard file can grow into a project | two vocabularies for the same rules |
-| Writable by tools | `halo guard init` and `suggest-policy` emit text | easier to generate |
+| Writable by tools | `halo guard init` and `halo tighten` ([learn-policy.md](learn-policy.md)) emit text | easier to generate |
 | For people who never wrote Halo | must learn ~10 lines of syntax | familiar |
 
 The last row is real, so `halo guard init` reads the IDE's config, writes `guard.halo` with one `tool` per server and a commented starter policy, and prints the replacement config. Zero-config mode (`halo guard -- <cmd>`) needs no file at all.
@@ -284,14 +289,14 @@ One JSON line per decision, in `~/.local/state/halo/guard/<config-id>/audit-<dat
   "ms": 9120, "prev": "5d0a…", "hash": "77f3…" }
 ```
 
-- `decision` uses `agent_tool`'s words (`allowed`, `approved`, `declined`, `refused`, `error`), plus `observed` in learn mode. Other kinds: `start`, `stop`, `pin`, `drift`, `sampling`, `elicitation`, `violation`, `checkpoint`.
+- `decision` uses `agent_tool`'s words (`allowed`, `approved`, `declined`, `refused`, `error`). In observe mode a call a rule would have refused is `would_refuse`, learn-policy's `ObservedAct` value, with `rule`; one an approval rule would have held is `allowed` with `wouldAsk: { policy, rule }`. (*Review:* this replaces `observed` plus `would:`, which matched neither `agent_tool` nor learn-policy.) Other kinds: `start`, `stop`, `pin`, `drift`, `sampling`, `elicitation`, `violation`, `checkpoint`.
 - **Chain.** `hash = sha256(prev, canonicalJson(record without hash))`, `prev` of the first record in a file is the last hash of the previous file (or `GENESIS`). `halo guard log --verify` checks it, like `verifyTrace`.
 - **Tamper evidence, honestly.** An unkeyed chain shows an edit in the middle; it can't show a rewrite of the whole file, or a cut at the end, by someone with your user. So: every 1000 records and at rotation a `checkpoint` record carries the head hash signed with a key declared in the guard file (`Key(...)`, `signBytes`); `audit: { url: … }` (proposed) posts each checkpoint off the machine, as ssh.md proposes for SSH audit events. Only the off-machine copy defeats a same-user rewrite.
 - **Rotation**: daily or at 10 MB; files older than `audit_days:` (30) deleted, with a final record naming what was removed.
 - **Never logged**: argument and result values (hash, size, shape and detector categories only, unless `audit: "full"`, which keeps them masked by `forLog`); env values, `apiKey:`, headers, OAuth tokens; elicitation answers (action only); sampling prompts (hash only); tool descriptions (they're in the pin).
 - *Review:* `args.shape` holds key names, which the model chooses: they are masked, redacted and cut to 64 characters. `args.sha256` and `result.sha256` are HMAC-SHA-256 with a per-install key, because a plain hash of a short value (a PIN, a yes/no, an account number) can be reversed by trying every value. `server.name` and `server.version` come from the upstream's `initialize`: masked, escaped, never used as keys. Everything printed by `log`, `pending` or to stderr has control characters escaped, so a tool name can't rewrite the person's terminal.
 
-### 9. The hook for `halo suggest-policy`
+### 9. The hook for `halo tighten`
 
 `mode: "observe"` (or `halo guard --learn`) runs every check and records what it *would* have done, `decision: "observed"` with `would: "refused" | "approve" | …`, and blocks nothing. That's the input [proposals/learn-policy.md](learn-policy.md) (being written in parallel) consumes. The fields it may rely on, frozen at `v: 1`:
 
@@ -306,6 +311,17 @@ One JSON line per decision, in `~/.local/state/halo/guard/<config-id>/audit-<dat
 | `at`, `session`, `client.name`, `ms` | Rates for `MaxCalls`; per-client differences |
 
 `args.hints` leaks a little real data on purpose, only in learn mode, and the docs say so.
+
+*Review: against what learn-policy.md §9 asks of guard.* It asks for one JSON line per decision with the `ObservedAct` fields, a `runId` that joins to recordings, and a hash chain; it counts guard-only runs as `unverified` unless the log is signed. Where they differ, and what this proposal now says:
+
+| learn-policy asks | Guard gives | Resolution |
+|---|---|---|
+| `runId` joining a recording | `session`; guard has no runs and no recordings | Tighten treats a session as a run of a synthetic pipeline `guard:<config-id>`; no join |
+| `agent`, `stage` | `client.name`, self-reported by the IDE in `initialize`; no stage | `agent` = `client.name`, marked self-reported; `stage` absent |
+| `decision` including `would_refuse` | Now the same (§8) | Aligned |
+| `effect` with `unknown` | `effect` plus `effectFrom` | Tighten maps `effectFrom: "unknown"` to `effect: "unknown"` |
+| an args digest *plus the redacted args* | digest, shape and size; values only with `audit: "full"`; `args.hints` in learn mode | **Open for learn-policy's owners:** accept `args.hints` from guard sources instead of redacted args. Guard keeps values out by default, because its log sits beside every IDE session |
+| signed, or `unverified` | Only checkpoints are signed (§8) | Records up to the last verified, signed checkpoint count as signed; the tail after it is `unverified` |
 
 ### 10. Honest limits
 
@@ -345,9 +361,18 @@ What it does **not** claim: that content which passed is safe (the detectors are
 
 Written while events, cards and learn-policy are being designed in parallel; none of them is committed yet, so these are guard's side of the contract.
 
-- **Events.** Guard has no runs. It emits the existing `RuntimeEvent` shapes with a session standing in for a run: `{ type: "agent_tool", pipeline: "guard:<config-id>", runId: <session>, agent: <client name>, target, args: forLog(args), decision, detail }` per call, and `{ type: "violation", runId: <session>, policy, rule, message, phase: "tool" }` per refusal, so anything that reads Halo's events reads guard's with no change. Two new kinds (proposed): `guard_drift` `{ server, tool, change: "changed" | "added", oldSha256, newSha256 }` and `guard_approval` (below). An events bus must not require values beyond what `forLog` returns.
-- **Cards.** A guard approval request is `{ kind: "guard.approval", id, key: "tool:<target>:<sha256 prefix>", server, target, effect, policy, rule, argsPreview (forLog, ≤ 2000 chars), argsSha256, client, createdAt, expiresAt }`; an answer is `{ id, key, decision: "allow" | "deny", by, at, via: "elicitation" | "terminal" | "card" | "link", note? }`. An answer whose `key` doesn't match is ignored. A card may show the request; it must not offer "allow for session" until §3 does.
-- **Learn-policy.** The audit record of §8 and the fields of §9 at `v: 1`. A suggester emits `.halo` text (§1) that `halo validate` accepts; guard never applies a suggestion by itself.
+- **Events.** Guard has no runs. It emits the existing `RuntimeEvent` shapes with a session standing in for a run: `{ type: "agent_tool", pipeline: "guard:<config-id>", runId: <session>, agent: <client name>, target, args: forLog(args), decision, detail }` per call, and `{ type: "violation", runId: <session>, policy, rule, message, phase: "tool" }` per refusal, so anything that reads Halo's events reads guard's with no change. An events bus must not require values beyond what `forLog` returns.
+
+  *Review: corrected against events.md.* The earlier draft proposed two new kinds, `guard_drift` and `guard_approval`. events.md's contract says "a new guard event is a new `RuntimeEvent` variant, which then can't compile until the catalogue maps it", and its envelope assumes a run: `id` is `<runId>/<seq>`, `subject` is `runs/<id>`, `haloowner` is the run's owner, and only `halo serve` writes `events.db`. A stdio guard has no `HaloRuntime`, no serve and no owner. So:
+  - **Drift needs no new kind.** Today's runtime already reports drift as `violation` with `rule: "MCP_DRIFT"` (`reportDrift` in `mcp.ts`); guard does the same, and it reaches the stream as `policy.violation`. The old and new hashes stay in the audit log.
+  - **In v1, guard emits nothing to the event stream.** Its audit log (§8) is the record.
+  - **When `guard serve` runs inside `halo serve`** (rollout step 6), events.md must accept a subject that isn't a run (`subject: guard/<config-id>/<session>`, `source: /guard/<config-id>`, no `halorun`), and two new `RuntimeEvent` variants, `guard_request` and `guard_answer`, mapped in the catalogue as `guard.requested` and `guard.answered`. Both are changes to events.md for its owners to accept.
+  - `agent` carries the IDE's self-reported `clientInfo.name`: a label, not an identity.
+- **Cards.** A guard approval request is `{ requestId, key: "tool:<target>:<sha256 prefix>", server, target, effect, policy, rule, argsPreview (forLog, ≤ 2000 chars, with clipped/redacted flags), argsDigest, client, createdAt, expiresAt }`; an answer is `{ requestId, key, outcome: "approved" | "declined", by, at, via: "elicitation" | "terminal" | "card" | "link", note? }`, `outcome` as in events.md's `pause.answered`. An answer whose `requestId` and `key` don't both match is ignored. A card may show the request; it must not offer "allow for session" until §3 does.
+
+  *Review: corrected against cards.md.* The earlier `kind: "guard.approval"` and `decision: "allow" | "deny"` fit nothing there. Cards have a closed `kind` (`approve`, `choose`, `input`, `spend`, `connect`, `event`), are derived from a paused run's snapshot (`deriveCard`), carry `run` and `pause`, answer with the runtime's payloads (`approved`, `action`, `status`, `reaction`, plus `by`, `via`, `card`), and bind device signatures to run, pause, card hash and expiry. A guard request maps to a card of `kind: "approve"`, `tier: "medium"` for `external` effects, `expires` from `approve_ms` with `onExpire: "reject"`, and the device proof bound to `requestId` and the card hash. What doesn't fit is the subject: guard has no run or pause. **Open for cards' owners:** a card subject of `{ guard: { config, session, requestId } }` in place of `run`/`pause`. Cards are answered through `halo serve`, so guard cards exist only under `guard serve` or a serve that guard registers with.
+- **Naming.** `HaloRuntime` already has a field called `guard` (its `PolicyEngine`), and events.md and cards.md write `guard.forLog`. Docs for this feature should say "the policy engine's `forLog`" to keep the two apart.
+- **Learn-policy.** The audit record of §8 and the fields of §9 at `v: 1`, with the mapping table in §9. `halo tighten` emits `.halo` text (§1) that `halo validate` accepts; guard never applies a suggestion by itself.
 
 ## Threat model
 
