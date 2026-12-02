@@ -112,6 +112,7 @@ A tool's result can hold files:
 - `Chrome.screenshot()` without a `path:` returns `{ image }`.
 - An MCP tool's image results are images.
 - `Email.read` gives each attachment Halo can read a `file`.
+- `Art.generate(prompt)` of an `Images` tool makes pictures: `{ images: [Image, ...], model, size, cost }` (see [Making images](#making-images)).
 - `Docs.extract(doc)` reads a `Document` the run holds: its text, a CSV's `rows`, a JSON file's `data`, a deck's slides, an email's fields.
 - A tool provider you write returns `new MediaBytes(bytes, { name })` anywhere in its result (`import { MediaBytes } from "halo"`, see [Custom Tools](./integrations/custom-tools.md)).
 
@@ -162,6 +163,93 @@ Gemini watches a video: a small one inline, a large one (over 14 MB) uploaded to
 
 Any other model gets a digest: the video's sound, transcribed as above, and a frame every few seconds (about ten, spread over the video, at most one every two seconds), each labelled with its time. That needs `ffmpeg` and `ffprobe` on the machine; without them, the error says to install ffmpeg or use a Gemini model. A video with no sound gets frames and says so. With `@cascade`, the digest is used for every model in the cascade if any of them can't watch video.
 
+## Making images
+
+A model that answers in pictures is a tool. `Images` sends a description to an OpenAI image endpoint and returns the pictures as files of the run, so everything above works on them: a vision model is shown them, `|! yield` shows them to a person, a later stage takes one.
+
+```halo
+tool Art  : Images(openai)                     // OPENAI_API_KEY; model: "gpt-image-1" by default
+tool Rows : Data()
+
+pipeline Poster(subject: String) -> Image:
+  subject
+    |> Art.generate("{{subject}}, in the style of a woodcut", size: "1024x1024", name: "poster") as made
+    |> Rows.get(context.data.made, path: "images.0")
+```
+
+`generate(prompt, size?, n?, model?, quality?, name?)` returns `{ images, model, size, quality, cost, revised_prompts? }`.
+
+| Argument | Default | |
+|---|---|---|
+| `prompt` | the flowing value | What the picture shows (a string, up to 32,000 characters) |
+| `size` | `"1024x1024"` | Width x height. The sizes a model takes are its own: `"1536x1024"` and `"1024x1536"` for gpt-image, `"1792x1024"` for dall-e-3 |
+| `n` | 1 | How many pictures, from 1 to 10 (dall-e-3 makes one at a time) |
+| `model` | the tool's, else `gpt-image-1` | Also `gpt-image-1-mini`, `dall-e-3`, `dall-e-2`, or any model of a compatible endpoint |
+| `quality` | `medium` (gpt-image), `standard` (dall-e-3) | `low`, `medium`, `high`; `standard`, `hd`. Not `auto`: it makes the bill unknowable |
+| `name` | `image` | The files' names, which show in their labels: `poster.png`, or `poster-1.png`, `poster-2.png` for several |
+
+`model:`, `size:` and `quality:` can also be written on the declaration, and a call's own arguments win. `apiKey:` and `baseUrl:` work as they do for `Transcribe`.
+
+### Another endpoint
+
+```halo
+tool Art : Images(openai, baseUrl: "https://api.together.xyz/v1", apiKey: Env.TOGETHER_API_KEY, model: "black-forest-labs/FLUX.1-schnell", price: 0.003)
+tool Local : Images(openai, baseUrl: "http://localhost:7860/v1", model: "sdxl", price: 0)
+```
+
+Anything that answers `POST /images/generations` works. **OpenAI's key goes only to OpenAI**: with a `baseUrl:` the tool sends the key written for that endpoint (`apiKey:`) or none, never `OPENAI_API_KEY`. A picture the endpoint returns as a link is fetched only from a public address. Gemini and Replicate are not supported (see [Not yet](#not-yet)).
+
+### What it costs
+
+Every image is billed by the service, and Halo counts it: the cost is added to the run's, and shows as `cost` in the result.
+
+| Model | Size | Low | Medium | High |
+|---|---|---|---|---|
+| `gpt-image-1` | 1024x1024 | $0.011 | $0.042 | $0.167 |
+| | 1024x1536, 1536x1024 | $0.016 | $0.063 | $0.25 |
+| `gpt-image-1-mini` | 1024x1024 | $0.005 | $0.011 | $0.036 |
+| | 1024x1536, 1536x1024 | $0.006 | $0.015 | $0.052 |
+| `dall-e-3` | 1024x1024 | $0.04 standard, $0.08 hd | | |
+| | 1792x1024, 1024x1792 | $0.08 standard, $0.12 hd | | |
+| `dall-e-2` | 1024x1024, 512x512, 256x256 | $0.02, $0.018, $0.016 | | |
+
+These are OpenAI's published prices when this was written; they change. `price:` on the tool (USD an image) wins over the table, and is how any other model or size is priced. **A model, size or quality with no price is refused before anything is sent**, with a message saying to add `price:` (`price: 0` for a free local server), because a cost that isn't counted would break a budget silently.
+
+- **`MaxSpend`** limits the agent that has it. An agent that chooses the call (`Agent.task(tools: [Art])`) is refused it if the whole request (`n` images) couldn't fit in what is left of its budget, before anything is sent, and the amount is held while the request is out, so several branches running at once can't all spend the same dollars. The refusal is a `MaxSpend` violation and the model is told why.
+- **A pipeline's own call** (`|> Art.generate(...)`, or `|* each(...) => Art.generate(...)`) isn't an agent's, so no limit refuses it: the size of the fan-out is what you wrote. Its cost counts toward the run, so an agent with `MaxSpend` that runs afterwards sees it spent, and the budget has to cover the pictures as well as the judge.
+- **`AllowMedia`**: an agent whose policies keep images away from it (a `Block` or `Redact` rule without `AllowMedia(image)`, or an `AllowMedia` that doesn't name images) is refused the call before the money is spent, not billed for pictures it can't be shown.
+- **A retry makes and bills the pictures again.** If an answer is lost after the service made them (a timeout), the next attempt is a new request, and Halo sends no idempotency key to the image endpoint. A `halo replay` doesn't call the service: it answers from the recording.
+
+`halo plan` lists `Art.generate` as an `external` call and says it costs money on every call, which the "Worst-case model cost" line does not include.
+
+### Several attempts, a judge, a choice
+
+The fan-out, the judge and the choice are what the rest of Halo already does. [`examples/patterns/image-contest.halo`](https://github.com/cmjio/halo/blob/main/examples/patterns/image-contest.halo) draws one subject in three styles at once, shows the files to a vision model, shows them again to a person, and passes the winner on:
+
+```halo
+pipeline ImageContest(subject: String) -> Image:
+  subject
+    |* each(style in ["watercolour", "woodcut print", "flat vector"], concurrency: 3) => Art.generate("{{subject}}, {{style}}", size: "1024x1024", name: style) as shots
+    |> System.Pick(context.data.shots, fields: ["images"]) as candidates
+    |> Picker.choose("Which picture best shows: {{subject}}?", context.data.candidates) as pick
+    |! yield(msg: "The judge chose picture {{context.data.pick.index}}: {{context.data.pick.why}}. Use it?", [context.data.candidates]) as review
+    |? (context.data.review.approved == true)
+    |> Rows.get(context.data.shots, path: "{{context.data.pick.index}}.images.0") as winner
+    |> System.Value(context.data.winner)
+```
+
+- `Picker` is a model that reads images (any in the [table below](#which-models)). The pictures inside `candidates` go with the prompt, each after its label, and the judge answers with a position.
+- `|! yield` with a list hands the pictures to whatever asks the person (the terminal, a handler, Studio) as attachments; a no stops the run there.
+- A path can't index with a value, so `Rows.get` (a `Data` tool) reads the winner with a templated path. The winner is the very file the judge chose, not a copy.
+
+### Trying it offline
+
+`halo test` and `--mock` send nothing and spend nothing: an `Images` tool answers with a small valid PNG for each picture, different for each prompt, named as the real call would name it, with `cost: 0`. A call that would fail for real (`n: 11`, no prompt) fails the test too. A mocks file can still answer for `Art.generate` or `Art`. The example's mocks file also marks `Rows` as `"live"`, since choosing by position is a lookup in the run's own data:
+
+```bash
+halo test examples/patterns/image-contest.halo --arg subject="a lighthouse" --mocks examples/patterns/image-contest.mocks.json
+```
+
 ## Text messages
 
 A Twilio number's messages can start a run:
@@ -195,7 +283,7 @@ Documents other than PDFs go to every provider as text. Sending a file a provide
 
 ## Cost
 
-A file adds to a call's estimate before it is sent, so `MaxSpend` counts it: an image by its size in pixels (up to about 6,500 tokens), a PDF by its pages (about 4,600 tokens a page), audio and video sent to Gemini by their length. A document read as text, a transcript and a digest count as the text they add. These are high estimates; the cost recorded afterwards is what the provider reports. Transcription is priced by the minute and added to the run's cost.
+A file adds to a call's estimate before it is sent, so `MaxSpend` counts it: an image by its size in pixels (up to about 6,500 tokens), a PDF by its pages (about 4,600 tokens a page), audio and video sent to Gemini by their length. A document read as text, a transcript and a digest count as the text they add. These are high estimates; the cost recorded afterwards is what the provider reports. Transcription is priced by the minute and added to the run's cost. Making an image is priced per image and added the same way (see [Making images](#making-images)).
 
 In a tool conversation, every image the agent has been shown is sent again with each request, and counted each time.
 
@@ -230,5 +318,6 @@ Stored files are removed with `halo blobs prune`: it removes each file nothing i
 
 - Old Excel files (.xls, .xlsb), Outlook (.msg), and other formats.
 - Sending a picture by text message (MMS), WhatsApp, iMessage.
-- Models that answer with images or sound: generate them with a tool.
+- Making sound or video: speech, music and clips have no generation tool. Pictures do (see [Making images](#making-images)), but only through OpenAI and endpoints that speak its image API: Gemini's and Replicate's are not supported.
+- Editing a picture or making variations of one (a file going into the image tool), choosing the output format, and a budget for a pipeline's own `generate` calls (`MaxSpend` limits an agent's).
 - Where on a page a word or a face is. Text from a scanned PDF needs OCR, which isn't built in; a model that reads PDFs reads scans itself.

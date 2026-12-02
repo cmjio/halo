@@ -20,6 +20,7 @@ Declare a tool with `tool Name : Provider(args)`. A pipeline can call it directl
 | `Code` | Run a JavaScript, TypeScript or Python snippet in its own process (see [Local Tools](./local-tools.md)) |
 | `Documents` | Text from text, HTML, CSV, JSON, Word, PowerPoint, Excel, email and PDF files (see [Local Tools](./local-tools.md)) |
 | `Transcribe` | Speech to text, with OpenAI or Gemini (see [Files](../guide/files.md#audio-and-transcription)) |
+| `Images` | Make pictures with OpenAI or a compatible endpoint, as files of the run; priced per image (see [Files](../guide/files.md#making-images)) |
 | `SMS` | Send text messages through Twilio (see [Files](../guide/files.md#text-messages)) |
 | `Clock` | The date and time, date arithmetic, timezones (see [Utility Tools](./utility-tools.md)) |
 | `Calc` | Exact arithmetic expressions and statistics (see [Utility Tools](./utility-tools.md)) |
