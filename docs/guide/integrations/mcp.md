@@ -68,6 +68,7 @@ Every MCP tool also has three built-in methods that a pipeline can call. These t
 | `kill_grace_ms:` | When a stdio server is closed, how long it and what it started get between `SIGTERM` and `SIGKILL`. The default is 2000. |
 | `max_pages:` | The most pages one `tools/list` or `resources/list` may take, following the server's `nextCursor`. The default is 100. See [Limits](#limits). |
 | `max_items:` | The most items one such list may hold. The default is 10000. |
+| `max_response_bytes:` | The most one HTTP response body may be once decoded (a `text/event-stream` counts as a whole), and the longest line a stdio server may write. The default is 16777216 (16 MiB). See [Limits](#limits). |
 | `wallet_safe:` | `true` lets a local server share a program with a [wallet](../../stdlib/wallet.md), when you know it can't be steered into running commands. |
 
 Any other setting is an error, with the name it was close to: `MCP("...", timeout: 5)` asks whether you meant `timeout_ms`.
@@ -126,6 +127,7 @@ Halo opens one connection per declaration and reuses it across calls and runs. H
 A server can't make Halo hold more than a few settings allow. Each limit is generous, so a real server never meets it, and each has a setting on the declaration that raises it (or lowers it).
 
 - **Pages and items of a list.** `list_tools`, `list_resources` and the tool list Halo reads when it connects follow the server's `nextCursor` until it stops. A server that never stops would keep Halo asking for ever, so a list is cut off after `max_pages:` pages (100) or `max_items:` items (10000). The call then fails with `MCP_LIMIT`, naming the server and the setting: `MCP("...", max_pages: 500, max_items: 50000)` for a server that really has that many tools.
+- **Size of a response.** An HTTP response (a JSON body, or a whole `text/event-stream`) is counted as it is decoded, so a small gzip body that unpacks to 100 MB is stopped at `max_response_bytes:` (16 MiB) instead of being held in memory: Halo stops reading, lets go of the connection, and the call fails with `MCP_LIMIT`. The same setting caps a stdio server's lines (below). A server that really sends more, such as a large file read, sets `max_response_bytes:` higher. An error page's message needs only its first few kilobytes, so that is all Halo reads of it.
 
 ### Effects
 
