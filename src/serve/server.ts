@@ -943,6 +943,11 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     }
   };
 
+  /** An answer that says nothing: missing, null, blank, or {}. A yield takes it as approve; an approval refuses it. */
+  const blankAnswer = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim()) || (isPlainObject(v) && !Object.keys(v).length);
+  const APPROVAL_FORMS =
+    'This run is waiting for approval of a tool call, and an empty answer doesn\'t give it: send {"answer": "approve"} (or yes, y, ok, okay, allow, approved), {"payload": {"approved": true}}, or {"answer": "reject"} (or a reason, such as {"answer": "no, write to drafts/"}), or {"payload": {"approved": false, "reason": "..."}}';
+
   /** For a run paused because a branch's agent waits for approval: which branch the pause asks about. */
   const branchAsking = (snap: RunSnapshot): { kind: "fanout" | "each"; index: number; of: number; waiting: number[] } | { kind: "branch"; arm: number } | undefined => {
     const b = snap.waitingFor !== undefined && snap.branches?.stage === snap.nextStage ? snap.branches : undefined;
@@ -1704,6 +1709,8 @@ ${files}
             const form = await req.formData().catch(() => new FormData());
             const choice = String(form.get("answer") ?? "approve");
             const answer = choice === "custom" ? String(form.get("custom") ?? "") : choice;
+            // A tool call runs only on a person's answer: not on a form with nothing chosen or typed.
+            if (linked.snap.waitingFor === "approval" && (!form.has("answer") || !answer.trim())) return new Response("Choose Approve or Reject, or type an answer, then send it.", { status: 400 });
             const outcome = await resume(runId, answer ? answerToEvent(answer) : APPROVED, undefined, linked.pauseId);
             return approvalPage(runId, url, "work" in outcome ? `Thanks. The run continues with “${answer}”.` : "This step was already answered.");
           }
@@ -1964,14 +1971,16 @@ ${files}
         if (signal && req.method === "POST") {
           const body = ((await readJson(req)) ?? {}) as { event?: string; payload?: unknown; answer?: string; wait?: boolean; pauseId?: unknown };
           if (body.pauseId !== undefined && typeof body.pauseId !== "string") throw new ServeError("pauseId must be the string GET /api/runs/<id> gives as paused.pauseId");
-          // Branches waiting in a fan-out or each are asked one at a time, each with a new pause: an
-          // answer without the pause it is for could land on whichever branch is asking by then.
-          if (body.pauseId === undefined) {
-            const snap = await runStore.load(signal[1]!);
-            const branch = snap?.waitingFor === "approval" ? branchAsking(snap) : undefined;
-            if (branch && branch.kind !== "branch") {
+          const snap = await runStore.load(signal[1]!);
+          if (snap?.waitingFor === "approval") {
+            // Branches waiting in a fan-out or each are asked one at a time, each with a new pause: an
+            // answer without the pause it is for could land on whichever branch is asking by then.
+            const branch = branchAsking(snap);
+            if (body.pauseId === undefined && branch && branch.kind !== "branch") {
               return json({ error: "Branches of this run's stage wait for approval one at a time: send the pauseId of the one you are answering (GET /api/runs/<id> gives it as paused.pauseId)" }, 409);
             }
+            // A tool call runs only on a person's answer, never on a request that says nothing.
+            if (blankAnswer(body.payload) && blankAnswer(body.answer)) throw new ServeError(APPROVAL_FORMS);
           }
           const payload = body.payload !== undefined ? body.payload : body.answer !== undefined ? answerToEvent(body.answer) : APPROVED;
           const outcome = await resume(signal[1]!, payload, body.event, body.pauseId);

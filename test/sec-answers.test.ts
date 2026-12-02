@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parse } from "../src/parser/index";
 import { FileRunStore, HaloRuntime, MemoryRunStore, useTool, type MockRequest, type RunStore } from "../src/runtime/runtime";
 import { startServer, type ServeOptions } from "../src/serve/server";
+import { MIGRATIONS } from "../src/migrate/index";
 
 const tmp = mkdtempSync(join(tmpdir(), "halo-sec-answers-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -142,6 +143,8 @@ agent Writer [openai/gpt-4o] equips Files requires Careful
 agent Other [openai/gpt-4o] equips Files requires Careful
 pipeline P(x: String) -> Result:
   x |* { Writer.go(tools: [Files]), Other.go(tools: [Files]) }
+pipeline One(x: String) -> Result:
+  x |> Writer.go(tools: [Files])
 `;
 
 /** A mock model that asks to write `path`, then answers `done`. */
@@ -219,5 +222,91 @@ describe("answering a fan-out's approvals over the API", () => {
     } finally {
       await s.stop();
     }
+  });
+});
+
+describe("an answer to a tool-call approval", () => {
+  const raw = (url: string, body: string | undefined) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+
+  test("is never an empty body, {}, null or an empty answer", async () => {
+    const s = await serveFanout();
+    try {
+      const runId = s.start("One", { x: "hi" }, "test");
+      expect((await s.settled(runId))?.status).toBe("paused");
+      const url = `${s.url}/api/runs/${runId}/signal`;
+      for (const body of [undefined, "", "{}", "null", '{"payload": null}', '{"payload": {}}', '{"answer": ""}', '{"answer": "  "}', '{"wait": true}']) {
+        const res = await raw(url, body);
+        expect([body, res.status]).toEqual([body, 400]);
+        expect(((await res.json()) as { error: string }).error).toContain('"answer": "approve"');
+      }
+      expect(s.writes).toEqual([]);
+      const detail = (await (await fetch(`${s.url}/api/runs/${runId}`)).json()) as Detail;
+      expect(detail.paused?.waitingFor).toBe("approval");
+      // A refusal is still an answer.
+      expect((await raw(url, '{"answer": "no, not now", "wait": true}')).status).toBe(200);
+      expect(s.writes).toEqual([]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("approves with the documented forms", async () => {
+    const s = await serveFanout();
+    try {
+      const forms = [{ answer: "approve" }, { answer: "yes" }, { payload: { approved: true } }, { payload: true }, { payload: "ok" }, { payload: { action: "approve" } }];
+      for (const [i, form] of forms.entries()) {
+        const runId = s.start("One", { x: "hi" }, "test");
+        expect((await s.settled(runId))?.status).toBe("paused");
+        const res = await post(`${s.url}/api/runs/${runId}/signal`, { ...form, wait: true });
+        expect([form, res.status]).toEqual([form, 200]);
+        expect(s.writes).toHaveLength(i + 1);
+      }
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("a yield still takes an empty body as approve", async () => {
+    const s = await serve();
+    try {
+      const runId = s.start("Draft", { topic: "t" }, "test");
+      await s.settled(runId);
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { wait: true })).status).toBe(200);
+      expect(s.calls).toEqual(["draft", "publish"]);
+    } finally {
+      await s.stop();
+    }
+  });
+});
+
+describe("an approval link for a tool call", () => {
+  test("doesn't approve on an empty form or an empty typed answer", async () => {
+    const s = await serveFanout();
+    try {
+      const runId = s.start("One", { x: "hi" }, "test");
+      expect((await s.settled(runId))?.status).toBe("paused");
+      const link = (await s.approvalUrl(runId))!;
+      for (const form of [new URLSearchParams(), new URLSearchParams({ answer: "custom", custom: "" }), new URLSearchParams({ answer: "custom", custom: "   " })]) {
+        const res = await fetch(link, { method: "POST", body: form });
+        expect([form.toString(), res.status]).toEqual([form.toString(), 400]);
+      }
+      expect(s.writes).toEqual([]);
+      expect((await fetch(link, { method: "POST", body: new URLSearchParams({ answer: "approve" }) })).status).toBe(200);
+      await s.settled(runId);
+      expect(s.writes).toEqual(["a.md"]);
+    } finally {
+      await s.stop();
+    }
+  });
+});
+
+describe("halo migrate", () => {
+  test("lists agents whose tool calls wait for an answer", () => {
+    const m = MIGRATIONS.find((x) => x.id === "approval-needs-answer")!;
+    expect(m.since).toBe("1.13.0");
+    const ast = parse(FANOUT("/tmp/x"));
+    const found = m.find({ root: tmp, config: {}, files: [{ path: "a.halo", ast }] });
+    expect(found.map((f) => f.message.split("'")[0])).toEqual(["Writer", "Other"]);
+    expect(m.find({ root: tmp, config: {}, files: [{ path: "b.halo", ast: parse(YIELD) }] })).toEqual([]);
   });
 });

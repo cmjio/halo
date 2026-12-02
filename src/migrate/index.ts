@@ -722,6 +722,25 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "approval-needs-answer",
+    since: "1.13.0",
+    title: "Under halo serve, a tool-call approval needs an answer: an empty one is refused",
+    detail:
+      'POST /api/runs/<id>/signal with no answer (an empty body, {}, null, or {"answer": ""}) used to count as approve, for any pause. For a run waiting for approval of a tool call (waitingFor: "approval") it is now refused with 400, and the call doesn\'t run: send {"answer": "approve"} (or yes, ok, allow, approved), {"payload": {"approved": true}}, or a refusal such as {"answer": "reject"}. An approval link\'s form likewise refuses an empty typed answer. A yield or listen still takes an empty answer as approve. Listed: each agent whose policy asks for approval (ApproveTools, ApproveEffects).',
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const policies = new Map(file.ast.policies.map((p) => [p.name, p]));
+        for (const a of file.ast.agents) {
+          if ((a.requires ?? []).some((p) => (policies.get(p)?.rules ?? []).some((r) => r.name === "ApproveTools" || r.name === "ApproveEffects"))) {
+            out.push({ file: file.path, line: a.loc?.line, message: `${a.name}'s tool calls wait for approval: under halo serve, answer them with {"answer": "approve"} or {"answer": "reject"}, since an empty /signal body is now refused` });
+          }
+        }
+      }
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {
