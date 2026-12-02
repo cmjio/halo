@@ -358,6 +358,46 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+/**
+ * An address that may be an `href` on a page this server renders: an http(s) URL, or one of Halo's
+ * own relative blob paths. Anything else (`javascript:`, `data:`, `//host`, a name with control
+ * characters) is not a link; the caller shows it as text.
+ */
+export function safeLink(url: unknown): string | undefined {
+  if (typeof url !== "string") return undefined;
+  if (/^\/(?:api\/blobs\/[0-9a-f]{64}|approve\/[\w-]+\/file\/[0-9a-f]{64}\?sig=[0-9a-f]+)$/.test(url)) return url;
+  // Parsed the way a browser will: `java\tscript:` and a leading space are still seen for what they are.
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `text` as HTML, with each of `strings` found in it marked as written by an agent: a model's
+ * words can sit in the middle of a question, so a person is shown which ones they are.
+ */
+export function markAgentText(text: string, strings: string[]): string {
+  const found = [...new Set(strings)].filter((s) => s.trim().length >= 3 && text.includes(s)).sort((a, b) => b.length - a.length);
+  if (!found.length) return escapeHtml(text);
+  const spans: Array<[number, number]> = [];
+  for (const s of found) {
+    for (let at = text.indexOf(s); at !== -1; at = text.indexOf(s, at + s.length)) {
+      if (!spans.some(([a, b]) => at < b && at + s.length > a)) spans.push([at, at + s.length]);
+    }
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  let out = "";
+  let from = 0;
+  for (const [a, b] of spans) {
+    out += `${escapeHtml(text.slice(from, a))}<mark>${escapeHtml(text.slice(a, b))}</mark><small class="agent">written by the agent</small>`;
+    from = b;
+  }
+  return out + escapeHtml(text.slice(from));
+}
+
 /** Arguments for a pipeline from a JSON body: matching fields by name, else the whole body as the only parameter. */
 /** A webhook body as a pipeline's arguments: its matching fields, or the whole body for a one-parameter pipeline. */
 export function argsFromBody(decl: PipelineDeclaration, body: unknown): Record<string, unknown> {
@@ -1453,6 +1493,31 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   const walletPause = (snap: { meta: { paused?: { key?: string } } }) => /^(wallet|submit):/.test(snap.meta.paused?.key ?? "");
   const WALLET_LINK = "This step types a value from a wallet (or submits one), so it can be answered only in Halo Studio, signed in with this server's token, not from a link.";
 
+  /**
+   * What a run's agents wrote, as text: the strings in the data an agent call stored (`as name`, else
+   * under the agent's name). They are what a question can quote from a model.
+   */
+  const agentWords = (snap: { pipeline: string; data?: Record<string, unknown> }): string[] => {
+    const e = entries.get(snap.pipeline);
+    if (!e || !snap.data) return [];
+    const agents = new Set(e.ast.agents.map((a) => a.name));
+    const names = new Set<string>();
+    const walk = (stages: PipelineDeclaration["pipeline"]) => {
+      for (const st of stages) {
+        const calls = st.kind === "call" ? [st] : st.kind === "fanout" ? st.stages : st.kind === "each" ? [st.call] : st.kind === "branch" ? st.arms.map((a) => a.call) : [];
+        for (const c of calls) if (c.kind === "call" && agents.has(c.callee)) names.add(c.bind ?? c.callee);
+      }
+    };
+    walk(e.decl.pipeline);
+    const words: string[] = [];
+    const leaves = (v: unknown, depth: number) => {
+      if (typeof v === "string") words.push(v);
+      else if (depth < 8 && v !== null && typeof v === "object") for (const x of Object.values(v)) leaves(x, depth + 1);
+    };
+    for (const n of names) if (Object.hasOwn(snap.data, n)) leaves(snap.data[n], 0);
+    return words;
+  };
+
   const approvalPage = async (runId: string, url: URL, done?: string): Promise<Response> => {
     const linked = done ? undefined : await linkedPause(runId, url);
     if (!done && !linked) return new Response("This link is invalid, or that step was already answered.", { status: 403 });
@@ -1461,6 +1526,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;color:#1f2937}
 pre{background:#f3f4f6;padding:12px;border-radius:8px;white-space:pre-wrap;max-height:50vh;overflow:auto}
 button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;margin-right:8px}
+mark{background:#fef3c7;color:inherit}small.agent{font-size:11px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:0 4px;margin-left:4px;white-space:nowrap}
 button.approve{background:#10b981;color:#fff;border-color:#10b981}input{font:inherit;padding:8px;border:1px solid #d1d5db;border-radius:8px;width:60%}</style>`;
     if (done) return new Response(`${head}<h2>${escapeHtml(done)}</h2>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     if (!snap?.waitingFor) return new Response(`${head}<h2>This run is no longer waiting.</h2>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -1473,7 +1539,10 @@ button.approve{background:#10b981;color:#fff;border-color:#10b981}input{font:inh
       .map((m) => {
         const src = escapeHtml(`/approve/${runId}/file/${m.sha256}?sig=${sig}`);
         const name = escapeHtml(m.name ?? { image: "Image", document: "Document", audio: "Recording", video: "Video" }[m.$media]);
-        if (m.url) return `<p><a href="${escapeHtml(m.url)}" target="_blank" rel="noreferrer">${name}</a> (YouTube)</p>`;
+        if (m.url) {
+          const link = safeLink(m.url);
+          return link ? `<p><a href="${escapeHtml(link)}" target="_blank" rel="noreferrer">${name}</a> (YouTube)</p>` : `<p>${name}: ${escapeHtml(m.url)} (not a link: only http and https addresses are opened from here)</p>`;
+        }
         if (m.$media === "audio") return `<p>${name}</p><audio src="${src}" controls preload="metadata" style="width:100%"></audio>`;
         if (m.$media === "video") return `<p>${name}</p><video src="${src}" controls preload="metadata" style="max-width:100%;max-height:360px;border-radius:8px"></video>`;
         return m.$media === "image" ? `<a href="${src}" target="_blank"><img src="${src}" alt="${name}" style="max-width:100%;max-height:360px;border-radius:8px;border:1px solid #e5e7eb"></a>` : `<p><a href="${src}">${name}</a> (PDF${m.pages ? `, ${m.pages} page${m.pages === 1 ? "" : "s"}` : ""})</p>`;
@@ -1481,7 +1550,7 @@ button.approve{background:#10b981;color:#fff;border-color:#10b981}input{font:inh
       .join("\n");
     return new Response(
       `${head}<h2>${escapeHtml(snap.pipeline)} is waiting for you</h2>
-<p>${escapeHtml(message)}</p>
+<p>${markAgentText(message, agentWords(snap))}</p>
 ${files}
 <details><summary>Current value</summary><pre>${escapeHtml(formatValue(snap.current))}</pre></details>
 <form method="post" action="${escapeHtml(action)}">
