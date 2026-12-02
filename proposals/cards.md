@@ -230,7 +230,7 @@ Three parts, each with its own HMAC label (derived from the existing signing key
 - **Who is notified:** the same set, minus whoever has muted the pipeline on their device.
 - **Two-person (`high`):** the first approval is recorded as a co-sign (`card.cosigned`), not an answer; the run stays paused. A second approval from a *different user* with the same hash answers it. A reject from either answers at once. One person's two devices count once.
 - **Pairing a phone.** In Studio, signed in with a user's token: **Add a phone** shows a QR code for `https://<publicUrl>/cards/pair#<code>` (128 bits, 10 minutes, single use, stored hashed; in the fragment, so it isn't in any server or proxy log). The phone opens it, the PWA makes its key pair, posts the public key and the code, and later (step 5) registers a passkey for `publicUrl`'s host. Every other device of that user is told "a new device was added". Studio lists and revokes devices. Devices live in `<stateDir>/cards/devices.json` (`0600`), kept across deploys with the state folder like `serve-secret`. A user removed from `halo.json` has inert devices.
-- **The PWA's session:** the device signs a server challenge for a 15-minute bearer held in memory, sent as `Authorization`, so the existing `identify` and `crossSite` checks apply unchanged. The serve token never reaches the phone.
+- **The PWA's session:** the device signs a server challenge for a 15-minute bearer held in memory, sent as `Authorization`. `identify` learns to accept it as that user, so `crossSite` and `mayAct` apply unchanged. The serve token never reaches the phone.
 
 ### 8. States
 
