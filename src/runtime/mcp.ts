@@ -65,6 +65,18 @@ export interface McpLifetime {
 
 const DEFAULT_LIFETIME: McpLifetime = { startMs: DEFAULT_TIMEOUT_MS, idleMs: 0, killGraceMs: DEFAULT_KILL_GRACE_MS, backoffMs: 500, backoffCapMs: 30_000, maxExits: 5, windowMs: 5 * 60_000, cleanRunMs: 2 * 60_000 };
 
+/** What one server may make Halo hold: pages and items of a list, bytes of one response or line. Each has a setting that raises it. */
+export interface McpLimits {
+  /** Pages of one tools/list or resources/list (max_pages:). */
+  maxPages: number;
+  /** Items in one such list (max_items:). */
+  maxItems: number;
+  /** Bytes of one HTTP or SSE response body once decoded, or of one line a stdio server writes (max_response_bytes:). */
+  maxResponseBytes: number;
+}
+
+export const DEFAULT_LIMITS: McpLimits = { maxPages: 100, maxItems: 10_000, maxResponseBytes: 16 * 1024 * 1024 };
+
 /** One notifications/progress from the server, for a call in flight. */
 export interface McpProgress {
   progress: number;
@@ -545,11 +557,14 @@ export class McpClient {
     /** The OAuth connection whose broker signs this client's requests (fetchFn), if any. */
     readonly connection?: string,
     lifetime: Partial<McpLifetime> = {},
+    limits: Partial<McpLimits> = {},
   ) {
     this.life = { ...DEFAULT_LIFETIME, startMs: timeoutMs, ...lifetime };
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
   }
 
   private readonly life: McpLifetime;
+  private readonly limits: McpLimits;
   /** When the server last exited by itself, within the restart window (ms since epoch). */
   private exits: number[] = [];
   private lastStderr = "";
@@ -706,29 +721,38 @@ export class McpClient {
     (this.idleTimer as { unref?: () => void }).unref?.();
   }
 
+  /**
+   * Every item of a paginated list, following `nextCursor`. A server that never stops sending a
+   * cursor, or sends a huge list, can't hold Halo: it is cut off at max_pages: pages or max_items: items.
+   */
+  private async listAll(method: string, key: string, signal?: AbortSignal): Promise<unknown[]> {
+    const { maxPages, maxItems } = this.limits;
+    const items: unknown[] = [];
+    for (let pages = 1, cursor: string | undefined; ; pages++) {
+      const page = await this.request(method, cursor ? { cursor } : {}, signal);
+      const got: unknown[] = Array.isArray(page?.[key]) ? page[key] : [];
+      if (items.length + got.length > maxItems) {
+        throw new HaloError(`${this.label}: the MCP server's ${method} returned more than ${maxItems} items, so Halo stopped reading it; raise the limit with max_items: on the declaration (now max_items: ${maxItems})`, { code: "MCP_LIMIT" });
+      }
+      for (const item of got) items.push(item);
+      cursor = typeof page?.nextCursor === "string" && page.nextCursor ? page.nextCursor : undefined;
+      if (!cursor) return items;
+      if (pages >= maxPages) {
+        throw new HaloError(`${this.label}: the MCP server's ${method} went on for more than ${maxPages} pages (it kept sending a nextCursor), so Halo stopped reading it; raise the limit with max_pages: on the declaration (now max_pages: ${maxPages})`, { code: "MCP_LIMIT" });
+      }
+    }
+  }
+
   /** All the server's tools, following `nextCursor`. Cached until the server says they changed. */
   async listTools(signal?: AbortSignal): Promise<McpToolInfo[]> {
     if (this.toolCache && this.transport?.alive) return this.toolCache;
-    const tools: McpToolInfo[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await this.request("tools/list", cursor ? { cursor } : {}, signal);
-      tools.push(...(page?.tools ?? []));
-      cursor = typeof page?.nextCursor === "string" && page.nextCursor ? page.nextCursor : undefined;
-    } while (cursor);
+    const tools = (await this.listAll("tools/list", "tools", signal)) as McpToolInfo[];
     this.toolCache = tools;
     return tools;
   }
 
   async listResources(signal?: AbortSignal): Promise<unknown[]> {
-    const resources: unknown[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await this.request("resources/list", cursor ? { cursor } : {}, signal);
-      resources.push(...(page?.resources ?? []));
-      cursor = typeof page?.nextCursor === "string" && page.nextCursor ? page.nextCursor : undefined;
-    } while (cursor);
-    return resources;
+    return this.listAll("resources/list", "resources", signal);
   }
 
   async close(): Promise<void> {
@@ -840,10 +864,11 @@ export function mcpClient(label: string, config: Config, fetchFn: typeof fetch =
   const maxMs = Math.max(timeoutMs, ms("max_ms", DEFAULT_MAX_MS));
   // A server that sits unused is stopped under halo serve and halo mcp (never for halo run), unless idle_ms: says otherwise.
   const lifetime = { startMs: ms("start_ms", timeoutMs), idleMs: ms("idle_ms", options.serving ? SERVING_IDLE_MS : 0, true), killGraceMs: ms("kill_grace_ms", DEFAULT_KILL_GRACE_MS) };
+  const limits = { maxPages: ms("max_pages", DEFAULT_LIMITS.maxPages), maxItems: ms("max_items", DEFAULT_LIMITS.maxItems), maxResponseBytes: ms("max_response_bytes", DEFAULT_LIMITS.maxResponseBytes) };
   const signer = auth && target.kind === "http" ? auth : undefined;
   const c = signer?.conn;
   // Hash the config, so keys and tokens don't sit in the map's keys as plain text.
-  const key = String(Bun.hash(JSON.stringify([target, timeoutMs, maxMs, lifetime, c ? [connectionId(c), c.tokenUrl, c.clientSecret ?? "", c.resource ?? "", c.scopes] : null])));
+  const key = String(Bun.hash(JSON.stringify([target, timeoutMs, maxMs, lifetime, limits, c ? [connectionId(c), c.tokenUrl, c.clientSecret ?? "", c.resource ?? "", c.scopes] : null])));
   let client = clients.get(key);
   if (!client) {
     if (signer && target.kind === "http") {
@@ -859,9 +884,9 @@ export function mcpClient(label: string, config: Config, fetchFn: typeof fetch =
           },
           crossOriginRedirects: "refuse",
         })) as typeof fetch;
-      client = made = new McpClient(label, target, signed, timeoutMs, maxMs, signer.conn.name, lifetime);
+      client = made = new McpClient(label, target, signed, timeoutMs, maxMs, signer.conn.name, lifetime, limits);
     } else {
-      client = new McpClient(label, target, fetchFn, timeoutMs, maxMs, undefined, lifetime);
+      client = new McpClient(label, target, fetchFn, timeoutMs, maxMs, undefined, lifetime, limits);
     }
     clients.set(key, client);
   }

@@ -673,7 +673,7 @@ class Validator {
   }
 
   private checkMcp(t: ParseResult["tools"][number]) {
-    const KNOWN = ["command", "url", "apiKey", "headers", "env", "cwd", "timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms", "wallet_safe", "auth", "clientId", "clientSecret", "scopes", "as", ...MCP_EFFECT_SETTINGS, "other", "drift"];
+    const KNOWN = ["command", "url", "apiKey", "headers", "env", "cwd", "timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms", "max_pages", "max_items", "max_response_bytes", "wallet_safe", "auth", "clientId", "clientSecret", "scopes", "as", ...MCP_EFFECT_SETTINGS, "other", "drift"];
     const positional = t.argList.filter((a) => !a.name);
     // clientId:, clientSecret:, scopes: and as: describe a discovered sign-in; a declared connection has its own.
     const authV = t.argList.find((a) => a.name === "auth")?.value;
@@ -694,11 +694,13 @@ class Validator {
       const near = didYouMean(a.name, KNOWN);
       this.add("error", `Tool "${t.name}": MCP has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, t.loc, a.name);
     }
-    for (const name of ["timeout_ms", "max_ms", "start_ms", "idle_ms", "kill_grace_ms"]) {
+    // Limits and times: a number (an Env reference may stand in for it).
+    const NUMBERS: Record<string, string> = { timeout_ms: "of milliseconds, e.g. timeout_ms: 120000", max_ms: "of milliseconds, e.g. max_ms: 120000", start_ms: "of milliseconds, e.g. start_ms: 120000", idle_ms: "of milliseconds, e.g. idle_ms: 120000", kill_grace_ms: "of milliseconds, e.g. kill_grace_ms: 120000", max_pages: "of pages, e.g. max_pages: 200", max_items: "of items, e.g. max_items: 50000", max_response_bytes: "of bytes, e.g. max_response_bytes: 33554432" };
+    for (const [name, what] of Object.entries(NUMBERS)) {
       const v = t.argList.find((a) => a.name === name)?.value;
       // idle_ms: 0 means never stop it.
       const zero = name === "idle_ms";
-      if (v && v.kind !== "number" && v.kind !== "ref") this.add("error", `Tool "${t.name}": ${name}: is a number of milliseconds, e.g. ${name}: 120000`, t.loc, name);
+      if (v && v.kind !== "number" && v.kind !== "ref") this.add("error", `Tool "${t.name}": ${name}: is a number ${what}`, t.loc, name);
       else if (v?.kind === "number" && !(v.value > 0 || (zero && v.value === 0))) this.add("error", `Tool "${t.name}": ${name}: must be more than 0${zero ? " (or 0, never)" : ""}`, t.loc, name);
     }
     const env = t.argList.find((a) => a.name === "env");

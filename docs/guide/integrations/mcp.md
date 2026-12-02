@@ -66,6 +66,8 @@ Every MCP tool also has three built-in methods that a pipeline can call. These t
 | `start_ms:` | How long the server may take to start and answer `initialize`. The default is `timeout_ms`. Give `npx -y` a minute or two for its first download. |
 | `idle_ms:` | Stop a stdio server after this long without requests; the next call starts it again. The default is 600000 (10 minutes) under `halo serve` and `halo mcp`, and never for `halo run`. `0` is never. |
 | `kill_grace_ms:` | When a stdio server is closed, how long it and what it started get between `SIGTERM` and `SIGKILL`. The default is 2000. |
+| `max_pages:` | The most pages one `tools/list` or `resources/list` may take, following the server's `nextCursor`. The default is 100. See [Limits](#limits). |
+| `max_items:` | The most items one such list may hold. The default is 10000. |
 | `wallet_safe:` | `true` lets a local server share a program with a [wallet](../../stdlib/wallet.md), when you know it can't be steered into running commands. |
 
 Any other setting is an error, with the name it was close to: `MCP("...", timeout: 5)` asks whether you meant `timeout_ms`.
@@ -118,6 +120,12 @@ Halo opens one connection per declaration and reuses it across calls and runs. H
 - **Ctrl-C.** A server in its own group doesn't get the terminal's `Ctrl-C`, so Halo passes it on: on `SIGINT`, `SIGTERM` or `SIGHUP`, every server group gets `SIGTERM` and Halo exits as before. `halo serve` stops gracefully and closes its servers itself. Only killing Halo with `SIGKILL` can leave a server running; its input then closes, which most servers take as the signal to exit.
 - **Idle.** With `idle_ms:` (10 minutes by default under `halo serve` and `halo mcp`), a stdio server that has had no requests for that long is stopped, and the next call starts it again. Anything it kept in memory is gone; give a server that must keep state `idle_ms: 0`.
 - **Restarts.** If a server exits by itself, the next call starts it again, after a wait: 0.5 seconds, doubling with each exit up to 30. After 5 exits within 5 minutes, calls fail with `MCP_CRASHING` and the end of what the server wrote to stderr, until the oldest of those exits is 5 minutes old. A server that ran for 2 minutes before exiting starts the count again. Exits Halo caused (closing, idle) don't count.
+
+#### Limits
+
+A server can't make Halo hold more than a few settings allow. Each limit is generous, so a real server never meets it, and each has a setting on the declaration that raises it (or lowers it).
+
+- **Pages and items of a list.** `list_tools`, `list_resources` and the tool list Halo reads when it connects follow the server's `nextCursor` until it stops. A server that never stops would keep Halo asking for ever, so a list is cut off after `max_pages:` pages (100) or `max_items:` items (10000). The call then fails with `MCP_LIMIT`, naming the server and the setting: `MCP("...", max_pages: 500, max_items: 50000)` for a server that really has that many tools.
 
 ### Effects
 
