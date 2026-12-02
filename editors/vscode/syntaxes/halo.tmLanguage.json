@@ -397,7 +397,7 @@
     "keywords": {
       "patterns": [
         {
-          "match": "\\b(as)\\b",
+          "match": "\\b(as|within)\\b",
           "name": "keyword.other.binding.halo"
         },
         {

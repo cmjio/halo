@@ -173,6 +173,11 @@ export interface CallStage {
   /** True for a bare agent name inside a fan-out block (`|* { A, B }`). */
   implicit?: boolean;
   /**
+   * `within X`: the scope the call runs in, which can only narrow what it may do. A one-part ref
+   * naming a declared policy is a fixed scope; any other ref or context path is read from the run.
+   */
+  within?: Value;
+  /**
    * The callee as written, when the linker replaced `callee` with a qualified internal name
    * (`@acme/kit#Triager`). Results are stored in context.data under this name.
    */

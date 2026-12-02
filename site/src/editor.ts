@@ -37,7 +37,7 @@ import {
 } from "@codemirror/view";
 import { Tag, tags as t } from "@lezer/highlight";
 
-export const KEYWORDS = ["policy", "tool", "store", "schema", "agent", "pipeline", "equips", "requires", "system", "as", "each", "in", "else", "context", "yield", "listen", "loop"];
+export const KEYWORDS = ["policy", "tool", "store", "schema", "agent", "pipeline", "equips", "requires", "system", "as", "within", "each", "in", "else", "context", "yield", "listen", "loop"];
 const KEYWORD_SET = new Set(KEYWORDS);
 const LITERALS = new Set(["true", "false", "null"]);
 const DECLARES = new Set(["agent", "pipeline", "tool", "store", "policy", "schema"]);

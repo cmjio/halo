@@ -24,6 +24,7 @@ export const KEYWORDS: Array<[string, string]> = [
   ["each", "|* each(item in list) => Call(): one call per item"],
   ["else", "The fallback arm of a branch"],
   ["as", "Bind a result: ... as name → context.data.name"],
+  ["within", "|> Call() within Policy (or within t.scope): limits the call may only narrow"],
   ["context", "context.current, context.input, context.data, context.meta, context.thread"],
   ["use", "Import from a file or package: use \"./shared.halo\" { Name, Other as Alias }"],
   ["with", "Fill a package's model slots: use \"@acme/kit\" { X } with models(fast: anthropic/claude-haiku-4-5)"],

@@ -173,7 +173,7 @@ contexts:
     - match: '/\*'
       scope: punctuation.definition.comment.begin.halo
       push: block-comment-body
-    - match: '\b(as)\b'
+    - match: '\b(as|within)\b'
       scope: keyword.other.binding.halo
     - match: '^\s*(use)\b'
       captures:

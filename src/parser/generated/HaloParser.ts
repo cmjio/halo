@@ -52,25 +52,26 @@ export class HaloParser extends antlr.Parser {
     public static readonly T__38 = 39;
     public static readonly T__39 = 40;
     public static readonly T__40 = 41;
-    public static readonly WS = 42;
-    public static readonly NL = 43;
-    public static readonly LINE_COMMENT = 44;
-    public static readonly BLOCK_COMMENT = 45;
-    public static readonly LOOP = 46;
-    public static readonly FANOUT = 47;
-    public static readonly INTERRUPT = 48;
-    public static readonly GATE = 49;
-    public static readonly LISTEN = 50;
-    public static readonly PIPE = 51;
-    public static readonly BAD_OP = 52;
-    public static readonly BOOL = 53;
-    public static readonly NULL = 54;
-    public static readonly DURATION = 55;
-    public static readonly NUMBER = 56;
-    public static readonly MODEL_REF = 57;
-    public static readonly IDENTIFIER = 58;
-    public static readonly TRIPLE_STRING = 59;
-    public static readonly STRING = 60;
+    public static readonly T__41 = 42;
+    public static readonly WS = 43;
+    public static readonly NL = 44;
+    public static readonly LINE_COMMENT = 45;
+    public static readonly BLOCK_COMMENT = 46;
+    public static readonly LOOP = 47;
+    public static readonly FANOUT = 48;
+    public static readonly INTERRUPT = 49;
+    public static readonly GATE = 50;
+    public static readonly LISTEN = 51;
+    public static readonly PIPE = 52;
+    public static readonly BAD_OP = 53;
+    public static readonly BOOL = 54;
+    public static readonly NULL = 55;
+    public static readonly DURATION = 56;
+    public static readonly NUMBER = 57;
+    public static readonly MODEL_REF = 58;
+    public static readonly IDENTIFIER = 59;
+    public static readonly TRIPLE_STRING = 60;
+    public static readonly STRING = 61;
     public static readonly RULE_program = 0;
     public static readonly RULE_declaration = 1;
     public static readonly RULE_name = 2;
@@ -99,41 +100,42 @@ export class HaloParser extends antlr.Parser {
     public static readonly RULE_pipelineOp = 25;
     public static readonly RULE_loopCondition = 26;
     public static readonly RULE_binding = 27;
-    public static readonly RULE_branchArm = 28;
-    public static readonly RULE_fanoutItem = 29;
-    public static readonly RULE_callExpr = 30;
-    public static readonly RULE_callArgs = 31;
-    public static readonly RULE_callArg = 32;
-    public static readonly RULE_callValue = 33;
-    public static readonly RULE_listValue = 34;
-    public static readonly RULE_value = 35;
-    public static readonly RULE_literal = 36;
-    public static readonly RULE_expression = 37;
-    public static readonly RULE_contextRef = 38;
-    public static readonly RULE_condExpr = 39;
-    public static readonly RULE_orExpr = 40;
-    public static readonly RULE_andExpr = 41;
-    public static readonly RULE_notExpr = 42;
-    public static readonly RULE_comparison = 43;
-    public static readonly RULE_compOp = 44;
-    public static readonly RULE_operand = 45;
+    public static readonly RULE_scopeClause = 28;
+    public static readonly RULE_branchArm = 29;
+    public static readonly RULE_fanoutItem = 30;
+    public static readonly RULE_callExpr = 31;
+    public static readonly RULE_callArgs = 32;
+    public static readonly RULE_callArg = 33;
+    public static readonly RULE_callValue = 34;
+    public static readonly RULE_listValue = 35;
+    public static readonly RULE_value = 36;
+    public static readonly RULE_literal = 37;
+    public static readonly RULE_expression = 38;
+    public static readonly RULE_contextRef = 39;
+    public static readonly RULE_condExpr = 40;
+    public static readonly RULE_orExpr = 41;
+    public static readonly RULE_andExpr = 42;
+    public static readonly RULE_notExpr = 43;
+    public static readonly RULE_comparison = 44;
+    public static readonly RULE_compOp = 45;
+    public static readonly RULE_operand = 46;
 
     public static readonly literalNames = [
         null, "'policy'", "'tool'", "'store'", "'schema'", "'agent'", "'pipeline'", 
         "'equips'", "'requires'", "'system'", "'context'", "'yield'", "'listen'", 
         "'loop'", "'as'", "'each'", "'in'", "'else'", "'use'", "'with'", 
-        "'.'", "'{'", "','", "'}'", "'('", "')'", "':'", "'&'", "'['", "']'", 
-        "'@'", "'->'", "'<'", "'>'", "'=>'", "'||'", "'&&'", "'!'", "'=='", 
-        "'!='", "'>='", "'<='", null, null, null, null, "'|<>'", "'|*'", 
-        "'|!'", "'|?'", "'~>'", "'|>'", null, null, "'null'"
+        "'within'", "'.'", "'{'", "','", "'}'", "'('", "')'", "':'", "'&'", 
+        "'['", "']'", "'@'", "'->'", "'<'", "'>'", "'=>'", "'||'", "'&&'", 
+        "'!'", "'=='", "'!='", "'>='", "'<='", null, null, null, null, "'|<>'", 
+        "'|*'", "'|!'", "'|?'", "'~>'", "'|>'", null, null, "'null'"
     ];
 
     public static readonly symbolicNames = [
         null, null, null, null, null, null, null, null, null, null, null, 
         null, null, null, null, null, null, null, null, null, null, null, 
         null, null, null, null, null, null, null, null, null, null, null, 
-        null, null, null, null, null, null, null, null, null, "WS", "NL", 
-        "LINE_COMMENT", "BLOCK_COMMENT", "LOOP", "FANOUT", "INTERRUPT", 
+        null, null, null, null, null, null, null, null, null, null, "WS", 
+        "NL", "LINE_COMMENT", "BLOCK_COMMENT", "LOOP", "FANOUT", "INTERRUPT", 
         "GATE", "LISTEN", "PIPE", "BAD_OP", "BOOL", "NULL", "DURATION", 
         "NUMBER", "MODEL_REF", "IDENTIFIER", "TRIPLE_STRING", "STRING"
     ];
@@ -143,10 +145,10 @@ export class HaloParser extends antlr.Parser {
         "storeDecl", "schemaDecl", "schemaField", "agentDecl", "modelRef", 
         "modelParam", "agentModifier", "directive", "directiveArg", "pipelineDecl", 
         "paramList", "param", "typeRef", "pipeline", "pipelineOp", "loopCondition", 
-        "binding", "branchArm", "fanoutItem", "callExpr", "callArgs", "callArg", 
-        "callValue", "listValue", "value", "literal", "expression", "contextRef", 
-        "condExpr", "orExpr", "andExpr", "notExpr", "comparison", "compOp", 
-        "operand",
+        "binding", "scopeClause", "branchArm", "fanoutItem", "callExpr", 
+        "callArgs", "callArg", "callValue", "listValue", "value", "literal", 
+        "expression", "contextRef", "condExpr", "orExpr", "andExpr", "notExpr", 
+        "comparison", "compOp", "operand",
     ];
 
     public get grammarFileName(): string { return "Halo.g4"; }
@@ -170,21 +172,21 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 95;
+            this.state = 97;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 1074004094) !== 0)) {
+            while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 2147745918) !== 0)) {
                 {
                 {
-                this.state = 92;
+                this.state = 94;
                 this.declaration();
                 }
                 }
-                this.state = 97;
+                this.state = 99;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            this.state = 98;
+            this.state = 100;
             this.match(HaloParser.EOF);
             }
         }
@@ -205,55 +207,55 @@ export class HaloParser extends antlr.Parser {
         let localContext = new DeclarationContext(this.context, this.state);
         this.enterRule(localContext, 2, HaloParser.RULE_declaration);
         try {
-            this.state = 107;
+            this.state = 109;
             this.errorHandler.sync(this);
             switch (this.interpreter.adaptivePredict(this.tokenStream, 1, this.context) ) {
             case 1:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 100;
+                this.state = 102;
                 this.useDecl();
                 }
                 break;
             case 2:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 101;
+                this.state = 103;
                 this.policyDecl();
                 }
                 break;
             case 3:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 102;
+                this.state = 104;
                 this.toolDecl();
                 }
                 break;
             case 4:
                 this.enterOuterAlt(localContext, 4);
                 {
-                this.state = 103;
+                this.state = 105;
                 this.storeDecl();
                 }
                 break;
             case 5:
                 this.enterOuterAlt(localContext, 5);
                 {
-                this.state = 104;
+                this.state = 106;
                 this.schemaDecl();
                 }
                 break;
             case 6:
                 this.enterOuterAlt(localContext, 6);
                 {
-                this.state = 105;
+                this.state = 107;
                 this.agentDecl();
                 }
                 break;
             case 7:
                 this.enterOuterAlt(localContext, 7);
                 {
-                this.state = 106;
+                this.state = 108;
                 this.pipelineDecl();
                 }
                 break;
@@ -279,9 +281,9 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 109;
+            this.state = 111;
             _la = this.tokenStream.LA(1);
-            if(!((((_la) & ~0x1F) === 0 && ((1 << _la) & 1048574) !== 0) || _la === 58)) {
+            if(!((((_la) & ~0x1F) === 0 && ((1 << _la) & 2097150) !== 0) || _la === 59)) {
             this.errorHandler.recoverInline(this);
             }
             else {
@@ -310,21 +312,21 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 111;
+            this.state = 113;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 116;
+            this.state = 118;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 20) {
+            while (_la === 21) {
                 {
                 {
-                this.state = 112;
-                this.match(HaloParser.T__19);
-                this.state = 113;
+                this.state = 114;
+                this.match(HaloParser.T__20);
+                this.state = 115;
                 this.pathPart();
                 }
                 }
-                this.state = 118;
+                this.state = 120;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -347,7 +349,7 @@ export class HaloParser extends antlr.Parser {
         let localContext = new PathPartContext(this.context, this.state);
         this.enterRule(localContext, 8, HaloParser.RULE_pathPart);
         try {
-            this.state = 121;
+            this.state = 123;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.T__0:
@@ -369,17 +371,18 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.T__16:
             case HaloParser.T__17:
             case HaloParser.T__18:
+            case HaloParser.T__19:
             case HaloParser.IDENTIFIER:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 119;
+                this.state = 121;
                 this.name();
                 }
                 break;
             case HaloParser.NUMBER:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 120;
+                this.state = 122;
                 this.match(HaloParser.NUMBER);
                 }
                 break;
@@ -408,103 +411,103 @@ export class HaloParser extends antlr.Parser {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 123;
+            this.state = 125;
             this.match(HaloParser.T__17);
-            this.state = 124;
+            this.state = 126;
             this.match(HaloParser.STRING);
-            this.state = 140;
+            this.state = 142;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 21) {
+            if (_la === 22) {
                 {
-                this.state = 125;
-                this.match(HaloParser.T__20);
-                this.state = 137;
+                this.state = 127;
+                this.match(HaloParser.T__21);
+                this.state = 139;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 58) {
+                if (_la === 59) {
                     {
-                    this.state = 126;
+                    this.state = 128;
                     this.useItem();
-                    this.state = 131;
+                    this.state = 133;
                     this.errorHandler.sync(this);
                     alternative = this.interpreter.adaptivePredict(this.tokenStream, 4, this.context);
                     while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                         if (alternative === 1) {
                             {
                             {
-                            this.state = 127;
-                            this.match(HaloParser.T__21);
-                            this.state = 128;
+                            this.state = 129;
+                            this.match(HaloParser.T__22);
+                            this.state = 130;
                             this.useItem();
                             }
                             }
                         }
-                        this.state = 133;
+                        this.state = 135;
                         this.errorHandler.sync(this);
                         alternative = this.interpreter.adaptivePredict(this.tokenStream, 4, this.context);
                     }
-                    this.state = 135;
+                    this.state = 137;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
-                    if (_la === 22) {
+                    if (_la === 23) {
                         {
-                        this.state = 134;
-                        this.match(HaloParser.T__21);
+                        this.state = 136;
+                        this.match(HaloParser.T__22);
                         }
                     }
 
                     }
                 }
 
-                this.state = 139;
-                this.match(HaloParser.T__22);
+                this.state = 141;
+                this.match(HaloParser.T__23);
                 }
             }
 
-            this.state = 158;
+            this.state = 160;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 19) {
                 {
-                this.state = 142;
-                this.match(HaloParser.T__18);
-                this.state = 143;
-                this.match(HaloParser.IDENTIFIER);
                 this.state = 144;
-                this.match(HaloParser.T__23);
+                this.match(HaloParser.T__18);
                 this.state = 145;
+                this.match(HaloParser.IDENTIFIER);
+                this.state = 146;
+                this.match(HaloParser.T__24);
+                this.state = 147;
                 this.modelBinding();
-                this.state = 150;
+                this.state = 152;
                 this.errorHandler.sync(this);
                 alternative = this.interpreter.adaptivePredict(this.tokenStream, 8, this.context);
                 while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                     if (alternative === 1) {
                         {
                         {
-                        this.state = 146;
-                        this.match(HaloParser.T__21);
-                        this.state = 147;
+                        this.state = 148;
+                        this.match(HaloParser.T__22);
+                        this.state = 149;
                         this.modelBinding();
                         }
                         }
                     }
-                    this.state = 152;
+                    this.state = 154;
                     this.errorHandler.sync(this);
                     alternative = this.interpreter.adaptivePredict(this.tokenStream, 8, this.context);
                 }
-                this.state = 154;
+                this.state = 156;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                     {
-                    this.state = 153;
-                    this.match(HaloParser.T__21);
+                    this.state = 155;
+                    this.match(HaloParser.T__22);
                     }
                 }
 
-                this.state = 156;
-                this.match(HaloParser.T__24);
+                this.state = 158;
+                this.match(HaloParser.T__25);
                 }
             }
 
@@ -530,16 +533,16 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 160;
+            this.state = 162;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 163;
+            this.state = 165;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             if (_la === 14) {
                 {
-                this.state = 161;
+                this.state = 163;
                 this.match(HaloParser.T__13);
-                this.state = 162;
+                this.state = 164;
                 this.match(HaloParser.IDENTIFIER);
                 }
             }
@@ -565,11 +568,11 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 165;
-            this.name();
-            this.state = 166;
-            this.match(HaloParser.T__25);
             this.state = 167;
+            this.name();
+            this.state = 168;
+            this.match(HaloParser.T__26);
+            this.state = 169;
             this.modelRef();
             }
         }
@@ -593,27 +596,27 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 169;
-            this.match(HaloParser.T__0);
-            this.state = 170;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 171;
-            this.match(HaloParser.T__25);
+            this.match(HaloParser.T__0);
             this.state = 172;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 173;
+            this.match(HaloParser.T__26);
+            this.state = 174;
             this.policyRule();
-            this.state = 177;
+            this.state = 179;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 27) {
+            while (_la === 28) {
                 {
                 {
-                this.state = 173;
-                this.match(HaloParser.T__26);
-                this.state = 174;
+                this.state = 175;
+                this.match(HaloParser.T__27);
+                this.state = 176;
                 this.policyRule();
                 }
                 }
-                this.state = 179;
+                this.state = 181;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -639,22 +642,22 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 180;
+            this.state = 182;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 181;
-            this.match(HaloParser.T__23);
             this.state = 183;
+            this.match(HaloParser.T__24);
+            this.state = 185;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 269484030) !== 0) || ((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 538968062) !== 0) || ((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                 {
-                this.state = 182;
+                this.state = 184;
                 this.callArgs();
                 }
             }
 
-            this.state = 185;
-            this.match(HaloParser.T__24);
+            this.state = 187;
+            this.match(HaloParser.T__25);
             }
         }
         catch (re) {
@@ -677,41 +680,41 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 187;
-            this.match(HaloParser.T__1);
-            this.state = 188;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 189;
-            this.match(HaloParser.T__25);
+            this.match(HaloParser.T__1);
             this.state = 190;
             this.match(HaloParser.IDENTIFIER);
             this.state = 191;
-            this.match(HaloParser.T__23);
+            this.match(HaloParser.T__26);
+            this.state = 192;
+            this.match(HaloParser.IDENTIFIER);
             this.state = 193;
+            this.match(HaloParser.T__24);
+            this.state = 195;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 269484030) !== 0) || ((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 538968062) !== 0) || ((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                 {
-                this.state = 192;
+                this.state = 194;
                 this.callArgs();
                 }
             }
 
-            this.state = 195;
-            this.match(HaloParser.T__24);
-            this.state = 200;
+            this.state = 197;
+            this.match(HaloParser.T__25);
+            this.state = 202;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 27) {
+            while (_la === 28) {
                 {
                 {
-                this.state = 196;
-                this.match(HaloParser.T__26);
-                this.state = 197;
+                this.state = 198;
+                this.match(HaloParser.T__27);
+                this.state = 199;
                 this.policyRule();
                 }
                 }
-                this.state = 202;
+                this.state = 204;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -737,28 +740,28 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 203;
-            this.match(HaloParser.T__2);
-            this.state = 204;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 205;
-            this.match(HaloParser.T__25);
+            this.match(HaloParser.T__2);
             this.state = 206;
             this.match(HaloParser.IDENTIFIER);
             this.state = 207;
-            this.match(HaloParser.T__23);
+            this.match(HaloParser.T__26);
+            this.state = 208;
+            this.match(HaloParser.IDENTIFIER);
             this.state = 209;
+            this.match(HaloParser.T__24);
+            this.state = 211;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 269484030) !== 0) || ((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 538968062) !== 0) || ((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                 {
-                this.state = 208;
+                this.state = 210;
                 this.callArgs();
                 }
             }
 
-            this.state = 211;
-            this.match(HaloParser.T__24);
+            this.state = 213;
+            this.match(HaloParser.T__25);
             }
         }
         catch (re) {
@@ -781,38 +784,38 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 213;
-            this.match(HaloParser.T__3);
-            this.state = 214;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 215;
-            this.match(HaloParser.T__20);
-            this.state = 222;
+            this.match(HaloParser.T__3);
+            this.state = 216;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 217;
+            this.match(HaloParser.T__21);
+            this.state = 224;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 1048574) !== 0) || _la === 58) {
+            while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 2097150) !== 0) || _la === 59) {
                 {
                 {
-                this.state = 216;
-                this.schemaField();
                 this.state = 218;
+                this.schemaField();
+                this.state = 220;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                     {
-                    this.state = 217;
-                    this.match(HaloParser.T__21);
+                    this.state = 219;
+                    this.match(HaloParser.T__22);
                     }
                 }
 
                 }
                 }
-                this.state = 224;
+                this.state = 226;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            this.state = 225;
-            this.match(HaloParser.T__22);
+            this.state = 227;
+            this.match(HaloParser.T__23);
             }
         }
         catch (re) {
@@ -834,11 +837,11 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 227;
-            this.name();
-            this.state = 228;
-            this.match(HaloParser.T__25);
             this.state = 229;
+            this.name();
+            this.state = 230;
+            this.match(HaloParser.T__26);
+            this.state = 231;
             this.typeRef();
             }
         }
@@ -863,69 +866,69 @@ export class HaloParser extends antlr.Parser {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 234;
+            this.state = 236;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 30) {
+            while (_la === 31) {
                 {
                 {
-                this.state = 231;
+                this.state = 233;
                 this.directive();
                 }
                 }
-                this.state = 236;
+                this.state = 238;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            this.state = 237;
-            this.match(HaloParser.T__4);
-            this.state = 238;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 239;
-            this.match(HaloParser.T__27);
+            this.match(HaloParser.T__4);
             this.state = 240;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 241;
+            this.match(HaloParser.T__28);
+            this.state = 242;
             this.modelRef();
-            this.state = 245;
+            this.state = 247;
             this.errorHandler.sync(this);
             alternative = this.interpreter.adaptivePredict(this.tokenStream, 20, this.context);
             while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                 if (alternative === 1) {
                     {
                     {
-                    this.state = 241;
-                    this.match(HaloParser.T__21);
-                    this.state = 242;
+                    this.state = 243;
+                    this.match(HaloParser.T__22);
+                    this.state = 244;
                     this.modelParam();
                     }
                     }
                 }
-                this.state = 247;
+                this.state = 249;
                 this.errorHandler.sync(this);
                 alternative = this.interpreter.adaptivePredict(this.tokenStream, 20, this.context);
             }
-            this.state = 249;
+            this.state = 251;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
                 {
-                this.state = 248;
-                this.match(HaloParser.T__21);
+                this.state = 250;
+                this.match(HaloParser.T__22);
                 }
             }
 
-            this.state = 251;
-            this.match(HaloParser.T__28);
-            this.state = 255;
+            this.state = 253;
+            this.match(HaloParser.T__29);
+            this.state = 257;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
             while ((((_la) & ~0x1F) === 0 && ((1 << _la) & 896) !== 0)) {
                 {
                 {
-                this.state = 252;
+                this.state = 254;
                 this.agentModifier();
                 }
                 }
-                this.state = 257;
+                this.state = 259;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -948,27 +951,27 @@ export class HaloParser extends antlr.Parser {
         let localContext = new ModelRefContext(this.context, this.state);
         this.enterRule(localContext, 30, HaloParser.RULE_modelRef);
         try {
-            this.state = 261;
+            this.state = 263;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.MODEL_REF:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 258;
+                this.state = 260;
                 this.match(HaloParser.MODEL_REF);
                 }
                 break;
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 259;
+                this.state = 261;
                 this.match(HaloParser.STRING);
                 }
                 break;
             case HaloParser.IDENTIFIER:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 260;
+                this.state = 262;
                 this.dottedId();
                 }
                 break;
@@ -995,11 +998,11 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 263;
-            this.name();
-            this.state = 264;
-            this.match(HaloParser.T__25);
             this.state = 265;
+            this.name();
+            this.state = 266;
+            this.match(HaloParser.T__26);
+            this.state = 267;
             this.value();
             }
         }
@@ -1021,30 +1024,30 @@ export class HaloParser extends antlr.Parser {
         this.enterRule(localContext, 34, HaloParser.RULE_agentModifier);
         let _la: number;
         try {
-            this.state = 287;
+            this.state = 289;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.T__6:
                 localContext = new EquipsModifierContext(localContext);
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 267;
+                this.state = 269;
                 this.match(HaloParser.T__6);
-                this.state = 268;
+                this.state = 270;
                 this.match(HaloParser.IDENTIFIER);
-                this.state = 273;
+                this.state = 275;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                while (_la === 22) {
+                while (_la === 23) {
                     {
                     {
-                    this.state = 269;
-                    this.match(HaloParser.T__21);
-                    this.state = 270;
+                    this.state = 271;
+                    this.match(HaloParser.T__22);
+                    this.state = 272;
                     this.match(HaloParser.IDENTIFIER);
                     }
                     }
-                    this.state = 275;
+                    this.state = 277;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
                 }
@@ -1054,23 +1057,23 @@ export class HaloParser extends antlr.Parser {
                 localContext = new RequiresModifierContext(localContext);
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 276;
+                this.state = 278;
                 this.match(HaloParser.T__7);
-                this.state = 277;
+                this.state = 279;
                 this.match(HaloParser.IDENTIFIER);
-                this.state = 282;
+                this.state = 284;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                while (_la === 22) {
+                while (_la === 23) {
                     {
                     {
-                    this.state = 278;
-                    this.match(HaloParser.T__21);
-                    this.state = 279;
+                    this.state = 280;
+                    this.match(HaloParser.T__22);
+                    this.state = 281;
                     this.match(HaloParser.IDENTIFIER);
                     }
                     }
-                    this.state = 284;
+                    this.state = 286;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
                 }
@@ -1080,11 +1083,11 @@ export class HaloParser extends antlr.Parser {
                 localContext = new SystemModifierContext(localContext);
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 285;
+                this.state = 287;
                 this.match(HaloParser.T__8);
-                this.state = 286;
+                this.state = 288;
                 _la = this.tokenStream.LA(1);
-                if(!(_la === 59 || _la === 60)) {
+                if(!(_la === 60 || _la === 61)) {
                 this.errorHandler.recoverInline(this);
                 }
                 else {
@@ -1117,45 +1120,45 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 289;
-            this.match(HaloParser.T__29);
-            this.state = 290;
+            this.state = 291;
+            this.match(HaloParser.T__30);
+            this.state = 292;
             this.name();
-            this.state = 303;
+            this.state = 305;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 24) {
+            if (_la === 25) {
                 {
-                this.state = 291;
-                this.match(HaloParser.T__23);
-                this.state = 300;
+                this.state = 293;
+                this.match(HaloParser.T__24);
+                this.state = 302;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+                if (((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                     {
-                    this.state = 292;
+                    this.state = 294;
                     this.directiveArg();
-                    this.state = 297;
+                    this.state = 299;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
-                    while (_la === 22) {
+                    while (_la === 23) {
                         {
                         {
-                        this.state = 293;
-                        this.match(HaloParser.T__21);
-                        this.state = 294;
+                        this.state = 295;
+                        this.match(HaloParser.T__22);
+                        this.state = 296;
                         this.directiveArg();
                         }
                         }
-                        this.state = 299;
+                        this.state = 301;
                         this.errorHandler.sync(this);
                         _la = this.tokenStream.LA(1);
                     }
                     }
                 }
 
-                this.state = 302;
-                this.match(HaloParser.T__24);
+                this.state = 304;
+                this.match(HaloParser.T__25);
                 }
             }
 
@@ -1178,7 +1181,7 @@ export class HaloParser extends antlr.Parser {
         let localContext = new DirectiveArgContext(this.context, this.state);
         this.enterRule(localContext, 38, HaloParser.RULE_directiveArg);
         try {
-            this.state = 308;
+            this.state = 310;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.BOOL:
@@ -1189,21 +1192,21 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 305;
+                this.state = 307;
                 this.literal();
                 }
                 break;
             case HaloParser.MODEL_REF:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 306;
+                this.state = 308;
                 this.match(HaloParser.MODEL_REF);
                 }
                 break;
             case HaloParser.IDENTIFIER:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 307;
+                this.state = 309;
                 this.dottedId();
                 }
                 break;
@@ -1231,53 +1234,53 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 313;
+            this.state = 315;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 30) {
+            while (_la === 31) {
                 {
                 {
-                this.state = 310;
+                this.state = 312;
                 this.directive();
                 }
                 }
-                this.state = 315;
+                this.state = 317;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
-            this.state = 316;
-            this.match(HaloParser.T__5);
-            this.state = 317;
-            this.match(HaloParser.IDENTIFIER);
             this.state = 318;
-            this.match(HaloParser.T__23);
+            this.match(HaloParser.T__5);
+            this.state = 319;
+            this.match(HaloParser.IDENTIFIER);
             this.state = 320;
+            this.match(HaloParser.T__24);
+            this.state = 322;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 58) {
+            if (_la === 59) {
                 {
-                this.state = 319;
+                this.state = 321;
                 this.paramList();
                 }
             }
 
-            this.state = 322;
-            this.match(HaloParser.T__24);
-            this.state = 325;
+            this.state = 324;
+            this.match(HaloParser.T__25);
+            this.state = 327;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 31) {
+            if (_la === 32) {
                 {
-                this.state = 323;
-                this.match(HaloParser.T__30);
-                this.state = 324;
+                this.state = 325;
+                this.match(HaloParser.T__31);
+                this.state = 326;
                 this.typeRef();
                 }
             }
 
-            this.state = 327;
-            this.match(HaloParser.T__25);
-            this.state = 328;
+            this.state = 329;
+            this.match(HaloParser.T__26);
+            this.state = 330;
             this.pipeline();
             }
         }
@@ -1302,33 +1305,33 @@ export class HaloParser extends antlr.Parser {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 330;
+            this.state = 332;
             this.param();
-            this.state = 335;
+            this.state = 337;
             this.errorHandler.sync(this);
             alternative = this.interpreter.adaptivePredict(this.tokenStream, 34, this.context);
             while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                 if (alternative === 1) {
                     {
                     {
-                    this.state = 331;
-                    this.match(HaloParser.T__21);
-                    this.state = 332;
+                    this.state = 333;
+                    this.match(HaloParser.T__22);
+                    this.state = 334;
                     this.param();
                     }
                     }
                 }
-                this.state = 337;
+                this.state = 339;
                 this.errorHandler.sync(this);
                 alternative = this.interpreter.adaptivePredict(this.tokenStream, 34, this.context);
             }
-            this.state = 339;
+            this.state = 341;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
                 {
-                this.state = 338;
-                this.match(HaloParser.T__21);
+                this.state = 340;
+                this.match(HaloParser.T__22);
                 }
             }
 
@@ -1353,11 +1356,11 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 341;
-            this.match(HaloParser.IDENTIFIER);
-            this.state = 342;
-            this.match(HaloParser.T__25);
             this.state = 343;
+            this.match(HaloParser.IDENTIFIER);
+            this.state = 344;
+            this.match(HaloParser.T__26);
+            this.state = 345;
             this.typeRef();
             }
         }
@@ -1381,35 +1384,35 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 345;
+            this.state = 347;
             this.dottedId();
-            this.state = 357;
+            this.state = 359;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 32) {
+            if (_la === 33) {
                 {
-                this.state = 346;
-                this.match(HaloParser.T__31);
-                this.state = 347;
+                this.state = 348;
+                this.match(HaloParser.T__32);
+                this.state = 349;
                 this.typeRef();
-                this.state = 352;
+                this.state = 354;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                while (_la === 22) {
+                while (_la === 23) {
                     {
                     {
-                    this.state = 348;
-                    this.match(HaloParser.T__21);
-                    this.state = 349;
+                    this.state = 350;
+                    this.match(HaloParser.T__22);
+                    this.state = 351;
                     this.typeRef();
                     }
                     }
-                    this.state = 354;
+                    this.state = 356;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
                 }
-                this.state = 355;
-                this.match(HaloParser.T__32);
+                this.state = 357;
+                this.match(HaloParser.T__33);
                 }
             }
 
@@ -1433,7 +1436,7 @@ export class HaloParser extends antlr.Parser {
         this.enterRule(localContext, 48, HaloParser.RULE_pipeline);
         let _la: number;
         try {
-            this.state = 371;
+            this.state = 373;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.T__9:
@@ -1446,19 +1449,19 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 359;
+                this.state = 361;
                 this.expression();
-                this.state = 363;
+                this.state = 365;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                while (((((_la - 46)) & ~0x1F) === 0 && ((1 << (_la - 46)) & 63) !== 0)) {
+                while (((((_la - 47)) & ~0x1F) === 0 && ((1 << (_la - 47)) & 63) !== 0)) {
                     {
                     {
-                    this.state = 360;
+                    this.state = 362;
                     this.pipelineOp();
                     }
                     }
-                    this.state = 365;
+                    this.state = 367;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
                 }
@@ -1472,20 +1475,20 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.PIPE:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 367;
+                this.state = 369;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 do {
                     {
                     {
-                    this.state = 366;
+                    this.state = 368;
                     this.pipelineOp();
                     }
                     }
-                    this.state = 369;
+                    this.state = 371;
                     this.errorHandler.sync(this);
                     _la = this.tokenStream.LA(1);
-                } while (((((_la - 46)) & ~0x1F) === 0 && ((1 << (_la - 46)) & 63) !== 0));
+                } while (((((_la - 47)) & ~0x1F) === 0 && ((1 << (_la - 47)) & 63) !== 0));
                 }
                 break;
             default:
@@ -1511,23 +1514,33 @@ export class HaloParser extends antlr.Parser {
         let _la: number;
         try {
             let alternative: number;
-            this.state = 467;
+            this.state = 475;
             this.errorHandler.sync(this);
-            switch (this.interpreter.adaptivePredict(this.tokenStream, 56, this.context) ) {
+            switch (this.interpreter.adaptivePredict(this.tokenStream, 58, this.context) ) {
             case 1:
                 localContext = new PipeOpContext(localContext);
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 373;
+                this.state = 375;
                 this.match(HaloParser.PIPE);
-                this.state = 374;
-                this.callExpr();
                 this.state = 376;
+                this.callExpr();
+                this.state = 378;
+                this.errorHandler.sync(this);
+                _la = this.tokenStream.LA(1);
+                if (_la === 20) {
+                    {
+                    this.state = 377;
+                    this.scopeClause();
+                    }
+                }
+
+                this.state = 381;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 375;
+                    this.state = 380;
                     this.binding();
                     }
                 }
@@ -1538,21 +1551,21 @@ export class HaloParser extends antlr.Parser {
                 localContext = new GateOpContext(localContext);
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 378;
-                this.match(HaloParser.GATE);
-                this.state = 379;
-                this.match(HaloParser.T__23);
-                this.state = 380;
-                this.condExpr();
-                this.state = 381;
-                this.match(HaloParser.T__24);
                 this.state = 383;
+                this.match(HaloParser.GATE);
+                this.state = 384;
+                this.match(HaloParser.T__24);
+                this.state = 385;
+                this.condExpr();
+                this.state = 386;
+                this.match(HaloParser.T__25);
+                this.state = 388;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 34) {
+                if (_la === 35) {
                     {
-                    this.state = 382;
-                    this.match(HaloParser.T__33);
+                    this.state = 387;
+                    this.match(HaloParser.T__34);
                     }
                 }
 
@@ -1562,48 +1575,48 @@ export class HaloParser extends antlr.Parser {
                 localContext = new BranchOpContext(localContext);
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 385;
+                this.state = 390;
                 this.match(HaloParser.GATE);
-                this.state = 386;
-                this.match(HaloParser.T__20);
-                this.state = 387;
-                this.branchArm();
+                this.state = 391;
+                this.match(HaloParser.T__21);
                 this.state = 392;
+                this.branchArm();
+                this.state = 397;
                 this.errorHandler.sync(this);
-                alternative = this.interpreter.adaptivePredict(this.tokenStream, 43, this.context);
+                alternative = this.interpreter.adaptivePredict(this.tokenStream, 44, this.context);
                 while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                     if (alternative === 1) {
                         {
                         {
-                        this.state = 388;
-                        this.match(HaloParser.T__21);
-                        this.state = 389;
+                        this.state = 393;
+                        this.match(HaloParser.T__22);
+                        this.state = 394;
                         this.branchArm();
                         }
                         }
                     }
-                    this.state = 394;
+                    this.state = 399;
                     this.errorHandler.sync(this);
-                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 43, this.context);
+                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 44, this.context);
                 }
-                this.state = 396;
+                this.state = 401;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                     {
-                    this.state = 395;
-                    this.match(HaloParser.T__21);
+                    this.state = 400;
+                    this.match(HaloParser.T__22);
                     }
                 }
 
-                this.state = 398;
-                this.match(HaloParser.T__22);
-                this.state = 400;
+                this.state = 403;
+                this.match(HaloParser.T__23);
+                this.state = 405;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 399;
+                    this.state = 404;
                     this.binding();
                     }
                 }
@@ -1614,30 +1627,30 @@ export class HaloParser extends antlr.Parser {
                 localContext = new InterruptOpContext(localContext);
                 this.enterOuterAlt(localContext, 4);
                 {
-                this.state = 402;
+                this.state = 407;
                 this.match(HaloParser.INTERRUPT);
-                this.state = 403;
+                this.state = 408;
                 this.match(HaloParser.T__10);
-                this.state = 404;
-                this.match(HaloParser.T__23);
-                this.state = 406;
+                this.state = 409;
+                this.match(HaloParser.T__24);
+                this.state = 411;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 269484030) !== 0) || ((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+                if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 538968062) !== 0) || ((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                     {
-                    this.state = 405;
+                    this.state = 410;
                     this.callArgs();
                     }
                 }
 
-                this.state = 408;
-                this.match(HaloParser.T__24);
-                this.state = 410;
+                this.state = 413;
+                this.match(HaloParser.T__25);
+                this.state = 415;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 409;
+                    this.state = 414;
                     this.binding();
                     }
                 }
@@ -1648,48 +1661,48 @@ export class HaloParser extends antlr.Parser {
                 localContext = new FanoutOpContext(localContext);
                 this.enterOuterAlt(localContext, 5);
                 {
-                this.state = 412;
+                this.state = 417;
                 this.match(HaloParser.FANOUT);
-                this.state = 413;
-                this.match(HaloParser.T__20);
-                this.state = 414;
-                this.fanoutItem();
+                this.state = 418;
+                this.match(HaloParser.T__21);
                 this.state = 419;
+                this.fanoutItem();
+                this.state = 424;
                 this.errorHandler.sync(this);
-                alternative = this.interpreter.adaptivePredict(this.tokenStream, 48, this.context);
+                alternative = this.interpreter.adaptivePredict(this.tokenStream, 49, this.context);
                 while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                     if (alternative === 1) {
                         {
                         {
-                        this.state = 415;
-                        this.match(HaloParser.T__21);
-                        this.state = 416;
+                        this.state = 420;
+                        this.match(HaloParser.T__22);
+                        this.state = 421;
                         this.fanoutItem();
                         }
                         }
                     }
-                    this.state = 421;
+                    this.state = 426;
                     this.errorHandler.sync(this);
-                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 48, this.context);
+                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 49, this.context);
                 }
-                this.state = 423;
+                this.state = 428;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                     {
-                    this.state = 422;
-                    this.match(HaloParser.T__21);
+                    this.state = 427;
+                    this.match(HaloParser.T__22);
                     }
                 }
 
-                this.state = 425;
-                this.match(HaloParser.T__22);
-                this.state = 427;
+                this.state = 430;
+                this.match(HaloParser.T__23);
+                this.state = 432;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 426;
+                    this.state = 431;
                     this.binding();
                     }
                 }
@@ -1700,62 +1713,46 @@ export class HaloParser extends antlr.Parser {
                 localContext = new EachOpContext(localContext);
                 this.enterOuterAlt(localContext, 6);
                 {
-                this.state = 429;
-                this.match(HaloParser.FANOUT);
-                this.state = 430;
-                this.match(HaloParser.T__14);
-                this.state = 431;
-                this.match(HaloParser.T__23);
-                this.state = 432;
-                this.match(HaloParser.IDENTIFIER);
-                this.state = 433;
-                this.match(HaloParser.T__15);
                 this.state = 434;
-                this.callValue();
+                this.match(HaloParser.FANOUT);
+                this.state = 435;
+                this.match(HaloParser.T__14);
+                this.state = 436;
+                this.match(HaloParser.T__24);
                 this.state = 437;
+                this.match(HaloParser.IDENTIFIER);
+                this.state = 438;
+                this.match(HaloParser.T__15);
+                this.state = 439;
+                this.callValue();
+                this.state = 442;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                     {
-                    this.state = 435;
-                    this.match(HaloParser.T__21);
-                    this.state = 436;
+                    this.state = 440;
+                    this.match(HaloParser.T__22);
+                    this.state = 441;
                     this.callArgs();
                     }
                 }
 
-                this.state = 439;
-                this.match(HaloParser.T__24);
-                this.state = 440;
-                this.match(HaloParser.T__33);
-                this.state = 441;
+                this.state = 444;
+                this.match(HaloParser.T__25);
+                this.state = 445;
+                this.match(HaloParser.T__34);
+                this.state = 446;
                 this.callExpr();
-                this.state = 443;
+                this.state = 448;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 14) {
+                if (_la === 20) {
                     {
-                    this.state = 442;
-                    this.binding();
+                    this.state = 447;
+                    this.scopeClause();
                     }
                 }
 
-                }
-                break;
-            case 7:
-                localContext = new ListenOpContext(localContext);
-                this.enterOuterAlt(localContext, 7);
-                {
-                this.state = 445;
-                this.match(HaloParser.LISTEN);
-                this.state = 446;
-                this.match(HaloParser.T__11);
-                this.state = 447;
-                this.match(HaloParser.T__23);
-                this.state = 448;
-                this.callValue();
-                this.state = 449;
-                this.match(HaloParser.T__24);
                 this.state = 451;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
@@ -1768,42 +1765,68 @@ export class HaloParser extends antlr.Parser {
 
                 }
                 break;
-            case 8:
-                localContext = new LoopOpContext(localContext);
-                this.enterOuterAlt(localContext, 8);
+            case 7:
+                localContext = new ListenOpContext(localContext);
+                this.enterOuterAlt(localContext, 7);
                 {
                 this.state = 453;
-                this.match(HaloParser.LOOP);
+                this.match(HaloParser.LISTEN);
                 this.state = 454;
-                this.match(HaloParser.T__12);
+                this.match(HaloParser.T__11);
                 this.state = 455;
-                this.match(HaloParser.T__23);
-                this.state = 456;
-                this.match(HaloParser.IDENTIFIER);
-                this.state = 457;
-                this.match(HaloParser.T__21);
-                this.state = 458;
-                this.loopCondition();
-                this.state = 461;
-                this.errorHandler.sync(this);
-                _la = this.tokenStream.LA(1);
-                if (_la === 22) {
-                    {
-                    this.state = 459;
-                    this.match(HaloParser.T__21);
-                    this.state = 460;
-                    this.callArgs();
-                    }
-                }
-
-                this.state = 463;
                 this.match(HaloParser.T__24);
-                this.state = 465;
+                this.state = 456;
+                this.callValue();
+                this.state = 457;
+                this.match(HaloParser.T__25);
+                this.state = 459;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 464;
+                    this.state = 458;
+                    this.binding();
+                    }
+                }
+
+                }
+                break;
+            case 8:
+                localContext = new LoopOpContext(localContext);
+                this.enterOuterAlt(localContext, 8);
+                {
+                this.state = 461;
+                this.match(HaloParser.LOOP);
+                this.state = 462;
+                this.match(HaloParser.T__12);
+                this.state = 463;
+                this.match(HaloParser.T__24);
+                this.state = 464;
+                this.match(HaloParser.IDENTIFIER);
+                this.state = 465;
+                this.match(HaloParser.T__22);
+                this.state = 466;
+                this.loopCondition();
+                this.state = 469;
+                this.errorHandler.sync(this);
+                _la = this.tokenStream.LA(1);
+                if (_la === 23) {
+                    {
+                    this.state = 467;
+                    this.match(HaloParser.T__22);
+                    this.state = 468;
+                    this.callArgs();
+                    }
+                }
+
+                this.state = 471;
+                this.match(HaloParser.T__25);
+                this.state = 473;
+                this.errorHandler.sync(this);
+                _la = this.tokenStream.LA(1);
+                if (_la === 14) {
+                    {
+                    this.state = 472;
                     this.binding();
                     }
                 }
@@ -1829,31 +1852,31 @@ export class HaloParser extends antlr.Parser {
         let localContext = new LoopConditionContext(this.context, this.state);
         this.enterRule(localContext, 52, HaloParser.RULE_loopCondition);
         try {
-            this.state = 475;
+            this.state = 483;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case HaloParser.T__23:
+            case HaloParser.T__24:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 469;
-                this.match(HaloParser.T__23);
-                this.state = 470;
-                this.condExpr();
-                this.state = 471;
+                this.state = 477;
                 this.match(HaloParser.T__24);
+                this.state = 478;
+                this.condExpr();
+                this.state = 479;
+                this.match(HaloParser.T__25);
                 }
                 break;
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 473;
+                this.state = 481;
                 this.match(HaloParser.STRING);
                 }
                 break;
             case HaloParser.TRIPLE_STRING:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 474;
+                this.state = 482;
                 this.match(HaloParser.TRIPLE_STRING);
                 }
                 break;
@@ -1880,10 +1903,51 @@ export class HaloParser extends antlr.Parser {
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 477;
+            this.state = 485;
             this.match(HaloParser.T__13);
-            this.state = 478;
+            this.state = 486;
             this.name();
+            }
+        }
+        catch (re) {
+            if (re instanceof antlr.RecognitionException) {
+                this.errorHandler.reportError(this, re);
+                this.errorHandler.recover(this, re);
+            } else {
+                throw re;
+            }
+        }
+        finally {
+            this.exitRule();
+        }
+        return localContext;
+    }
+    public scopeClause(): ScopeClauseContext {
+        let localContext = new ScopeClauseContext(this.context, this.state);
+        this.enterRule(localContext, 56, HaloParser.RULE_scopeClause);
+        try {
+            this.enterOuterAlt(localContext, 1);
+            {
+            this.state = 488;
+            this.match(HaloParser.T__19);
+            this.state = 491;
+            this.errorHandler.sync(this);
+            switch (this.tokenStream.LA(1)) {
+            case HaloParser.T__9:
+                {
+                this.state = 489;
+                this.contextRef();
+                }
+                break;
+            case HaloParser.IDENTIFIER:
+                {
+                this.state = 490;
+                this.dottedId();
+                }
+                break;
+            default:
+                throw new antlr.NoViableAltException(this);
+            }
             }
         }
         catch (re) {
@@ -1901,24 +1965,24 @@ export class HaloParser extends antlr.Parser {
     }
     public branchArm(): BranchArmContext {
         let localContext = new BranchArmContext(this.context, this.state);
-        this.enterRule(localContext, 56, HaloParser.RULE_branchArm);
+        this.enterRule(localContext, 58, HaloParser.RULE_branchArm);
         try {
-            this.state = 489;
+            this.state = 502;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case HaloParser.T__23:
+            case HaloParser.T__24:
                 localContext = new CondArmContext(localContext);
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 480;
-                this.match(HaloParser.T__23);
-                this.state = 481;
-                this.condExpr();
-                this.state = 482;
+                this.state = 493;
                 this.match(HaloParser.T__24);
-                this.state = 483;
-                this.match(HaloParser.T__33);
-                this.state = 484;
+                this.state = 494;
+                this.condExpr();
+                this.state = 495;
+                this.match(HaloParser.T__25);
+                this.state = 496;
+                this.match(HaloParser.T__34);
+                this.state = 497;
                 this.callExpr();
                 }
                 break;
@@ -1926,11 +1990,11 @@ export class HaloParser extends antlr.Parser {
                 localContext = new ElseArmContext(localContext);
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 486;
+                this.state = 499;
                 this.match(HaloParser.T__16);
-                this.state = 487;
-                this.match(HaloParser.T__33);
-                this.state = 488;
+                this.state = 500;
+                this.match(HaloParser.T__34);
+                this.state = 501;
                 this.callExpr();
                 }
                 break;
@@ -1953,23 +2017,23 @@ export class HaloParser extends antlr.Parser {
     }
     public fanoutItem(): FanoutItemContext {
         let localContext = new FanoutItemContext(this.context, this.state);
-        this.enterRule(localContext, 58, HaloParser.RULE_fanoutItem);
+        this.enterRule(localContext, 60, HaloParser.RULE_fanoutItem);
         let _la: number;
         try {
-            this.state = 499;
+            this.state = 512;
             this.errorHandler.sync(this);
-            switch (this.interpreter.adaptivePredict(this.tokenStream, 61, this.context) ) {
+            switch (this.interpreter.adaptivePredict(this.tokenStream, 64, this.context) ) {
             case 1:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 491;
+                this.state = 504;
                 this.callExpr();
-                this.state = 493;
+                this.state = 506;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 492;
+                    this.state = 505;
                     this.binding();
                     }
                 }
@@ -1979,14 +2043,14 @@ export class HaloParser extends antlr.Parser {
             case 2:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 495;
+                this.state = 508;
                 this.match(HaloParser.IDENTIFIER);
-                this.state = 497;
+                this.state = 510;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
                 if (_la === 14) {
                     {
-                    this.state = 496;
+                    this.state = 509;
                     this.binding();
                     }
                 }
@@ -2010,39 +2074,39 @@ export class HaloParser extends antlr.Parser {
     }
     public callExpr(): CallExprContext {
         let localContext = new CallExprContext(this.context, this.state);
-        this.enterRule(localContext, 60, HaloParser.RULE_callExpr);
+        this.enterRule(localContext, 62, HaloParser.RULE_callExpr);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 501;
+            this.state = 514;
             this.match(HaloParser.IDENTIFIER);
-            this.state = 504;
+            this.state = 517;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 20) {
+            if (_la === 21) {
                 {
-                this.state = 502;
-                this.match(HaloParser.T__19);
-                this.state = 503;
+                this.state = 515;
+                this.match(HaloParser.T__20);
+                this.state = 516;
                 this.name();
                 }
             }
 
-            this.state = 506;
-            this.match(HaloParser.T__23);
-            this.state = 508;
+            this.state = 519;
+            this.match(HaloParser.T__24);
+            this.state = 521;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 269484030) !== 0) || ((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+            if ((((_la) & ~0x1F) === 0 && ((1 << _la) & 538968062) !== 0) || ((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                 {
-                this.state = 507;
+                this.state = 520;
                 this.callArgs();
                 }
             }
 
-            this.state = 510;
-            this.match(HaloParser.T__24);
+            this.state = 523;
+            this.match(HaloParser.T__25);
             }
         }
         catch (re) {
@@ -2060,39 +2124,39 @@ export class HaloParser extends antlr.Parser {
     }
     public callArgs(): CallArgsContext {
         let localContext = new CallArgsContext(this.context, this.state);
-        this.enterRule(localContext, 62, HaloParser.RULE_callArgs);
+        this.enterRule(localContext, 64, HaloParser.RULE_callArgs);
         let _la: number;
         try {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 512;
+            this.state = 525;
             this.callArg();
-            this.state = 517;
+            this.state = 530;
             this.errorHandler.sync(this);
-            alternative = this.interpreter.adaptivePredict(this.tokenStream, 64, this.context);
+            alternative = this.interpreter.adaptivePredict(this.tokenStream, 67, this.context);
             while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                 if (alternative === 1) {
                     {
                     {
-                    this.state = 513;
-                    this.match(HaloParser.T__21);
-                    this.state = 514;
+                    this.state = 526;
+                    this.match(HaloParser.T__22);
+                    this.state = 527;
                     this.callArg();
                     }
                     }
                 }
-                this.state = 519;
+                this.state = 532;
                 this.errorHandler.sync(this);
-                alternative = this.interpreter.adaptivePredict(this.tokenStream, 64, this.context);
+                alternative = this.interpreter.adaptivePredict(this.tokenStream, 67, this.context);
             }
-            this.state = 521;
+            this.state = 534;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 22) {
+            if (_la === 23) {
                 {
-                this.state = 520;
-                this.match(HaloParser.T__21);
+                this.state = 533;
+                this.match(HaloParser.T__22);
                 }
             }
 
@@ -2113,20 +2177,20 @@ export class HaloParser extends antlr.Parser {
     }
     public callArg(): CallArgContext {
         let localContext = new CallArgContext(this.context, this.state);
-        this.enterRule(localContext, 64, HaloParser.RULE_callArg);
+        this.enterRule(localContext, 66, HaloParser.RULE_callArg);
         try {
-            this.state = 528;
+            this.state = 541;
             this.errorHandler.sync(this);
-            switch (this.interpreter.adaptivePredict(this.tokenStream, 66, this.context) ) {
+            switch (this.interpreter.adaptivePredict(this.tokenStream, 69, this.context) ) {
             case 1:
                 localContext = new NamedArgContext(localContext);
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 523;
+                this.state = 536;
                 this.name();
-                this.state = 524;
-                this.match(HaloParser.T__25);
-                this.state = 525;
+                this.state = 537;
+                this.match(HaloParser.T__26);
+                this.state = 538;
                 this.callValue();
                 }
                 break;
@@ -2134,7 +2198,7 @@ export class HaloParser extends antlr.Parser {
                 localContext = new PositionalArgContext(localContext);
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 527;
+                this.state = 540;
                 this.callValue();
                 }
                 break;
@@ -2155,9 +2219,9 @@ export class HaloParser extends antlr.Parser {
     }
     public callValue(): CallValueContext {
         let localContext = new CallValueContext(this.context, this.state);
-        this.enterRule(localContext, 66, HaloParser.RULE_callValue);
+        this.enterRule(localContext, 68, HaloParser.RULE_callValue);
         try {
-            this.state = 535;
+            this.state = 548;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.BOOL:
@@ -2168,35 +2232,35 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 530;
+                this.state = 543;
                 this.literal();
                 }
                 break;
             case HaloParser.MODEL_REF:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 531;
+                this.state = 544;
                 this.match(HaloParser.MODEL_REF);
                 }
                 break;
             case HaloParser.T__9:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 532;
+                this.state = 545;
                 this.contextRef();
                 }
                 break;
-            case HaloParser.T__27:
+            case HaloParser.T__28:
                 this.enterOuterAlt(localContext, 4);
                 {
-                this.state = 533;
+                this.state = 546;
                 this.listValue();
                 }
                 break;
             case HaloParser.IDENTIFIER:
                 this.enterOuterAlt(localContext, 5);
                 {
-                this.state = 534;
+                this.state = 547;
                 this.dottedId();
                 }
                 break;
@@ -2219,54 +2283,54 @@ export class HaloParser extends antlr.Parser {
     }
     public listValue(): ListValueContext {
         let localContext = new ListValueContext(this.context, this.state);
-        this.enterRule(localContext, 68, HaloParser.RULE_listValue);
+        this.enterRule(localContext, 70, HaloParser.RULE_listValue);
         let _la: number;
         try {
             let alternative: number;
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 537;
-            this.match(HaloParser.T__27);
-            this.state = 549;
+            this.state = 550;
+            this.match(HaloParser.T__28);
+            this.state = 562;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (_la === 10 || _la === 28 || ((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 255) !== 0)) {
+            if (_la === 10 || _la === 29 || ((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 255) !== 0)) {
                 {
-                this.state = 538;
+                this.state = 551;
                 this.callValue();
-                this.state = 543;
+                this.state = 556;
                 this.errorHandler.sync(this);
-                alternative = this.interpreter.adaptivePredict(this.tokenStream, 68, this.context);
+                alternative = this.interpreter.adaptivePredict(this.tokenStream, 71, this.context);
                 while (alternative !== 2 && alternative !== antlr.ATN.INVALID_ALT_NUMBER) {
                     if (alternative === 1) {
                         {
                         {
-                        this.state = 539;
-                        this.match(HaloParser.T__21);
-                        this.state = 540;
+                        this.state = 552;
+                        this.match(HaloParser.T__22);
+                        this.state = 553;
                         this.callValue();
                         }
                         }
                     }
-                    this.state = 545;
+                    this.state = 558;
                     this.errorHandler.sync(this);
-                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 68, this.context);
+                    alternative = this.interpreter.adaptivePredict(this.tokenStream, 71, this.context);
                 }
-                this.state = 547;
+                this.state = 560;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
-                if (_la === 22) {
+                if (_la === 23) {
                     {
-                    this.state = 546;
-                    this.match(HaloParser.T__21);
+                    this.state = 559;
+                    this.match(HaloParser.T__22);
                     }
                 }
 
                 }
             }
 
-            this.state = 551;
-            this.match(HaloParser.T__28);
+            this.state = 564;
+            this.match(HaloParser.T__29);
             }
         }
         catch (re) {
@@ -2284,9 +2348,9 @@ export class HaloParser extends antlr.Parser {
     }
     public value(): ValueContext {
         let localContext = new ValueContext(this.context, this.state);
-        this.enterRule(localContext, 70, HaloParser.RULE_value);
+        this.enterRule(localContext, 72, HaloParser.RULE_value);
         try {
-            this.state = 556;
+            this.state = 569;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.BOOL:
@@ -2297,21 +2361,21 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 553;
+                this.state = 566;
                 this.literal();
                 }
                 break;
             case HaloParser.MODEL_REF:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 554;
+                this.state = 567;
                 this.match(HaloParser.MODEL_REF);
                 }
                 break;
             case HaloParser.IDENTIFIER:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 555;
+                this.state = 568;
                 this.dottedId();
                 }
                 break;
@@ -2334,14 +2398,14 @@ export class HaloParser extends antlr.Parser {
     }
     public literal(): LiteralContext {
         let localContext = new LiteralContext(this.context, this.state);
-        this.enterRule(localContext, 72, HaloParser.RULE_literal);
+        this.enterRule(localContext, 74, HaloParser.RULE_literal);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 558;
+            this.state = 571;
             _la = this.tokenStream.LA(1);
-            if(!(((((_la - 53)) & ~0x1F) === 0 && ((1 << (_la - 53)) & 207) !== 0))) {
+            if(!(((((_la - 54)) & ~0x1F) === 0 && ((1 << (_la - 54)) & 207) !== 0))) {
             this.errorHandler.recoverInline(this);
             }
             else {
@@ -2365,9 +2429,9 @@ export class HaloParser extends antlr.Parser {
     }
     public expression(): ExpressionContext {
         let localContext = new ExpressionContext(this.context, this.state);
-        this.enterRule(localContext, 74, HaloParser.RULE_expression);
+        this.enterRule(localContext, 76, HaloParser.RULE_expression);
         try {
-            this.state = 563;
+            this.state = 576;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
             case HaloParser.BOOL:
@@ -2378,21 +2442,21 @@ export class HaloParser extends antlr.Parser {
             case HaloParser.STRING:
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 560;
+                this.state = 573;
                 this.literal();
                 }
                 break;
             case HaloParser.T__9:
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 561;
+                this.state = 574;
                 this.contextRef();
                 }
                 break;
             case HaloParser.IDENTIFIER:
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 562;
+                this.state = 575;
                 this.dottedId();
                 }
                 break;
@@ -2415,26 +2479,26 @@ export class HaloParser extends antlr.Parser {
     }
     public contextRef(): ContextRefContext {
         let localContext = new ContextRefContext(this.context, this.state);
-        this.enterRule(localContext, 76, HaloParser.RULE_contextRef);
+        this.enterRule(localContext, 78, HaloParser.RULE_contextRef);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 565;
+            this.state = 578;
             this.match(HaloParser.T__9);
-            this.state = 570;
+            this.state = 583;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 20) {
+            while (_la === 21) {
                 {
                 {
-                this.state = 566;
-                this.match(HaloParser.T__19);
-                this.state = 567;
+                this.state = 579;
+                this.match(HaloParser.T__20);
+                this.state = 580;
                 this.pathPart();
                 }
                 }
-                this.state = 572;
+                this.state = 585;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -2455,11 +2519,11 @@ export class HaloParser extends antlr.Parser {
     }
     public condExpr(): CondExprContext {
         let localContext = new CondExprContext(this.context, this.state);
-        this.enterRule(localContext, 78, HaloParser.RULE_condExpr);
+        this.enterRule(localContext, 80, HaloParser.RULE_condExpr);
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 573;
+            this.state = 586;
             this.orExpr();
             }
         }
@@ -2478,26 +2542,26 @@ export class HaloParser extends antlr.Parser {
     }
     public orExpr(): OrExprContext {
         let localContext = new OrExprContext(this.context, this.state);
-        this.enterRule(localContext, 80, HaloParser.RULE_orExpr);
+        this.enterRule(localContext, 82, HaloParser.RULE_orExpr);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 575;
+            this.state = 588;
             this.andExpr();
-            this.state = 580;
+            this.state = 593;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 35) {
+            while (_la === 36) {
                 {
                 {
-                this.state = 576;
-                this.match(HaloParser.T__34);
-                this.state = 577;
+                this.state = 589;
+                this.match(HaloParser.T__35);
+                this.state = 590;
                 this.andExpr();
                 }
                 }
-                this.state = 582;
+                this.state = 595;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -2518,26 +2582,26 @@ export class HaloParser extends antlr.Parser {
     }
     public andExpr(): AndExprContext {
         let localContext = new AndExprContext(this.context, this.state);
-        this.enterRule(localContext, 82, HaloParser.RULE_andExpr);
+        this.enterRule(localContext, 84, HaloParser.RULE_andExpr);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 583;
+            this.state = 596;
             this.notExpr();
-            this.state = 588;
+            this.state = 601;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            while (_la === 36) {
+            while (_la === 37) {
                 {
                 {
-                this.state = 584;
-                this.match(HaloParser.T__35);
-                this.state = 585;
+                this.state = 597;
+                this.match(HaloParser.T__36);
+                this.state = 598;
                 this.notExpr();
                 }
                 }
-                this.state = 590;
+                this.state = 603;
                 this.errorHandler.sync(this);
                 _la = this.tokenStream.LA(1);
             }
@@ -2558,23 +2622,23 @@ export class HaloParser extends antlr.Parser {
     }
     public notExpr(): NotExprContext {
         let localContext = new NotExprContext(this.context, this.state);
-        this.enterRule(localContext, 84, HaloParser.RULE_notExpr);
+        this.enterRule(localContext, 86, HaloParser.RULE_notExpr);
         try {
-            this.state = 594;
+            this.state = 607;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case HaloParser.T__36:
+            case HaloParser.T__37:
                 localContext = new NegationContext(localContext);
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 591;
-                this.match(HaloParser.T__36);
-                this.state = 592;
+                this.state = 604;
+                this.match(HaloParser.T__37);
+                this.state = 605;
                 this.notExpr();
                 }
                 break;
             case HaloParser.T__9:
-            case HaloParser.T__23:
+            case HaloParser.T__24:
             case HaloParser.BOOL:
             case HaloParser.NULL:
             case HaloParser.DURATION:
@@ -2585,7 +2649,7 @@ export class HaloParser extends antlr.Parser {
                 localContext = new ComparisonExprContext(localContext);
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 593;
+                this.state = 606;
                 this.comparison();
                 }
                 break;
@@ -2608,21 +2672,21 @@ export class HaloParser extends antlr.Parser {
     }
     public comparison(): ComparisonContext {
         let localContext = new ComparisonContext(this.context, this.state);
-        this.enterRule(localContext, 86, HaloParser.RULE_comparison);
+        this.enterRule(localContext, 88, HaloParser.RULE_comparison);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 596;
+            this.state = 609;
             this.operand();
-            this.state = 600;
+            this.state = 613;
             this.errorHandler.sync(this);
             _la = this.tokenStream.LA(1);
-            if (((((_la - 32)) & ~0x1F) === 0 && ((1 << (_la - 32)) & 963) !== 0)) {
+            if (((((_la - 33)) & ~0x1F) === 0 && ((1 << (_la - 33)) & 963) !== 0)) {
                 {
-                this.state = 597;
+                this.state = 610;
                 this.compOp();
-                this.state = 598;
+                this.state = 611;
                 this.operand();
                 }
             }
@@ -2644,14 +2708,14 @@ export class HaloParser extends antlr.Parser {
     }
     public compOp(): CompOpContext {
         let localContext = new CompOpContext(this.context, this.state);
-        this.enterRule(localContext, 88, HaloParser.RULE_compOp);
+        this.enterRule(localContext, 90, HaloParser.RULE_compOp);
         let _la: number;
         try {
             this.enterOuterAlt(localContext, 1);
             {
-            this.state = 602;
+            this.state = 615;
             _la = this.tokenStream.LA(1);
-            if(!(((((_la - 32)) & ~0x1F) === 0 && ((1 << (_la - 32)) & 963) !== 0))) {
+            if(!(((((_la - 33)) & ~0x1F) === 0 && ((1 << (_la - 33)) & 963) !== 0))) {
             this.errorHandler.recoverInline(this);
             }
             else {
@@ -2675,21 +2739,21 @@ export class HaloParser extends antlr.Parser {
     }
     public operand(): OperandContext {
         let localContext = new OperandContext(this.context, this.state);
-        this.enterRule(localContext, 90, HaloParser.RULE_operand);
+        this.enterRule(localContext, 92, HaloParser.RULE_operand);
         try {
-            this.state = 611;
+            this.state = 624;
             this.errorHandler.sync(this);
             switch (this.tokenStream.LA(1)) {
-            case HaloParser.T__23:
+            case HaloParser.T__24:
                 localContext = new ParenOperandContext(localContext);
                 this.enterOuterAlt(localContext, 1);
                 {
-                this.state = 604;
-                this.match(HaloParser.T__23);
-                this.state = 605;
-                this.orExpr();
-                this.state = 606;
+                this.state = 617;
                 this.match(HaloParser.T__24);
+                this.state = 618;
+                this.orExpr();
+                this.state = 619;
+                this.match(HaloParser.T__25);
                 }
                 break;
             case HaloParser.BOOL:
@@ -2701,7 +2765,7 @@ export class HaloParser extends antlr.Parser {
                 localContext = new LiteralOperandContext(localContext);
                 this.enterOuterAlt(localContext, 2);
                 {
-                this.state = 608;
+                this.state = 621;
                 this.literal();
                 }
                 break;
@@ -2709,7 +2773,7 @@ export class HaloParser extends antlr.Parser {
                 localContext = new ContextOperandContext(localContext);
                 this.enterOuterAlt(localContext, 3);
                 {
-                this.state = 609;
+                this.state = 622;
                 this.contextRef();
                 }
                 break;
@@ -2717,7 +2781,7 @@ export class HaloParser extends antlr.Parser {
                 localContext = new RefOperandContext(localContext);
                 this.enterOuterAlt(localContext, 4);
                 {
-                this.state = 610;
+                this.state = 623;
                 this.dottedId();
                 }
                 break;
@@ -2740,235 +2804,240 @@ export class HaloParser extends antlr.Parser {
     }
 
     public static readonly _serializedATN: number[] = [
-        4,1,60,614,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,
+        4,1,61,627,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,
         6,2,7,7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,12,7,12,2,13,7,13,
         2,14,7,14,2,15,7,15,2,16,7,16,2,17,7,17,2,18,7,18,2,19,7,19,2,20,
         7,20,2,21,7,21,2,22,7,22,2,23,7,23,2,24,7,24,2,25,7,25,2,26,7,26,
         2,27,7,27,2,28,7,28,2,29,7,29,2,30,7,30,2,31,7,31,2,32,7,32,2,33,
         7,33,2,34,7,34,2,35,7,35,2,36,7,36,2,37,7,37,2,38,7,38,2,39,7,39,
-        2,40,7,40,2,41,7,41,2,42,7,42,2,43,7,43,2,44,7,44,2,45,7,45,1,0,
-        5,0,94,8,0,10,0,12,0,97,9,0,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-        3,1,108,8,1,1,2,1,2,1,3,1,3,1,3,5,3,115,8,3,10,3,12,3,118,9,3,1,
-        4,1,4,3,4,122,8,4,1,5,1,5,1,5,1,5,1,5,1,5,5,5,130,8,5,10,5,12,5,
-        133,9,5,1,5,3,5,136,8,5,3,5,138,8,5,1,5,3,5,141,8,5,1,5,1,5,1,5,
-        1,5,1,5,1,5,5,5,149,8,5,10,5,12,5,152,9,5,1,5,3,5,155,8,5,1,5,1,
-        5,3,5,159,8,5,1,6,1,6,1,6,3,6,164,8,6,1,7,1,7,1,7,1,7,1,8,1,8,1,
-        8,1,8,1,8,1,8,5,8,176,8,8,10,8,12,8,179,9,8,1,9,1,9,1,9,3,9,184,
-        8,9,1,9,1,9,1,10,1,10,1,10,1,10,1,10,1,10,3,10,194,8,10,1,10,1,10,
-        1,10,5,10,199,8,10,10,10,12,10,202,9,10,1,11,1,11,1,11,1,11,1,11,
-        1,11,3,11,210,8,11,1,11,1,11,1,12,1,12,1,12,1,12,1,12,3,12,219,8,
-        12,5,12,221,8,12,10,12,12,12,224,9,12,1,12,1,12,1,13,1,13,1,13,1,
-        13,1,14,5,14,233,8,14,10,14,12,14,236,9,14,1,14,1,14,1,14,1,14,1,
-        14,1,14,5,14,244,8,14,10,14,12,14,247,9,14,1,14,3,14,250,8,14,1,
-        14,1,14,5,14,254,8,14,10,14,12,14,257,9,14,1,15,1,15,1,15,3,15,262,
-        8,15,1,16,1,16,1,16,1,16,1,17,1,17,1,17,1,17,5,17,272,8,17,10,17,
-        12,17,275,9,17,1,17,1,17,1,17,1,17,5,17,281,8,17,10,17,12,17,284,
-        9,17,1,17,1,17,3,17,288,8,17,1,18,1,18,1,18,1,18,1,18,1,18,5,18,
-        296,8,18,10,18,12,18,299,9,18,3,18,301,8,18,1,18,3,18,304,8,18,1,
-        19,1,19,1,19,3,19,309,8,19,1,20,5,20,312,8,20,10,20,12,20,315,9,
-        20,1,20,1,20,1,20,1,20,3,20,321,8,20,1,20,1,20,1,20,3,20,326,8,20,
-        1,20,1,20,1,20,1,21,1,21,1,21,5,21,334,8,21,10,21,12,21,337,9,21,
-        1,21,3,21,340,8,21,1,22,1,22,1,22,1,22,1,23,1,23,1,23,1,23,1,23,
-        5,23,351,8,23,10,23,12,23,354,9,23,1,23,1,23,3,23,358,8,23,1,24,
-        1,24,5,24,362,8,24,10,24,12,24,365,9,24,1,24,4,24,368,8,24,11,24,
-        12,24,369,3,24,372,8,24,1,25,1,25,1,25,3,25,377,8,25,1,25,1,25,1,
-        25,1,25,1,25,3,25,384,8,25,1,25,1,25,1,25,1,25,1,25,5,25,391,8,25,
-        10,25,12,25,394,9,25,1,25,3,25,397,8,25,1,25,1,25,3,25,401,8,25,
-        1,25,1,25,1,25,1,25,3,25,407,8,25,1,25,1,25,3,25,411,8,25,1,25,1,
-        25,1,25,1,25,1,25,5,25,418,8,25,10,25,12,25,421,9,25,1,25,3,25,424,
-        8,25,1,25,1,25,3,25,428,8,25,1,25,1,25,1,25,1,25,1,25,1,25,1,25,
-        1,25,3,25,438,8,25,1,25,1,25,1,25,1,25,3,25,444,8,25,1,25,1,25,1,
-        25,1,25,1,25,1,25,3,25,452,8,25,1,25,1,25,1,25,1,25,1,25,1,25,1,
-        25,1,25,3,25,462,8,25,1,25,1,25,3,25,466,8,25,3,25,468,8,25,1,26,
-        1,26,1,26,1,26,1,26,1,26,3,26,476,8,26,1,27,1,27,1,27,1,28,1,28,
-        1,28,1,28,1,28,1,28,1,28,1,28,1,28,3,28,490,8,28,1,29,1,29,3,29,
-        494,8,29,1,29,1,29,3,29,498,8,29,3,29,500,8,29,1,30,1,30,1,30,3,
-        30,505,8,30,1,30,1,30,3,30,509,8,30,1,30,1,30,1,31,1,31,1,31,5,31,
-        516,8,31,10,31,12,31,519,9,31,1,31,3,31,522,8,31,1,32,1,32,1,32,
-        1,32,1,32,3,32,529,8,32,1,33,1,33,1,33,1,33,1,33,3,33,536,8,33,1,
-        34,1,34,1,34,1,34,5,34,542,8,34,10,34,12,34,545,9,34,1,34,3,34,548,
-        8,34,3,34,550,8,34,1,34,1,34,1,35,1,35,1,35,3,35,557,8,35,1,36,1,
-        36,1,37,1,37,1,37,3,37,564,8,37,1,38,1,38,1,38,5,38,569,8,38,10,
-        38,12,38,572,9,38,1,39,1,39,1,40,1,40,1,40,5,40,579,8,40,10,40,12,
-        40,582,9,40,1,41,1,41,1,41,5,41,587,8,41,10,41,12,41,590,9,41,1,
-        42,1,42,1,42,3,42,595,8,42,1,43,1,43,1,43,1,43,3,43,601,8,43,1,44,
-        1,44,1,45,1,45,1,45,1,45,1,45,1,45,1,45,3,45,612,8,45,1,45,0,0,46,
-        0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,
-        46,48,50,52,54,56,58,60,62,64,66,68,70,72,74,76,78,80,82,84,86,88,
-        90,0,4,2,0,1,19,58,58,1,0,59,60,2,0,53,56,59,60,2,0,32,33,38,41,
-        668,0,95,1,0,0,0,2,107,1,0,0,0,4,109,1,0,0,0,6,111,1,0,0,0,8,121,
-        1,0,0,0,10,123,1,0,0,0,12,160,1,0,0,0,14,165,1,0,0,0,16,169,1,0,
-        0,0,18,180,1,0,0,0,20,187,1,0,0,0,22,203,1,0,0,0,24,213,1,0,0,0,
-        26,227,1,0,0,0,28,234,1,0,0,0,30,261,1,0,0,0,32,263,1,0,0,0,34,287,
-        1,0,0,0,36,289,1,0,0,0,38,308,1,0,0,0,40,313,1,0,0,0,42,330,1,0,
-        0,0,44,341,1,0,0,0,46,345,1,0,0,0,48,371,1,0,0,0,50,467,1,0,0,0,
-        52,475,1,0,0,0,54,477,1,0,0,0,56,489,1,0,0,0,58,499,1,0,0,0,60,501,
-        1,0,0,0,62,512,1,0,0,0,64,528,1,0,0,0,66,535,1,0,0,0,68,537,1,0,
-        0,0,70,556,1,0,0,0,72,558,1,0,0,0,74,563,1,0,0,0,76,565,1,0,0,0,
-        78,573,1,0,0,0,80,575,1,0,0,0,82,583,1,0,0,0,84,594,1,0,0,0,86,596,
-        1,0,0,0,88,602,1,0,0,0,90,611,1,0,0,0,92,94,3,2,1,0,93,92,1,0,0,
-        0,94,97,1,0,0,0,95,93,1,0,0,0,95,96,1,0,0,0,96,98,1,0,0,0,97,95,
-        1,0,0,0,98,99,5,0,0,1,99,1,1,0,0,0,100,108,3,10,5,0,101,108,3,16,
-        8,0,102,108,3,20,10,0,103,108,3,22,11,0,104,108,3,24,12,0,105,108,
-        3,28,14,0,106,108,3,40,20,0,107,100,1,0,0,0,107,101,1,0,0,0,107,
-        102,1,0,0,0,107,103,1,0,0,0,107,104,1,0,0,0,107,105,1,0,0,0,107,
-        106,1,0,0,0,108,3,1,0,0,0,109,110,7,0,0,0,110,5,1,0,0,0,111,116,
-        5,58,0,0,112,113,5,20,0,0,113,115,3,8,4,0,114,112,1,0,0,0,115,118,
-        1,0,0,0,116,114,1,0,0,0,116,117,1,0,0,0,117,7,1,0,0,0,118,116,1,
-        0,0,0,119,122,3,4,2,0,120,122,5,56,0,0,121,119,1,0,0,0,121,120,1,
-        0,0,0,122,9,1,0,0,0,123,124,5,18,0,0,124,140,5,60,0,0,125,137,5,
-        21,0,0,126,131,3,12,6,0,127,128,5,22,0,0,128,130,3,12,6,0,129,127,
-        1,0,0,0,130,133,1,0,0,0,131,129,1,0,0,0,131,132,1,0,0,0,132,135,
-        1,0,0,0,133,131,1,0,0,0,134,136,5,22,0,0,135,134,1,0,0,0,135,136,
-        1,0,0,0,136,138,1,0,0,0,137,126,1,0,0,0,137,138,1,0,0,0,138,139,
-        1,0,0,0,139,141,5,23,0,0,140,125,1,0,0,0,140,141,1,0,0,0,141,158,
-        1,0,0,0,142,143,5,19,0,0,143,144,5,58,0,0,144,145,5,24,0,0,145,150,
-        3,14,7,0,146,147,5,22,0,0,147,149,3,14,7,0,148,146,1,0,0,0,149,152,
-        1,0,0,0,150,148,1,0,0,0,150,151,1,0,0,0,151,154,1,0,0,0,152,150,
-        1,0,0,0,153,155,5,22,0,0,154,153,1,0,0,0,154,155,1,0,0,0,155,156,
-        1,0,0,0,156,157,5,25,0,0,157,159,1,0,0,0,158,142,1,0,0,0,158,159,
-        1,0,0,0,159,11,1,0,0,0,160,163,5,58,0,0,161,162,5,14,0,0,162,164,
-        5,58,0,0,163,161,1,0,0,0,163,164,1,0,0,0,164,13,1,0,0,0,165,166,
-        3,4,2,0,166,167,5,26,0,0,167,168,3,30,15,0,168,15,1,0,0,0,169,170,
-        5,1,0,0,170,171,5,58,0,0,171,172,5,26,0,0,172,177,3,18,9,0,173,174,
-        5,27,0,0,174,176,3,18,9,0,175,173,1,0,0,0,176,179,1,0,0,0,177,175,
-        1,0,0,0,177,178,1,0,0,0,178,17,1,0,0,0,179,177,1,0,0,0,180,181,5,
-        58,0,0,181,183,5,24,0,0,182,184,3,62,31,0,183,182,1,0,0,0,183,184,
-        1,0,0,0,184,185,1,0,0,0,185,186,5,25,0,0,186,19,1,0,0,0,187,188,
-        5,2,0,0,188,189,5,58,0,0,189,190,5,26,0,0,190,191,5,58,0,0,191,193,
-        5,24,0,0,192,194,3,62,31,0,193,192,1,0,0,0,193,194,1,0,0,0,194,195,
-        1,0,0,0,195,200,5,25,0,0,196,197,5,27,0,0,197,199,3,18,9,0,198,196,
-        1,0,0,0,199,202,1,0,0,0,200,198,1,0,0,0,200,201,1,0,0,0,201,21,1,
-        0,0,0,202,200,1,0,0,0,203,204,5,3,0,0,204,205,5,58,0,0,205,206,5,
-        26,0,0,206,207,5,58,0,0,207,209,5,24,0,0,208,210,3,62,31,0,209,208,
-        1,0,0,0,209,210,1,0,0,0,210,211,1,0,0,0,211,212,5,25,0,0,212,23,
-        1,0,0,0,213,214,5,4,0,0,214,215,5,58,0,0,215,222,5,21,0,0,216,218,
-        3,26,13,0,217,219,5,22,0,0,218,217,1,0,0,0,218,219,1,0,0,0,219,221,
-        1,0,0,0,220,216,1,0,0,0,221,224,1,0,0,0,222,220,1,0,0,0,222,223,
-        1,0,0,0,223,225,1,0,0,0,224,222,1,0,0,0,225,226,5,23,0,0,226,25,
-        1,0,0,0,227,228,3,4,2,0,228,229,5,26,0,0,229,230,3,46,23,0,230,27,
-        1,0,0,0,231,233,3,36,18,0,232,231,1,0,0,0,233,236,1,0,0,0,234,232,
-        1,0,0,0,234,235,1,0,0,0,235,237,1,0,0,0,236,234,1,0,0,0,237,238,
-        5,5,0,0,238,239,5,58,0,0,239,240,5,28,0,0,240,245,3,30,15,0,241,
-        242,5,22,0,0,242,244,3,32,16,0,243,241,1,0,0,0,244,247,1,0,0,0,245,
-        243,1,0,0,0,245,246,1,0,0,0,246,249,1,0,0,0,247,245,1,0,0,0,248,
-        250,5,22,0,0,249,248,1,0,0,0,249,250,1,0,0,0,250,251,1,0,0,0,251,
-        255,5,29,0,0,252,254,3,34,17,0,253,252,1,0,0,0,254,257,1,0,0,0,255,
-        253,1,0,0,0,255,256,1,0,0,0,256,29,1,0,0,0,257,255,1,0,0,0,258,262,
-        5,57,0,0,259,262,5,60,0,0,260,262,3,6,3,0,261,258,1,0,0,0,261,259,
-        1,0,0,0,261,260,1,0,0,0,262,31,1,0,0,0,263,264,3,4,2,0,264,265,5,
-        26,0,0,265,266,3,70,35,0,266,33,1,0,0,0,267,268,5,7,0,0,268,273,
-        5,58,0,0,269,270,5,22,0,0,270,272,5,58,0,0,271,269,1,0,0,0,272,275,
-        1,0,0,0,273,271,1,0,0,0,273,274,1,0,0,0,274,288,1,0,0,0,275,273,
-        1,0,0,0,276,277,5,8,0,0,277,282,5,58,0,0,278,279,5,22,0,0,279,281,
-        5,58,0,0,280,278,1,0,0,0,281,284,1,0,0,0,282,280,1,0,0,0,282,283,
-        1,0,0,0,283,288,1,0,0,0,284,282,1,0,0,0,285,286,5,9,0,0,286,288,
-        7,1,0,0,287,267,1,0,0,0,287,276,1,0,0,0,287,285,1,0,0,0,288,35,1,
-        0,0,0,289,290,5,30,0,0,290,303,3,4,2,0,291,300,5,24,0,0,292,297,
-        3,38,19,0,293,294,5,22,0,0,294,296,3,38,19,0,295,293,1,0,0,0,296,
-        299,1,0,0,0,297,295,1,0,0,0,297,298,1,0,0,0,298,301,1,0,0,0,299,
-        297,1,0,0,0,300,292,1,0,0,0,300,301,1,0,0,0,301,302,1,0,0,0,302,
-        304,5,25,0,0,303,291,1,0,0,0,303,304,1,0,0,0,304,37,1,0,0,0,305,
-        309,3,72,36,0,306,309,5,57,0,0,307,309,3,6,3,0,308,305,1,0,0,0,308,
-        306,1,0,0,0,308,307,1,0,0,0,309,39,1,0,0,0,310,312,3,36,18,0,311,
-        310,1,0,0,0,312,315,1,0,0,0,313,311,1,0,0,0,313,314,1,0,0,0,314,
-        316,1,0,0,0,315,313,1,0,0,0,316,317,5,6,0,0,317,318,5,58,0,0,318,
-        320,5,24,0,0,319,321,3,42,21,0,320,319,1,0,0,0,320,321,1,0,0,0,321,
-        322,1,0,0,0,322,325,5,25,0,0,323,324,5,31,0,0,324,326,3,46,23,0,
-        325,323,1,0,0,0,325,326,1,0,0,0,326,327,1,0,0,0,327,328,5,26,0,0,
-        328,329,3,48,24,0,329,41,1,0,0,0,330,335,3,44,22,0,331,332,5,22,
-        0,0,332,334,3,44,22,0,333,331,1,0,0,0,334,337,1,0,0,0,335,333,1,
-        0,0,0,335,336,1,0,0,0,336,339,1,0,0,0,337,335,1,0,0,0,338,340,5,
-        22,0,0,339,338,1,0,0,0,339,340,1,0,0,0,340,43,1,0,0,0,341,342,5,
-        58,0,0,342,343,5,26,0,0,343,344,3,46,23,0,344,45,1,0,0,0,345,357,
-        3,6,3,0,346,347,5,32,0,0,347,352,3,46,23,0,348,349,5,22,0,0,349,
-        351,3,46,23,0,350,348,1,0,0,0,351,354,1,0,0,0,352,350,1,0,0,0,352,
-        353,1,0,0,0,353,355,1,0,0,0,354,352,1,0,0,0,355,356,5,33,0,0,356,
-        358,1,0,0,0,357,346,1,0,0,0,357,358,1,0,0,0,358,47,1,0,0,0,359,363,
-        3,74,37,0,360,362,3,50,25,0,361,360,1,0,0,0,362,365,1,0,0,0,363,
-        361,1,0,0,0,363,364,1,0,0,0,364,372,1,0,0,0,365,363,1,0,0,0,366,
-        368,3,50,25,0,367,366,1,0,0,0,368,369,1,0,0,0,369,367,1,0,0,0,369,
-        370,1,0,0,0,370,372,1,0,0,0,371,359,1,0,0,0,371,367,1,0,0,0,372,
-        49,1,0,0,0,373,374,5,51,0,0,374,376,3,60,30,0,375,377,3,54,27,0,
-        376,375,1,0,0,0,376,377,1,0,0,0,377,468,1,0,0,0,378,379,5,49,0,0,
-        379,380,5,24,0,0,380,381,3,78,39,0,381,383,5,25,0,0,382,384,5,34,
-        0,0,383,382,1,0,0,0,383,384,1,0,0,0,384,468,1,0,0,0,385,386,5,49,
-        0,0,386,387,5,21,0,0,387,392,3,56,28,0,388,389,5,22,0,0,389,391,
-        3,56,28,0,390,388,1,0,0,0,391,394,1,0,0,0,392,390,1,0,0,0,392,393,
-        1,0,0,0,393,396,1,0,0,0,394,392,1,0,0,0,395,397,5,22,0,0,396,395,
-        1,0,0,0,396,397,1,0,0,0,397,398,1,0,0,0,398,400,5,23,0,0,399,401,
-        3,54,27,0,400,399,1,0,0,0,400,401,1,0,0,0,401,468,1,0,0,0,402,403,
-        5,48,0,0,403,404,5,11,0,0,404,406,5,24,0,0,405,407,3,62,31,0,406,
-        405,1,0,0,0,406,407,1,0,0,0,407,408,1,0,0,0,408,410,5,25,0,0,409,
-        411,3,54,27,0,410,409,1,0,0,0,410,411,1,0,0,0,411,468,1,0,0,0,412,
-        413,5,47,0,0,413,414,5,21,0,0,414,419,3,58,29,0,415,416,5,22,0,0,
-        416,418,3,58,29,0,417,415,1,0,0,0,418,421,1,0,0,0,419,417,1,0,0,
-        0,419,420,1,0,0,0,420,423,1,0,0,0,421,419,1,0,0,0,422,424,5,22,0,
-        0,423,422,1,0,0,0,423,424,1,0,0,0,424,425,1,0,0,0,425,427,5,23,0,
-        0,426,428,3,54,27,0,427,426,1,0,0,0,427,428,1,0,0,0,428,468,1,0,
-        0,0,429,430,5,47,0,0,430,431,5,15,0,0,431,432,5,24,0,0,432,433,5,
-        58,0,0,433,434,5,16,0,0,434,437,3,66,33,0,435,436,5,22,0,0,436,438,
-        3,62,31,0,437,435,1,0,0,0,437,438,1,0,0,0,438,439,1,0,0,0,439,440,
-        5,25,0,0,440,441,5,34,0,0,441,443,3,60,30,0,442,444,3,54,27,0,443,
-        442,1,0,0,0,443,444,1,0,0,0,444,468,1,0,0,0,445,446,5,50,0,0,446,
-        447,5,12,0,0,447,448,5,24,0,0,448,449,3,66,33,0,449,451,5,25,0,0,
-        450,452,3,54,27,0,451,450,1,0,0,0,451,452,1,0,0,0,452,468,1,0,0,
-        0,453,454,5,46,0,0,454,455,5,13,0,0,455,456,5,24,0,0,456,457,5,58,
-        0,0,457,458,5,22,0,0,458,461,3,52,26,0,459,460,5,22,0,0,460,462,
-        3,62,31,0,461,459,1,0,0,0,461,462,1,0,0,0,462,463,1,0,0,0,463,465,
-        5,25,0,0,464,466,3,54,27,0,465,464,1,0,0,0,465,466,1,0,0,0,466,468,
-        1,0,0,0,467,373,1,0,0,0,467,378,1,0,0,0,467,385,1,0,0,0,467,402,
-        1,0,0,0,467,412,1,0,0,0,467,429,1,0,0,0,467,445,1,0,0,0,467,453,
-        1,0,0,0,468,51,1,0,0,0,469,470,5,24,0,0,470,471,3,78,39,0,471,472,
-        5,25,0,0,472,476,1,0,0,0,473,476,5,60,0,0,474,476,5,59,0,0,475,469,
-        1,0,0,0,475,473,1,0,0,0,475,474,1,0,0,0,476,53,1,0,0,0,477,478,5,
-        14,0,0,478,479,3,4,2,0,479,55,1,0,0,0,480,481,5,24,0,0,481,482,3,
-        78,39,0,482,483,5,25,0,0,483,484,5,34,0,0,484,485,3,60,30,0,485,
-        490,1,0,0,0,486,487,5,17,0,0,487,488,5,34,0,0,488,490,3,60,30,0,
-        489,480,1,0,0,0,489,486,1,0,0,0,490,57,1,0,0,0,491,493,3,60,30,0,
-        492,494,3,54,27,0,493,492,1,0,0,0,493,494,1,0,0,0,494,500,1,0,0,
-        0,495,497,5,58,0,0,496,498,3,54,27,0,497,496,1,0,0,0,497,498,1,0,
-        0,0,498,500,1,0,0,0,499,491,1,0,0,0,499,495,1,0,0,0,500,59,1,0,0,
-        0,501,504,5,58,0,0,502,503,5,20,0,0,503,505,3,4,2,0,504,502,1,0,
-        0,0,504,505,1,0,0,0,505,506,1,0,0,0,506,508,5,24,0,0,507,509,3,62,
-        31,0,508,507,1,0,0,0,508,509,1,0,0,0,509,510,1,0,0,0,510,511,5,25,
-        0,0,511,61,1,0,0,0,512,517,3,64,32,0,513,514,5,22,0,0,514,516,3,
-        64,32,0,515,513,1,0,0,0,516,519,1,0,0,0,517,515,1,0,0,0,517,518,
-        1,0,0,0,518,521,1,0,0,0,519,517,1,0,0,0,520,522,5,22,0,0,521,520,
-        1,0,0,0,521,522,1,0,0,0,522,63,1,0,0,0,523,524,3,4,2,0,524,525,5,
-        26,0,0,525,526,3,66,33,0,526,529,1,0,0,0,527,529,3,66,33,0,528,523,
-        1,0,0,0,528,527,1,0,0,0,529,65,1,0,0,0,530,536,3,72,36,0,531,536,
-        5,57,0,0,532,536,3,76,38,0,533,536,3,68,34,0,534,536,3,6,3,0,535,
-        530,1,0,0,0,535,531,1,0,0,0,535,532,1,0,0,0,535,533,1,0,0,0,535,
-        534,1,0,0,0,536,67,1,0,0,0,537,549,5,28,0,0,538,543,3,66,33,0,539,
-        540,5,22,0,0,540,542,3,66,33,0,541,539,1,0,0,0,542,545,1,0,0,0,543,
-        541,1,0,0,0,543,544,1,0,0,0,544,547,1,0,0,0,545,543,1,0,0,0,546,
-        548,5,22,0,0,547,546,1,0,0,0,547,548,1,0,0,0,548,550,1,0,0,0,549,
-        538,1,0,0,0,549,550,1,0,0,0,550,551,1,0,0,0,551,552,5,29,0,0,552,
-        69,1,0,0,0,553,557,3,72,36,0,554,557,5,57,0,0,555,557,3,6,3,0,556,
-        553,1,0,0,0,556,554,1,0,0,0,556,555,1,0,0,0,557,71,1,0,0,0,558,559,
-        7,2,0,0,559,73,1,0,0,0,560,564,3,72,36,0,561,564,3,76,38,0,562,564,
-        3,6,3,0,563,560,1,0,0,0,563,561,1,0,0,0,563,562,1,0,0,0,564,75,1,
-        0,0,0,565,570,5,10,0,0,566,567,5,20,0,0,567,569,3,8,4,0,568,566,
-        1,0,0,0,569,572,1,0,0,0,570,568,1,0,0,0,570,571,1,0,0,0,571,77,1,
-        0,0,0,572,570,1,0,0,0,573,574,3,80,40,0,574,79,1,0,0,0,575,580,3,
-        82,41,0,576,577,5,35,0,0,577,579,3,82,41,0,578,576,1,0,0,0,579,582,
-        1,0,0,0,580,578,1,0,0,0,580,581,1,0,0,0,581,81,1,0,0,0,582,580,1,
-        0,0,0,583,588,3,84,42,0,584,585,5,36,0,0,585,587,3,84,42,0,586,584,
-        1,0,0,0,587,590,1,0,0,0,588,586,1,0,0,0,588,589,1,0,0,0,589,83,1,
-        0,0,0,590,588,1,0,0,0,591,592,5,37,0,0,592,595,3,84,42,0,593,595,
-        3,86,43,0,594,591,1,0,0,0,594,593,1,0,0,0,595,85,1,0,0,0,596,600,
-        3,90,45,0,597,598,3,88,44,0,598,599,3,90,45,0,599,601,1,0,0,0,600,
-        597,1,0,0,0,600,601,1,0,0,0,601,87,1,0,0,0,602,603,7,3,0,0,603,89,
-        1,0,0,0,604,605,5,24,0,0,605,606,3,80,40,0,606,607,5,25,0,0,607,
-        612,1,0,0,0,608,612,3,72,36,0,609,612,3,76,38,0,610,612,3,6,3,0,
-        611,604,1,0,0,0,611,608,1,0,0,0,611,609,1,0,0,0,611,610,1,0,0,0,
-        612,91,1,0,0,0,79,95,107,116,121,131,135,137,140,150,154,158,163,
-        177,183,193,200,209,218,222,234,245,249,255,261,273,282,287,297,
-        300,303,308,313,320,325,335,339,352,357,363,369,371,376,383,392,
-        396,400,406,410,419,423,427,437,443,451,461,465,467,475,489,493,
-        497,499,504,508,517,521,528,535,543,547,549,556,563,570,580,588,
-        594,600,611
+        2,40,7,40,2,41,7,41,2,42,7,42,2,43,7,43,2,44,7,44,2,45,7,45,2,46,
+        7,46,1,0,5,0,96,8,0,10,0,12,0,99,9,0,1,0,1,0,1,1,1,1,1,1,1,1,1,1,
+        1,1,1,1,3,1,110,8,1,1,2,1,2,1,3,1,3,1,3,5,3,117,8,3,10,3,12,3,120,
+        9,3,1,4,1,4,3,4,124,8,4,1,5,1,5,1,5,1,5,1,5,1,5,5,5,132,8,5,10,5,
+        12,5,135,9,5,1,5,3,5,138,8,5,3,5,140,8,5,1,5,3,5,143,8,5,1,5,1,5,
+        1,5,1,5,1,5,1,5,5,5,151,8,5,10,5,12,5,154,9,5,1,5,3,5,157,8,5,1,
+        5,1,5,3,5,161,8,5,1,6,1,6,1,6,3,6,166,8,6,1,7,1,7,1,7,1,7,1,8,1,
+        8,1,8,1,8,1,8,1,8,5,8,178,8,8,10,8,12,8,181,9,8,1,9,1,9,1,9,3,9,
+        186,8,9,1,9,1,9,1,10,1,10,1,10,1,10,1,10,1,10,3,10,196,8,10,1,10,
+        1,10,1,10,5,10,201,8,10,10,10,12,10,204,9,10,1,11,1,11,1,11,1,11,
+        1,11,1,11,3,11,212,8,11,1,11,1,11,1,12,1,12,1,12,1,12,1,12,3,12,
+        221,8,12,5,12,223,8,12,10,12,12,12,226,9,12,1,12,1,12,1,13,1,13,
+        1,13,1,13,1,14,5,14,235,8,14,10,14,12,14,238,9,14,1,14,1,14,1,14,
+        1,14,1,14,1,14,5,14,246,8,14,10,14,12,14,249,9,14,1,14,3,14,252,
+        8,14,1,14,1,14,5,14,256,8,14,10,14,12,14,259,9,14,1,15,1,15,1,15,
+        3,15,264,8,15,1,16,1,16,1,16,1,16,1,17,1,17,1,17,1,17,5,17,274,8,
+        17,10,17,12,17,277,9,17,1,17,1,17,1,17,1,17,5,17,283,8,17,10,17,
+        12,17,286,9,17,1,17,1,17,3,17,290,8,17,1,18,1,18,1,18,1,18,1,18,
+        1,18,5,18,298,8,18,10,18,12,18,301,9,18,3,18,303,8,18,1,18,3,18,
+        306,8,18,1,19,1,19,1,19,3,19,311,8,19,1,20,5,20,314,8,20,10,20,12,
+        20,317,9,20,1,20,1,20,1,20,1,20,3,20,323,8,20,1,20,1,20,1,20,3,20,
+        328,8,20,1,20,1,20,1,20,1,21,1,21,1,21,5,21,336,8,21,10,21,12,21,
+        339,9,21,1,21,3,21,342,8,21,1,22,1,22,1,22,1,22,1,23,1,23,1,23,1,
+        23,1,23,5,23,353,8,23,10,23,12,23,356,9,23,1,23,1,23,3,23,360,8,
+        23,1,24,1,24,5,24,364,8,24,10,24,12,24,367,9,24,1,24,4,24,370,8,
+        24,11,24,12,24,371,3,24,374,8,24,1,25,1,25,1,25,3,25,379,8,25,1,
+        25,3,25,382,8,25,1,25,1,25,1,25,1,25,1,25,3,25,389,8,25,1,25,1,25,
+        1,25,1,25,1,25,5,25,396,8,25,10,25,12,25,399,9,25,1,25,3,25,402,
+        8,25,1,25,1,25,3,25,406,8,25,1,25,1,25,1,25,1,25,3,25,412,8,25,1,
+        25,1,25,3,25,416,8,25,1,25,1,25,1,25,1,25,1,25,5,25,423,8,25,10,
+        25,12,25,426,9,25,1,25,3,25,429,8,25,1,25,1,25,3,25,433,8,25,1,25,
+        1,25,1,25,1,25,1,25,1,25,1,25,1,25,3,25,443,8,25,1,25,1,25,1,25,
+        1,25,3,25,449,8,25,1,25,3,25,452,8,25,1,25,1,25,1,25,1,25,1,25,1,
+        25,3,25,460,8,25,1,25,1,25,1,25,1,25,1,25,1,25,1,25,1,25,3,25,470,
+        8,25,1,25,1,25,3,25,474,8,25,3,25,476,8,25,1,26,1,26,1,26,1,26,1,
+        26,1,26,3,26,484,8,26,1,27,1,27,1,27,1,28,1,28,1,28,3,28,492,8,28,
+        1,29,1,29,1,29,1,29,1,29,1,29,1,29,1,29,1,29,3,29,503,8,29,1,30,
+        1,30,3,30,507,8,30,1,30,1,30,3,30,511,8,30,3,30,513,8,30,1,31,1,
+        31,1,31,3,31,518,8,31,1,31,1,31,3,31,522,8,31,1,31,1,31,1,32,1,32,
+        1,32,5,32,529,8,32,10,32,12,32,532,9,32,1,32,3,32,535,8,32,1,33,
+        1,33,1,33,1,33,1,33,3,33,542,8,33,1,34,1,34,1,34,1,34,1,34,3,34,
+        549,8,34,1,35,1,35,1,35,1,35,5,35,555,8,35,10,35,12,35,558,9,35,
+        1,35,3,35,561,8,35,3,35,563,8,35,1,35,1,35,1,36,1,36,1,36,3,36,570,
+        8,36,1,37,1,37,1,38,1,38,1,38,3,38,577,8,38,1,39,1,39,1,39,5,39,
+        582,8,39,10,39,12,39,585,9,39,1,40,1,40,1,41,1,41,1,41,5,41,592,
+        8,41,10,41,12,41,595,9,41,1,42,1,42,1,42,5,42,600,8,42,10,42,12,
+        42,603,9,42,1,43,1,43,1,43,3,43,608,8,43,1,44,1,44,1,44,1,44,3,44,
+        614,8,44,1,45,1,45,1,46,1,46,1,46,1,46,1,46,1,46,1,46,3,46,625,8,
+        46,1,46,0,0,47,0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,
+        36,38,40,42,44,46,48,50,52,54,56,58,60,62,64,66,68,70,72,74,76,78,
+        80,82,84,86,88,90,92,0,4,2,0,1,20,59,59,1,0,60,61,2,0,54,57,60,61,
+        2,0,33,34,39,42,683,0,97,1,0,0,0,2,109,1,0,0,0,4,111,1,0,0,0,6,113,
+        1,0,0,0,8,123,1,0,0,0,10,125,1,0,0,0,12,162,1,0,0,0,14,167,1,0,0,
+        0,16,171,1,0,0,0,18,182,1,0,0,0,20,189,1,0,0,0,22,205,1,0,0,0,24,
+        215,1,0,0,0,26,229,1,0,0,0,28,236,1,0,0,0,30,263,1,0,0,0,32,265,
+        1,0,0,0,34,289,1,0,0,0,36,291,1,0,0,0,38,310,1,0,0,0,40,315,1,0,
+        0,0,42,332,1,0,0,0,44,343,1,0,0,0,46,347,1,0,0,0,48,373,1,0,0,0,
+        50,475,1,0,0,0,52,483,1,0,0,0,54,485,1,0,0,0,56,488,1,0,0,0,58,502,
+        1,0,0,0,60,512,1,0,0,0,62,514,1,0,0,0,64,525,1,0,0,0,66,541,1,0,
+        0,0,68,548,1,0,0,0,70,550,1,0,0,0,72,569,1,0,0,0,74,571,1,0,0,0,
+        76,576,1,0,0,0,78,578,1,0,0,0,80,586,1,0,0,0,82,588,1,0,0,0,84,596,
+        1,0,0,0,86,607,1,0,0,0,88,609,1,0,0,0,90,615,1,0,0,0,92,624,1,0,
+        0,0,94,96,3,2,1,0,95,94,1,0,0,0,96,99,1,0,0,0,97,95,1,0,0,0,97,98,
+        1,0,0,0,98,100,1,0,0,0,99,97,1,0,0,0,100,101,5,0,0,1,101,1,1,0,0,
+        0,102,110,3,10,5,0,103,110,3,16,8,0,104,110,3,20,10,0,105,110,3,
+        22,11,0,106,110,3,24,12,0,107,110,3,28,14,0,108,110,3,40,20,0,109,
+        102,1,0,0,0,109,103,1,0,0,0,109,104,1,0,0,0,109,105,1,0,0,0,109,
+        106,1,0,0,0,109,107,1,0,0,0,109,108,1,0,0,0,110,3,1,0,0,0,111,112,
+        7,0,0,0,112,5,1,0,0,0,113,118,5,59,0,0,114,115,5,21,0,0,115,117,
+        3,8,4,0,116,114,1,0,0,0,117,120,1,0,0,0,118,116,1,0,0,0,118,119,
+        1,0,0,0,119,7,1,0,0,0,120,118,1,0,0,0,121,124,3,4,2,0,122,124,5,
+        57,0,0,123,121,1,0,0,0,123,122,1,0,0,0,124,9,1,0,0,0,125,126,5,18,
+        0,0,126,142,5,61,0,0,127,139,5,22,0,0,128,133,3,12,6,0,129,130,5,
+        23,0,0,130,132,3,12,6,0,131,129,1,0,0,0,132,135,1,0,0,0,133,131,
+        1,0,0,0,133,134,1,0,0,0,134,137,1,0,0,0,135,133,1,0,0,0,136,138,
+        5,23,0,0,137,136,1,0,0,0,137,138,1,0,0,0,138,140,1,0,0,0,139,128,
+        1,0,0,0,139,140,1,0,0,0,140,141,1,0,0,0,141,143,5,24,0,0,142,127,
+        1,0,0,0,142,143,1,0,0,0,143,160,1,0,0,0,144,145,5,19,0,0,145,146,
+        5,59,0,0,146,147,5,25,0,0,147,152,3,14,7,0,148,149,5,23,0,0,149,
+        151,3,14,7,0,150,148,1,0,0,0,151,154,1,0,0,0,152,150,1,0,0,0,152,
+        153,1,0,0,0,153,156,1,0,0,0,154,152,1,0,0,0,155,157,5,23,0,0,156,
+        155,1,0,0,0,156,157,1,0,0,0,157,158,1,0,0,0,158,159,5,26,0,0,159,
+        161,1,0,0,0,160,144,1,0,0,0,160,161,1,0,0,0,161,11,1,0,0,0,162,165,
+        5,59,0,0,163,164,5,14,0,0,164,166,5,59,0,0,165,163,1,0,0,0,165,166,
+        1,0,0,0,166,13,1,0,0,0,167,168,3,4,2,0,168,169,5,27,0,0,169,170,
+        3,30,15,0,170,15,1,0,0,0,171,172,5,1,0,0,172,173,5,59,0,0,173,174,
+        5,27,0,0,174,179,3,18,9,0,175,176,5,28,0,0,176,178,3,18,9,0,177,
+        175,1,0,0,0,178,181,1,0,0,0,179,177,1,0,0,0,179,180,1,0,0,0,180,
+        17,1,0,0,0,181,179,1,0,0,0,182,183,5,59,0,0,183,185,5,25,0,0,184,
+        186,3,64,32,0,185,184,1,0,0,0,185,186,1,0,0,0,186,187,1,0,0,0,187,
+        188,5,26,0,0,188,19,1,0,0,0,189,190,5,2,0,0,190,191,5,59,0,0,191,
+        192,5,27,0,0,192,193,5,59,0,0,193,195,5,25,0,0,194,196,3,64,32,0,
+        195,194,1,0,0,0,195,196,1,0,0,0,196,197,1,0,0,0,197,202,5,26,0,0,
+        198,199,5,28,0,0,199,201,3,18,9,0,200,198,1,0,0,0,201,204,1,0,0,
+        0,202,200,1,0,0,0,202,203,1,0,0,0,203,21,1,0,0,0,204,202,1,0,0,0,
+        205,206,5,3,0,0,206,207,5,59,0,0,207,208,5,27,0,0,208,209,5,59,0,
+        0,209,211,5,25,0,0,210,212,3,64,32,0,211,210,1,0,0,0,211,212,1,0,
+        0,0,212,213,1,0,0,0,213,214,5,26,0,0,214,23,1,0,0,0,215,216,5,4,
+        0,0,216,217,5,59,0,0,217,224,5,22,0,0,218,220,3,26,13,0,219,221,
+        5,23,0,0,220,219,1,0,0,0,220,221,1,0,0,0,221,223,1,0,0,0,222,218,
+        1,0,0,0,223,226,1,0,0,0,224,222,1,0,0,0,224,225,1,0,0,0,225,227,
+        1,0,0,0,226,224,1,0,0,0,227,228,5,24,0,0,228,25,1,0,0,0,229,230,
+        3,4,2,0,230,231,5,27,0,0,231,232,3,46,23,0,232,27,1,0,0,0,233,235,
+        3,36,18,0,234,233,1,0,0,0,235,238,1,0,0,0,236,234,1,0,0,0,236,237,
+        1,0,0,0,237,239,1,0,0,0,238,236,1,0,0,0,239,240,5,5,0,0,240,241,
+        5,59,0,0,241,242,5,29,0,0,242,247,3,30,15,0,243,244,5,23,0,0,244,
+        246,3,32,16,0,245,243,1,0,0,0,246,249,1,0,0,0,247,245,1,0,0,0,247,
+        248,1,0,0,0,248,251,1,0,0,0,249,247,1,0,0,0,250,252,5,23,0,0,251,
+        250,1,0,0,0,251,252,1,0,0,0,252,253,1,0,0,0,253,257,5,30,0,0,254,
+        256,3,34,17,0,255,254,1,0,0,0,256,259,1,0,0,0,257,255,1,0,0,0,257,
+        258,1,0,0,0,258,29,1,0,0,0,259,257,1,0,0,0,260,264,5,58,0,0,261,
+        264,5,61,0,0,262,264,3,6,3,0,263,260,1,0,0,0,263,261,1,0,0,0,263,
+        262,1,0,0,0,264,31,1,0,0,0,265,266,3,4,2,0,266,267,5,27,0,0,267,
+        268,3,72,36,0,268,33,1,0,0,0,269,270,5,7,0,0,270,275,5,59,0,0,271,
+        272,5,23,0,0,272,274,5,59,0,0,273,271,1,0,0,0,274,277,1,0,0,0,275,
+        273,1,0,0,0,275,276,1,0,0,0,276,290,1,0,0,0,277,275,1,0,0,0,278,
+        279,5,8,0,0,279,284,5,59,0,0,280,281,5,23,0,0,281,283,5,59,0,0,282,
+        280,1,0,0,0,283,286,1,0,0,0,284,282,1,0,0,0,284,285,1,0,0,0,285,
+        290,1,0,0,0,286,284,1,0,0,0,287,288,5,9,0,0,288,290,7,1,0,0,289,
+        269,1,0,0,0,289,278,1,0,0,0,289,287,1,0,0,0,290,35,1,0,0,0,291,292,
+        5,31,0,0,292,305,3,4,2,0,293,302,5,25,0,0,294,299,3,38,19,0,295,
+        296,5,23,0,0,296,298,3,38,19,0,297,295,1,0,0,0,298,301,1,0,0,0,299,
+        297,1,0,0,0,299,300,1,0,0,0,300,303,1,0,0,0,301,299,1,0,0,0,302,
+        294,1,0,0,0,302,303,1,0,0,0,303,304,1,0,0,0,304,306,5,26,0,0,305,
+        293,1,0,0,0,305,306,1,0,0,0,306,37,1,0,0,0,307,311,3,74,37,0,308,
+        311,5,58,0,0,309,311,3,6,3,0,310,307,1,0,0,0,310,308,1,0,0,0,310,
+        309,1,0,0,0,311,39,1,0,0,0,312,314,3,36,18,0,313,312,1,0,0,0,314,
+        317,1,0,0,0,315,313,1,0,0,0,315,316,1,0,0,0,316,318,1,0,0,0,317,
+        315,1,0,0,0,318,319,5,6,0,0,319,320,5,59,0,0,320,322,5,25,0,0,321,
+        323,3,42,21,0,322,321,1,0,0,0,322,323,1,0,0,0,323,324,1,0,0,0,324,
+        327,5,26,0,0,325,326,5,32,0,0,326,328,3,46,23,0,327,325,1,0,0,0,
+        327,328,1,0,0,0,328,329,1,0,0,0,329,330,5,27,0,0,330,331,3,48,24,
+        0,331,41,1,0,0,0,332,337,3,44,22,0,333,334,5,23,0,0,334,336,3,44,
+        22,0,335,333,1,0,0,0,336,339,1,0,0,0,337,335,1,0,0,0,337,338,1,0,
+        0,0,338,341,1,0,0,0,339,337,1,0,0,0,340,342,5,23,0,0,341,340,1,0,
+        0,0,341,342,1,0,0,0,342,43,1,0,0,0,343,344,5,59,0,0,344,345,5,27,
+        0,0,345,346,3,46,23,0,346,45,1,0,0,0,347,359,3,6,3,0,348,349,5,33,
+        0,0,349,354,3,46,23,0,350,351,5,23,0,0,351,353,3,46,23,0,352,350,
+        1,0,0,0,353,356,1,0,0,0,354,352,1,0,0,0,354,355,1,0,0,0,355,357,
+        1,0,0,0,356,354,1,0,0,0,357,358,5,34,0,0,358,360,1,0,0,0,359,348,
+        1,0,0,0,359,360,1,0,0,0,360,47,1,0,0,0,361,365,3,76,38,0,362,364,
+        3,50,25,0,363,362,1,0,0,0,364,367,1,0,0,0,365,363,1,0,0,0,365,366,
+        1,0,0,0,366,374,1,0,0,0,367,365,1,0,0,0,368,370,3,50,25,0,369,368,
+        1,0,0,0,370,371,1,0,0,0,371,369,1,0,0,0,371,372,1,0,0,0,372,374,
+        1,0,0,0,373,361,1,0,0,0,373,369,1,0,0,0,374,49,1,0,0,0,375,376,5,
+        52,0,0,376,378,3,62,31,0,377,379,3,56,28,0,378,377,1,0,0,0,378,379,
+        1,0,0,0,379,381,1,0,0,0,380,382,3,54,27,0,381,380,1,0,0,0,381,382,
+        1,0,0,0,382,476,1,0,0,0,383,384,5,50,0,0,384,385,5,25,0,0,385,386,
+        3,80,40,0,386,388,5,26,0,0,387,389,5,35,0,0,388,387,1,0,0,0,388,
+        389,1,0,0,0,389,476,1,0,0,0,390,391,5,50,0,0,391,392,5,22,0,0,392,
+        397,3,58,29,0,393,394,5,23,0,0,394,396,3,58,29,0,395,393,1,0,0,0,
+        396,399,1,0,0,0,397,395,1,0,0,0,397,398,1,0,0,0,398,401,1,0,0,0,
+        399,397,1,0,0,0,400,402,5,23,0,0,401,400,1,0,0,0,401,402,1,0,0,0,
+        402,403,1,0,0,0,403,405,5,24,0,0,404,406,3,54,27,0,405,404,1,0,0,
+        0,405,406,1,0,0,0,406,476,1,0,0,0,407,408,5,49,0,0,408,409,5,11,
+        0,0,409,411,5,25,0,0,410,412,3,64,32,0,411,410,1,0,0,0,411,412,1,
+        0,0,0,412,413,1,0,0,0,413,415,5,26,0,0,414,416,3,54,27,0,415,414,
+        1,0,0,0,415,416,1,0,0,0,416,476,1,0,0,0,417,418,5,48,0,0,418,419,
+        5,22,0,0,419,424,3,60,30,0,420,421,5,23,0,0,421,423,3,60,30,0,422,
+        420,1,0,0,0,423,426,1,0,0,0,424,422,1,0,0,0,424,425,1,0,0,0,425,
+        428,1,0,0,0,426,424,1,0,0,0,427,429,5,23,0,0,428,427,1,0,0,0,428,
+        429,1,0,0,0,429,430,1,0,0,0,430,432,5,24,0,0,431,433,3,54,27,0,432,
+        431,1,0,0,0,432,433,1,0,0,0,433,476,1,0,0,0,434,435,5,48,0,0,435,
+        436,5,15,0,0,436,437,5,25,0,0,437,438,5,59,0,0,438,439,5,16,0,0,
+        439,442,3,68,34,0,440,441,5,23,0,0,441,443,3,64,32,0,442,440,1,0,
+        0,0,442,443,1,0,0,0,443,444,1,0,0,0,444,445,5,26,0,0,445,446,5,35,
+        0,0,446,448,3,62,31,0,447,449,3,56,28,0,448,447,1,0,0,0,448,449,
+        1,0,0,0,449,451,1,0,0,0,450,452,3,54,27,0,451,450,1,0,0,0,451,452,
+        1,0,0,0,452,476,1,0,0,0,453,454,5,51,0,0,454,455,5,12,0,0,455,456,
+        5,25,0,0,456,457,3,68,34,0,457,459,5,26,0,0,458,460,3,54,27,0,459,
+        458,1,0,0,0,459,460,1,0,0,0,460,476,1,0,0,0,461,462,5,47,0,0,462,
+        463,5,13,0,0,463,464,5,25,0,0,464,465,5,59,0,0,465,466,5,23,0,0,
+        466,469,3,52,26,0,467,468,5,23,0,0,468,470,3,64,32,0,469,467,1,0,
+        0,0,469,470,1,0,0,0,470,471,1,0,0,0,471,473,5,26,0,0,472,474,3,54,
+        27,0,473,472,1,0,0,0,473,474,1,0,0,0,474,476,1,0,0,0,475,375,1,0,
+        0,0,475,383,1,0,0,0,475,390,1,0,0,0,475,407,1,0,0,0,475,417,1,0,
+        0,0,475,434,1,0,0,0,475,453,1,0,0,0,475,461,1,0,0,0,476,51,1,0,0,
+        0,477,478,5,25,0,0,478,479,3,80,40,0,479,480,5,26,0,0,480,484,1,
+        0,0,0,481,484,5,61,0,0,482,484,5,60,0,0,483,477,1,0,0,0,483,481,
+        1,0,0,0,483,482,1,0,0,0,484,53,1,0,0,0,485,486,5,14,0,0,486,487,
+        3,4,2,0,487,55,1,0,0,0,488,491,5,20,0,0,489,492,3,78,39,0,490,492,
+        3,6,3,0,491,489,1,0,0,0,491,490,1,0,0,0,492,57,1,0,0,0,493,494,5,
+        25,0,0,494,495,3,80,40,0,495,496,5,26,0,0,496,497,5,35,0,0,497,498,
+        3,62,31,0,498,503,1,0,0,0,499,500,5,17,0,0,500,501,5,35,0,0,501,
+        503,3,62,31,0,502,493,1,0,0,0,502,499,1,0,0,0,503,59,1,0,0,0,504,
+        506,3,62,31,0,505,507,3,54,27,0,506,505,1,0,0,0,506,507,1,0,0,0,
+        507,513,1,0,0,0,508,510,5,59,0,0,509,511,3,54,27,0,510,509,1,0,0,
+        0,510,511,1,0,0,0,511,513,1,0,0,0,512,504,1,0,0,0,512,508,1,0,0,
+        0,513,61,1,0,0,0,514,517,5,59,0,0,515,516,5,21,0,0,516,518,3,4,2,
+        0,517,515,1,0,0,0,517,518,1,0,0,0,518,519,1,0,0,0,519,521,5,25,0,
+        0,520,522,3,64,32,0,521,520,1,0,0,0,521,522,1,0,0,0,522,523,1,0,
+        0,0,523,524,5,26,0,0,524,63,1,0,0,0,525,530,3,66,33,0,526,527,5,
+        23,0,0,527,529,3,66,33,0,528,526,1,0,0,0,529,532,1,0,0,0,530,528,
+        1,0,0,0,530,531,1,0,0,0,531,534,1,0,0,0,532,530,1,0,0,0,533,535,
+        5,23,0,0,534,533,1,0,0,0,534,535,1,0,0,0,535,65,1,0,0,0,536,537,
+        3,4,2,0,537,538,5,27,0,0,538,539,3,68,34,0,539,542,1,0,0,0,540,542,
+        3,68,34,0,541,536,1,0,0,0,541,540,1,0,0,0,542,67,1,0,0,0,543,549,
+        3,74,37,0,544,549,5,58,0,0,545,549,3,78,39,0,546,549,3,70,35,0,547,
+        549,3,6,3,0,548,543,1,0,0,0,548,544,1,0,0,0,548,545,1,0,0,0,548,
+        546,1,0,0,0,548,547,1,0,0,0,549,69,1,0,0,0,550,562,5,29,0,0,551,
+        556,3,68,34,0,552,553,5,23,0,0,553,555,3,68,34,0,554,552,1,0,0,0,
+        555,558,1,0,0,0,556,554,1,0,0,0,556,557,1,0,0,0,557,560,1,0,0,0,
+        558,556,1,0,0,0,559,561,5,23,0,0,560,559,1,0,0,0,560,561,1,0,0,0,
+        561,563,1,0,0,0,562,551,1,0,0,0,562,563,1,0,0,0,563,564,1,0,0,0,
+        564,565,5,30,0,0,565,71,1,0,0,0,566,570,3,74,37,0,567,570,5,58,0,
+        0,568,570,3,6,3,0,569,566,1,0,0,0,569,567,1,0,0,0,569,568,1,0,0,
+        0,570,73,1,0,0,0,571,572,7,2,0,0,572,75,1,0,0,0,573,577,3,74,37,
+        0,574,577,3,78,39,0,575,577,3,6,3,0,576,573,1,0,0,0,576,574,1,0,
+        0,0,576,575,1,0,0,0,577,77,1,0,0,0,578,583,5,10,0,0,579,580,5,21,
+        0,0,580,582,3,8,4,0,581,579,1,0,0,0,582,585,1,0,0,0,583,581,1,0,
+        0,0,583,584,1,0,0,0,584,79,1,0,0,0,585,583,1,0,0,0,586,587,3,82,
+        41,0,587,81,1,0,0,0,588,593,3,84,42,0,589,590,5,36,0,0,590,592,3,
+        84,42,0,591,589,1,0,0,0,592,595,1,0,0,0,593,591,1,0,0,0,593,594,
+        1,0,0,0,594,83,1,0,0,0,595,593,1,0,0,0,596,601,3,86,43,0,597,598,
+        5,37,0,0,598,600,3,86,43,0,599,597,1,0,0,0,600,603,1,0,0,0,601,599,
+        1,0,0,0,601,602,1,0,0,0,602,85,1,0,0,0,603,601,1,0,0,0,604,605,5,
+        38,0,0,605,608,3,86,43,0,606,608,3,88,44,0,607,604,1,0,0,0,607,606,
+        1,0,0,0,608,87,1,0,0,0,609,613,3,92,46,0,610,611,3,90,45,0,611,612,
+        3,92,46,0,612,614,1,0,0,0,613,610,1,0,0,0,613,614,1,0,0,0,614,89,
+        1,0,0,0,615,616,7,3,0,0,616,91,1,0,0,0,617,618,5,25,0,0,618,619,
+        3,82,41,0,619,620,5,26,0,0,620,625,1,0,0,0,621,625,3,74,37,0,622,
+        625,3,78,39,0,623,625,3,6,3,0,624,617,1,0,0,0,624,621,1,0,0,0,624,
+        622,1,0,0,0,624,623,1,0,0,0,625,93,1,0,0,0,82,97,109,118,123,133,
+        137,139,142,152,156,160,165,179,185,195,202,211,220,224,236,247,
+        251,257,263,275,284,289,299,302,305,310,315,322,327,337,341,354,
+        359,365,371,373,378,381,388,397,401,405,411,415,424,428,432,442,
+        448,451,459,469,473,475,483,491,502,506,510,512,517,521,530,534,
+        541,548,556,560,562,569,576,583,593,601,607,613,624
     ];
 
     private static __ATN: antlr.ATN;
@@ -3837,6 +3906,9 @@ export class PipeOpContext extends PipelineOpContext {
     public callExpr(): CallExprContext {
         return this.getRuleContext(0, CallExprContext)!;
     }
+    public scopeClause(): ScopeClauseContext | null {
+        return this.getRuleContext(0, ScopeClauseContext);
+    }
     public binding(): BindingContext | null {
         return this.getRuleContext(0, BindingContext);
     }
@@ -3886,6 +3958,9 @@ export class EachOpContext extends PipelineOpContext {
     }
     public callArgs(): CallArgsContext | null {
         return this.getRuleContext(0, CallArgsContext);
+    }
+    public scopeClause(): ScopeClauseContext | null {
+        return this.getRuleContext(0, ScopeClauseContext);
     }
     public binding(): BindingContext | null {
         return this.getRuleContext(0, BindingContext);
@@ -4017,6 +4092,29 @@ export class BindingContext extends antlr.ParserRuleContext {
     public override accept<Result>(visitor: HaloVisitor<Result>): Result | null {
         if (visitor.visitBinding) {
             return visitor.visitBinding(this);
+        } else {
+            return visitor.visitChildren(this);
+        }
+    }
+}
+
+
+export class ScopeClauseContext extends antlr.ParserRuleContext {
+    public constructor(parent: antlr.ParserRuleContext | null, invokingState: number) {
+        super(parent, invokingState);
+    }
+    public contextRef(): ContextRefContext | null {
+        return this.getRuleContext(0, ContextRefContext);
+    }
+    public dottedId(): DottedIdContext | null {
+        return this.getRuleContext(0, DottedIdContext);
+    }
+    public override get ruleIndex(): number {
+        return HaloParser.RULE_scopeClause;
+    }
+    public override accept<Result>(visitor: HaloVisitor<Result>): Result | null {
+        if (visitor.visitScopeClause) {
+            return visitor.visitScopeClause(this);
         } else {
             return visitor.visitChildren(this);
         }

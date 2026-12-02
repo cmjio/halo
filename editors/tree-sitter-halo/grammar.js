@@ -8,7 +8,7 @@
 
 const commaSep1 = (rule) => seq(rule, repeat(seq(",", rule)), optional(","));
 
-const SOFT_KEYWORDS = ["policy", "tool", "store", "schema", "agent", "pipeline", "equips", "requires", "system", "context", "yield", "listen", "loop", "as", "each", "in", "else", "use", "with"];
+const SOFT_KEYWORDS = ["policy", "tool", "store", "schema", "agent", "pipeline", "equips", "requires", "system", "context", "yield", "listen", "loop", "as", "each", "in", "else", "use", "with", "within"];
 
 module.exports = grammar({
   name: "halo",
@@ -100,12 +100,12 @@ module.exports = grammar({
 
     pipeline_stage: ($) =>
       choice(
-        seq($.pipe_operator, $.call_expr, optional($.binding)),
+        seq($.pipe_operator, $.call_expr, optional($.scope_clause), optional($.binding)),
         seq($.gate_operator, $.condition),
         seq($.gate_operator, "{", commaSep1($.branch_arm), "}", optional($.binding)),
         seq($.interrupt_operator, "yield", $.call_args, optional($.binding)),
         seq($.fanout_operator, "{", commaSep1($.fanout_item), "}", optional($.binding)),
-        seq($.fanout_operator, $.each_clause, "=>", $.call_expr, optional($.binding)),
+        seq($.fanout_operator, $.each_clause, "=>", $.call_expr, optional($.scope_clause), optional($.binding)),
         seq($.listen_operator, "listen", "(", $._call_value, ")", optional($.binding)),
         seq($.loop_operator, "loop", "(", field("agent", $.identifier), ",", choice(seq("(", $._cond, ")"), $.string), optional(seq(",", commaSep1($.call_arg))), ")", optional($.binding)),
       ),
@@ -118,6 +118,9 @@ module.exports = grammar({
     loop_operator: (_) => "|<>",
 
     binding: ($) => seq("as", field("name", $._name)),
+
+    // `within BillingOnly` or `within t.scope`: limits the call may only narrow.
+    scope_clause: ($) => seq("within", field("scope", choice($.context_ref, $.dotted_ident))),
 
     // `(cond) => Call(...)` or `else => Call(...)`
     branch_arm: ($) => seq(choice(seq("(", $._cond, ")"), "else"), "=>", $.call_expr),

@@ -1168,6 +1168,10 @@
           "named": true
         },
         {
+          "type": "scope_clause",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         }
@@ -1316,6 +1320,26 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "scope_clause",
+    "named": true,
+    "fields": {
+      "scope": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "context_ref",
+            "named": true
+          },
+          {
+            "type": "dotted_ident",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -1686,6 +1710,10 @@
   },
   {
     "type": "with",
+    "named": false
+  },
+  {
+    "type": "within",
     "named": false
   },
   {
