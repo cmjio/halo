@@ -2547,7 +2547,7 @@ export class HaloRuntime {
     // It also sees its own last answer, so it knows what didn't work instead of repeating it.
     const feedback = retry
       ? [
-          ...(retry.previous === undefined ? [] : [{ source: "your previous attempt", label: `Your answer on attempt ${retry.iteration}, which didn't pass the check (it may be cut short)`, text: clip(formatValue(retry.previous), 6000) }]),
+          ...(retry.previous === undefined ? [] : [{ source: "your previous attempt", label: `Your answer on attempt ${retry.iteration}, which didn't pass the check (it may be cut short)`, text: clip(this.guard.redactOnly(agent, formatValue(retry.previous)), 6000) }]),
           { source: "the check", label: `Attempt ${retry.iteration} was sent back because "${retry.condition}" held`, text: formatValue(retry.value) },
         ]
       : [];
@@ -2916,8 +2916,11 @@ export class HaloRuntime {
     const files = collectMedia(result).filter((m) => this.holds(ctx, m.sha256));
     const refused = this.guard.mediaRefusal(agent, files);
     if (!refused) media.push(...files);
-    const text = clip(typeof result === "string" ? result : compactJson(result), resultChars) + (refused ? `\n[not shown: ${refused.message}]` : "");
-    // A tool result is input to the model: the agent's input policies redact or withhold it.
+    // A tool result is input to the model: the agent's input policies redact or withhold it. Redact reads
+    // the whole result and the cut comes after: cut first, and a secret that straddles the cut keeps its
+    // first part. (The marker only counts characters, so it shows nothing of what was masked.)
+    const whole = this.guard.redactOnly(agent, typeof result === "string" ? result : compactJson(result));
+    const text = clip(whole, resultChars) + (refused ? `\n[not shown: ${refused.message}]` : "");
     try {
       return this.guard.checkInput(agent, text, hooks);
     } catch (err) {
