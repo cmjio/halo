@@ -115,7 +115,7 @@ One shape, `HaloEvent` (proposed), made by one pure function, `toHaloEvent(e: Ru
 | `run.started` | `run` start | `owner?`, `resumed?` (proposed flag: true when `runTop` is entered for a restored run) | |
 | `run.completed` / `run.halted` | `run` end | `cost`, `durationMs` | `output` |
 | `run.failed` | `run` error, or the server | `reason`: `error` \| `stopped` \| `cancelled` \| `cut_short`, `cost` | `error` |
-| `run.paused` | `paused` (enriched, [contract](#contract)) | the pause, its request, its branches | `current` |
+| `run.paused` | `paused` (enriched, [contract](#contract)) | the pause, its request, its branches | `current` (also sent to a ticket that may answer the pause) |
 | `pause.answered` | the server, on a successful claim | `pauseId`, `by`, `via`, `outcome`: `approved` \| `declined` \| `answered` | `answer` |
 | `run.budget` | `budget` | `added`, `budgetAdded`, `spent` | |
 | `run.checkpointed` | `checkpoint` | nothing (the file path is not sent) | |
@@ -215,18 +215,18 @@ POST /api/stream-tickets   { "runId": "…" | null, "detail": "summary", "answer
 ```
 
 - A ticket is `base64url(claims).HMAC(signingKey, "ticket:" + claims)`: the same key as approval links, under its own label, so neither signature can be replayed as the other.
-- Claims: the minting caller's `owner` and `admin`, a scope (one run or all runs), the detail (no higher than the minter could have), an optional pause id it may answer, an expiry (60 s to start a stream; a stream once open lives on), and a nonce. Spent nonces are kept in memory until expiry: a ticket opens one stream.
-- In SSE, `?ticket=` in the URL. That is the one place a credential is in a URL, so it expires in a minute and works once. In WebSocket, the subprotocol, out of the URL.
+- Claims: the minting caller's `owner` and `admin`, a scope (one run or all runs), the detail (no higher than the minter could have), an optional pause id it may answer, an expiry (60 s to start a stream; a stream once open lives on), and a nonce. Spent nonces are kept in memory until expiry: a ticket opens one stream. Its `answer` right is separate and is used up by the pause itself, since `take` lets a pause be answered once.
+- In SSE, `?ticket=` in the URL. That is the one place a credential is in a URL, so it expires in a minute and works once. In WebSocket, the subprotocol, out of the URL. On `POST …/signal`, a `Halo-Ticket` header (a header a page can't send cross-site without CORS).
 - A ticket with `answer` is the stream form of an approval link: it can watch that run and answer that one pause. Like a link, it can't answer a wallet pause (`walletPause`): those need the token.
-- Tickets carry the owner they were minted for. Removing a user from `users` doesn't revoke an open stream; restarting the server does. Streams re-check `mayAct` on each command, so commands stop at once.
+- Tickets carry the owner they were minted for. Removing a user from `users` takes a restart (the list is read at start), which closes every stream. Every command re-checks `mayAct` against the run's owner, as the REST routes do, rather than trusting what the stream was opened with.
 
 ### 6. Redaction
 
 The rule: **every envelope is masked at one choke point, before it is stored, clipped, filtered or sent.** No transport, sink or detail level sees an unmasked event.
 
 1. **One registry per process.** `RuntimeConfig.secrets?: SecretRegistry` (proposed). `halo serve` passes one shared registry to every runtime it makes (dry-run runtimes too), so a secret one file's tools read is masked in another file's events. It also adds its own: `HALO_SERVE_TOKEN`, each user's token, `notify.secret`, webhook and Slack secrets, and the link-signing key.
-2. **Mask in `emit()`.** After `displayEvent`, `emit` replaces the event with `secrets.maskDeep(event)` (keys and values, every nested string) when the registry has entries, before `onEvent` and the listeners. This also masks telemetry, Studio, `halo run`'s tracer and `runtime.stream()`, which today show `stage.value` and `run.output` unmasked.
-3. **Mask before clipping, never after.** A 64 KB cut first would split a secret and leave its head unmasked: the wallet red team's attack A, where text was capped before it was masked. For a large string, mask a window of `cap + longest secret` characters, then cut to `cap`, so a secret across the boundary is wholly inside the masked window. Strings under the window are masked whole.
+2. **Mask in `emit()`.** After `displayEvent`, `emit` replaces the event with `secrets.maskDeep(event)` (keys and values, every nested string) when the registry has entries, before `onEvent` and the listeners. This also masks telemetry, Studio, `halo run`'s tracer and `runtime.stream()`, which today show `stage.value` and `run.output` unmasked. `maskDeep` walks plain objects and arrays only; event values are plain JSON today, and the canary test (threat row 5) is what catches a class instance slipping through later.
+3. **Mask before clipping, never after.** Because `emit` masks every string whole, every later cut (telemetry's 32,000 characters, the log's 64 KB) cuts text that is already masked. What must never happen is an optimisation that cuts first to save masking a huge value: that splits a secret and leaves its head unmasked, the wallet red team's attack A (text capped before it was masked). The one allowed shortcut, for strings over 1 MB: mask a window of `cap + longest secret` characters, then cut to `cap`, so a secret across the boundary is wholly inside the masked window.
 4. **The agent's policies, too.** The enriched `paused` event's `request.args` goes through `guard.forLog(agent, args)` as the message already does. `stage.value` and `run.output` are not an agent's (they are the pipeline's) and stay at `full` only.
 5. **Detail by allowlist.** `summary` data has only the fields in the catalogue's `summary` column, checked by a schema test: names, labels, counts, costs, durations, decisions, outcomes. No prompts, outputs, values, arguments or error text, except the pause's `message` and `request` (below).
 
@@ -311,7 +311,7 @@ interface EventTransport {
 }
 ```
 
-- **Egress** (publish) needs nothing: a sink is fed from the log, in order per run, as webhooks are. A transport without `per-subject` ordering is told so in `halo validate`'s output, since `run.paused` before `stage.completed` would mislead a consumer.
+- **Egress** (publish) needs nothing: a sink is fed from the log, in order per run, as webhooks are. `halo serve` warns at start about a sink on a transport without `per-subject` ordering, since `run.paused` before `stage.completed` would mislead a consumer.
 - **Commands over a bus** (answer, cancel through `request`) need `request` and an authenticated principal per message. Not designed here; a bus is not a way around `mayAct`.
 - **Ingress triggers** (a bus starting pipelines) need `ack`. When they come, they must be bounded like this: dedupe on the CloudEvents `source` + `id` through `startOnce`'s idempotency slot; `concurrency` per trigger (like schedules' `overlap`); a token-bucket `rate`; a daily spend cap per trigger on top of each agent's `MaxSpend`; owner `service`. And loop protection: a run started by an event records the event's causation depth, events it publishes carry `halodepth` + 1, and a trigger refuses depth over 8, so a pipeline that publishes to what it consumes stops instead of storming. `System.Publish` (`onSystemEvent`) is the obvious producer and gets the same depth.
 
@@ -341,7 +341,7 @@ What other proposals (cards, guard, learn-policy) and clients may rely on. Names
 | `GET /api/events` | token or ticket | SSE for every run the caller may see; `after=g<id>`, `types`, `pipeline` |
 | `GET /api/ws` | token or ticket | WebSocket, subprotocol `halo.v1` |
 | `POST /api/stream-tickets` | token | Mint a ticket: `{runId?, detail?, answer?}` |
-| `POST /api/runs/<id>/signal` | token, or ticket with `answer` | Existing; gains `pauseId` |
+| `POST /api/runs/<id>/signal` | token, or a ticket with `answer` in `Halo-Ticket` | Existing; gains `pauseId` (required with a ticket) |
 | `POST /api/runs/<id>/cancel` | token | Cancel a paused run |
 | `GET /api/runs/<id>` | token | Existing; gains `eventSeq` |
 | `GET /api/sinks/<name>/dead`, `POST …/dead/replay` | admin token | Dead letters |
@@ -358,7 +358,7 @@ What other proposals (cards, guard, learn-policy) and clients may rely on. Names
   request?: { agent: string; target: string; policy: string; args: unknown };   // approval of a tool call; args forLog'd + masked, max 4 KB
   wallet?: true;                         // answerable only with a token, never a ticket or link
   choices: Array<"approve" | "reject" | "custom">;   // what the approval page offers
-  branches?: { kind: "fanout" | "each" | "branch"; count?: number; asking?: number; waiting?: number[]; done?: number[] };
+  branches?: { kind: "fanout" | "each" | "branch"; arm?: number; count?: number; asking?: number; waiting?: number[]; done?: number[] };
   pauses: number;                        // how many times this run has paused, this one included
   cost: number;                          // spent so far (meta.cost)
   current?: unknown;                     // full detail, or a ticket that may answer this pause: the value the approval page shows
@@ -372,3 +372,75 @@ The runtime's `paused` event gains `pauseId`, `message` and `branches`; `Pause` 
 **`policy.violation`** and **`agent.tool`** are where guard's decisions show; a new guard event is a new `RuntimeEvent` variant, which then can't compile until the catalogue maps it.
 
 **Close codes**: 4001 unauthenticated, 4003 not allowed, 4008 slow consumer (reason: last `seq`), 4009 too many streams, 4010 server stopping; 1009 frame too large.
+
+## Threat model
+
+Each row is a test, written to succeed as an attack against the first build of its step, then to fail.
+
+| | Attack | Stopped by | What's left | Test |
+|---|---|---|---|---|
+| 1 | A page on another site opens a WebSocket to `127.0.0.1` serve with no token (cross-site WebSocket hijacking) and answers pauses | `foreign()` before `server.upgrade`: browsers always send `Origin` | A local non-browser process, as for `/api` today | Upgrade with `Origin: https://evil.example` answers 403 and no socket opens; with no token configured too |
+| 2 | DNS rebinding to read the SSE stream | The `Host` allowlist in `foreign()` | | `Host: evil.example` on both SSE routes and `/api/ws` gives 403 |
+| 3 | The token leaks through a URL in a proxy log | Streams take the token only in a header; tickets in URLs expire in 60 s and open one stream; WebSocket tickets go in the subprotocol | A ticket in an access log for its minute, usable once | `?token=` is ignored (401); a ticket's second use is 401; an expired one is 401 |
+| 4 | User A watches B's run, or sees it in the all-runs stream | `mayAct` per run (404); `haloowner` filter per event | Admins see everything, by design | Two users, two runs: A's per-run stream of B's run is 404; A's `/api/events` carries no B event, replay included |
+| 5 | A tool echoes a secret and it reaches a watcher, the log, or a sink | `maskDeep` in `emit()` with one registry per process, before storage and clipping | Encoded or transformed values; values never registered | A canary `Env.X` echoed by a fake provider into every field of every event type; its bytes appear nowhere in SSE bytes, WebSocket frames, `events.db`, `telemetry.db`, sink bodies or dead letters |
+| 6 | A secret split by the 64 KB cut leaves its head unmasked (wallet attack A) | Mask a window of `cap + longest secret`, then cut | | A canary placed across the boundary at every offset from `cap - len` to `cap` never appears, in whole or as its first `len - 1` characters |
+| 7 | File A's secret appears in file B's events (one runtime per file) | The shared `SecretRegistry` | | Serve two files; A's tool reads `Env.K`; B's stage value contains K's value; B's events show `[secret K]` |
+| 8 | A ticket holder (a card, a phone) reads prompts and outputs | Tickets are `summary` unless minted `full` by a token that may; `summary` is an allowlist | A pause's `message`, `request.args` and `current`, which the approval link shows today | Schema test: every `summary` event has only allowlisted keys; a ticket asking for `full` from a `summary` minter gets `summary` |
+| 9 | A stale client answers a later pause it never showed | `pauseId` required on the stream; optional on REST | REST callers that omit it, as today | Answer with the previous `pauseId` after a fan-out moved on: `CONFLICT`, run unchanged |
+| 10 | A ticket answers a wallet pause | `walletPause` check on every answer path | | A ticket with `answer` on a `wallet:` pause gets 403 |
+| 11 | A ticket is replayed as an approval signature, or the reverse | Domain-separated HMAC labels (`ticket:`, `approve:`, `connect:`) | Compromise of the signing key (as for links) | Each signature presented as the others is refused |
+| 12 | A cancel and an answer race | `runStore.take` is atomic | | Concurrent cancel and answer, 100 times, across two runtimes on one `FileRunStore`: exactly one wins each time |
+| 13 | A slow or stalled reader exhausts memory, or silently misses events | Cursors over one log; close with 4008 and the last `seq`; `send()` results checked | | A client that never reads: the server's memory stays flat, the socket closes with 4008, and a reconnect from the reason's `seq` has every event |
+| 14 | Connection or frame flooding | 20 streams per caller, 500 per server, 64 KB frames, 10 commands/s | A token holder can still use their share | The 21st stream gets 429/4009; a 70 KB frame closes with 1009 |
+| 15 | Someone forges or replays a webhook to the app | `Halo-Signature` with a timestamp; stable `ce-id` for dedupe | The receiver must check both | `verifySignature` round trip; a retried delivery has the same `ce-id` and a fresh signature |
+| 16 | A webhook endpoint that fails forever stalls a run's events | Dead letter after the last try; per-run, not global, blocking | | A sink answering 500: after the schedule, the event is dead-lettered and the run's next event is delivered |
+| 17 | A bus event storm, or a pipeline triggering itself | Dedupe, concurrency, rate, spend cap, causation depth (section 10) | Designed only; nothing starts runs from a bus yet | When ingress ships: a self-publishing pipeline stops at depth 8 |
+| 18 | Someone on the machine reads `events.db` | `privateFile` (`0600`) in a `0700` state folder, as telemetry | Anyone who can read the state folder can already read paused runs | File modes after first write |
+
+## Rollout
+
+Each step ships alone and is useful alone.
+
+1. **Mask at emit** (about 150 lines). `RuntimeConfig.secrets`, `maskDeep` in `emit()`, one registry in `halo serve` with its own tokens added. Telemetry, Studio and `halo run` stop showing echoed secrets in stage values and outputs. Tests: rows 5 (telemetry and tracer only), 7.
+2. **Envelope and enriched pauses** (about 300). `toHaloEvent` with the exhaustive switch, the catalogue, detail levels, mask-then-clip; `paused` with `pauseId`, `message`, `branches`; `Pause.request` and `meta.paused.request`; `run.started.resumed`; exported for `runtime.stream()` users; `halo run --events ndjson`. Tests: row 6, row 8's schema test, the exhaustiveness check, a fan-out pause's events.
+3. **The log and SSE** (about 450). `events.db`, `seq`, retention, `eventSeq` on `GET /api/runs/<id>`, both SSE routes with the token, `Last-Event-ID`, heartbeats, the slow-consumer rule, `server.stopping`. Tests: rows 1 to 4, 13, 14 (streams), 18; replay-then-live has no gap or duplicate under a run emitting while the client reconnects.
+4. **Studio on the stream** (about 250). `RunView` and the run list, with polling as the fallback. Tests: the shared event-to-row mapper gives the rows `toTelemetryRow` gives, for a recorded run; Studio's build.
+5. **Commands and tickets** (about 350). `pauseId` on `/signal`, `pause.answered`, `/cancel` with `cancelPaused` and `discardSnapshots`, `run.budget` for paused runs, `/api/stream-tickets`. Tests: rows 3, 9 to 12.
+6. **WebSocket** (about 300). `/api/ws`, the messages, limits, close codes, `input`. Tests: row 1 for upgrades, 13 and 14 for sockets; `input` refused for an approval.
+7. **Clients** (about 450). `halo/client`, `halo attach`, `halo run --server --follow`. Tests: the client against a real `startServer` on a random port, through a forced disconnect; `halo attach` answering a pause in a pseudo-terminal.
+8. **Webhooks out** (about 400). Sinks, outbox cursors, retries, dead letters, both CloudEvents modes. Tests: rows 15, 16; delivery after a restart; per-run order with one run's sink failing.
+9. **The transport interface** (about 120). Types, an in-memory transport for tests, sinks able to target one. Tests: the in-memory transport receives a run's events in order.
+
+Each step adds its `halo.json` keys (`stream.keep`, `stream.origins`, `stream.sinks`) to config validation, and its routes to `docs/guide/production/serving.md`, when it ships.
+
+## Testing plan
+
+- **Offline throughout**: every test uses mocks (`--mock`, `mockAll`) and `startServer` on port 0, like the existing serve tests. No network beyond loopback.
+- **Exhaustiveness**: a type-level test that `toHaloEvent`'s switch covers every `RuntimeEvent["type"]`, and a runtime test that runs a pipeline exercising each variant (stage, llm, tool, progress, agent tool calls in all five decisions, retry, shadow, halt, branch, loop, correction, escalate, pause, wallet with a fake browser, remote with a fake SSH, checkpoint, budget, scope, violation) and checks each produced a mapped event or was listed as not streamed.
+- **The canary suite** (rows 5 to 7) is one parameterised test: the canary is echoed by a tool, returned by a model mock, put in a stage value, a pipeline output, an error, a progress message and a policy message, and searched for in every byte any sink receives. It runs at both detail levels and both transports.
+- **Ordering and resume**: a property test that disconnects a client at random points of a run with a fan-out and checks the events it ends up with equal the log, once each, in `seq` order.
+- **Concurrency**: cancel against answer, two answers against each other, and two servers sharing a state folder, each test repeated to shake out races.
+- **Backpressure**: a raw socket client that stops reading; memory measured before and after.
+- **Not run by default**: a soak test with 500 streams and a long run, kept out of `bun test` like other slow tests.
+
+## Open questions
+
+- **Should `events.db` replace `telemetry.db`?** The log has every event, masked, with cursors. Studio's trace could be built from it, and telemetry derived or dropped. Recommendation: not in this work. Ship the stream beside telemetry, then measure, then decide; the shared mapper in step 4 is the bridge.
+- **Should `summary` include the pause's `current` value for everyone who may see the run?** The approval page shows it to whoever holds the link. Recommendation: only to those who may answer (full detail, or a ticket with `answer`); watchers get the message and request.
+- **`run.failed` with a `reason`, or `run.stopped` and `run.cancelled` as their own types?** Separate types are easier to filter. Recommendation: keep `run.failed` + `reason`, because `notify.webhook` already sends `run.failed` for stopped runs and receivers handle it.
+- **Reverse-DNS types.** CloudEvents says `type` should be prefixed with a reverse-DNS name. Recommendation: `com.halolang.` in CloudEvents form, short names everywhere else, as designed. The alternative, short names in CloudEvents too, saves bytes but breaks the convention brokers expect.
+- **Should tickets be single-use across servers?** It needs shared state (the spent list in the state folder, like `connect/used.json`). Recommendation: per process now; move it to the folder if several servers on one folder becomes common.
+- **Should the log keep `full` or `summary`?** Keeping `full` lets a token holder replay prompts and outputs, and means `events.db` holds what telemetry holds today. Recommendation: `full`, masked, `0600`, with `stream.keep.detail: "summary"` (proposed) for operators who want the log to hold less.
+- **Should an API caller be able to register a sink?** Useful for SaaS integrations, but it is SSRF and per-owner filtering on the egress path. Recommendation: no, until sinks have owners and use `discoveryGuard`'s private-address checks.
+
+## Not yet
+
+- **Token streaming.** `llm.delta` needs adapters that stream and a decision on how output policies (`Block`, `Redact` over the whole answer) apply to partial text. Probably: deltas only for agents with no output rules, at `full` only.
+- **Answering a fan-out branch by index**, and batch answers (from [fanout-approvals.md](fanout-approvals.md)).
+- **NATS, Redis, MQTT transports, and ingress triggers.** Only the interface and the bounds are here.
+- **A shared log across machines.** Several servers on separate folders see only their own runs.
+- **Cloud sandboxes of a cancelled paused run.** `suspendRemoteSessions` leaves E2B and Daytona sandboxes up during a pause; a cancel from another process can't reach them, and they run until their own timeout.
+- **Revoking open streams** when a user is removed, short of a restart.
+- **The `/mcp` endpoint's own streaming** ([mcp.md section 8](mcp.md#8-server-side-streaming-of-long-runs-and-pauses)) could reuse the log's `seq` for its `Last-Event-ID`; left to that proposal.
+- **`halo chat`**, which needs only `input` from this proposal and a pipeline shape for chats.
