@@ -12,7 +12,7 @@
  */
 
 import type { Agent, CallStage, PipelineDeclaration, PipelineStage, PolicyDeclaration, PolicyRule, ToolDeclaration } from "../parser/types.js";
-import { HOST_PATTERN, inFiles, RESERVED_SECRET, scopePath, SECRET_NAME } from "../parser/builtins.js";
+import { credentialFile, HOST_PATTERN, inFiles, RESERVED_SECRET, scopePath, SECRET_NAME } from "../parser/builtins.js";
 import { HaloError } from "./errors.js";
 import { toolMatches } from "./policies.js";
 import { hostWithin, intersectFiles, intersectHosts } from "./sandbox-agents.js";
@@ -276,6 +276,9 @@ export function narrowSandbox(tool: string, base: SandboxView, chain: Scope[]): 
     }
     if (s.files) {
       if (v.from === undefined) refuse("AllowFiles", `files can't choose what ${tool} starts with: it copies no project in (add from: "." to its declaration)`);
+      // Only the declaration's own files: can let a credential file in (by naming it exactly); a scope only narrows.
+      const creds = s.files.filter((f) => credentialFile(f) && !base.files?.includes(f));
+      if (creds.length) refuse("AllowFiles", `files asks for ${creds.join(", ")}, ${creds.length > 1 ? "credential files" : "a credential file"}, which ${tool}'s declaration doesn't copy in (to let a scope keep one, name it exactly in ${tool}'s files:)`);
       if (v.files) {
         const out = s.files.filter((f) => !inFiles(f, v.files!));
         if (out.length) refuse("AllowFiles", `files asks for ${out.join(", ")}, which the code doesn't allow (${tool} allows: ${v.files.join(", ") || "no files"})`);

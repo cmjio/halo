@@ -136,7 +136,7 @@ tool Billing : Remote("docker", from: ".", files: ["src/billing", "test/billing"
 - `apply` writes back only changes inside them, to where they came from (`to:` can't move them), and returns the rest as `outside`. Nothing outside `files:` is ever written.
 - `upload` and `download` refuse a local path outside them.
 
-Paths are relative to the `from:` folder, with no leading `/` and no `..`. For a sandbox agent, an `AllowFiles` policy does the same (see [Sandbox agents' limits](#sandbox-agents-limits)). For one call, a [scope](../guide/architecture/scopes.md) can narrow `files:`, `hosts:` and `secrets:` further (`|> Task(...) within t.scope`); it gets a fresh sandbox, never a fork of the run's.
+Paths are relative to the `from:` folder, with no leading `/` and no `..`. For a sandbox agent, an `AllowFiles` policy does the same (see [Sandbox agents' limits](#sandbox-agents-limits)). For one call, a [scope](../guide/architecture/scopes.md) can narrow `files:`, `hosts:` and `secrets:` further (`|> Task(...) within t.scope`); it gets a fresh sandbox, never a fork of the run's. A scope can't bring in a credential file the declaration leaves behind: only `files:` naming it exactly lets one in, and a scope that names one otherwise (`AllowFiles(".npmrc")`, or `config/.npmrc` when `files:` has `config`) is refused.
 
 ## Forks
 
