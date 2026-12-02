@@ -85,9 +85,10 @@ export function copiedIn(path: string, files: string[] | undefined): boolean {
  *
  * A symlink (or a path through a symlinked folder) is copied as the file it leads to only when that
  * file is itself one of them: inside `dir`, and one git (or the walk) lists and `keep` takes. Any
- * other (out of `dir`, to a credential file, to .git, dangling) is left out and listed in `skipped`.
+ * other (out of `dir`, to a credential file, to .git, dangling) is left out and listed in `skipped`;
+ * `links` lists the ones copied.
  */
-export function projectFiles(dir: string, keep: (path: string) => boolean = () => true): { files: string[]; skipped: string[] } {
+export function projectFiles(dir: string, keep: (path: string) => boolean = () => true): { files: string[]; skipped: string[]; links: string[] } {
   let git: { exitCode: number | null; stdout: Uint8Array } | undefined;
   try {
     git = Bun.spawnSync(["git", "-C", dir, "ls-files", "-co", "--exclude-standard", "-z"], { stdout: "pipe", stderr: "ignore", env: process.env });
@@ -129,6 +130,7 @@ export function projectFiles(dir: string, keep: (path: string) => boolean = () =
   }
   const files = [...plain];
   const skipped: string[] = [];
+  const links: string[] = [];
   let realDir: string | undefined;
   for (const p of linked) {
     let target: string | undefined;
@@ -139,10 +141,10 @@ export function projectFiles(dir: string, keep: (path: string) => boolean = () =
     } catch {
       // dangling
     }
-    if (target !== undefined && plain.has(target)) files.push(p);
+    if (target !== undefined && plain.has(target)) files.push(p), links.push(p);
     else skipped.push(p);
   }
-  return { files: files.sort(), skipped: skipped.sort() };
+  return { files: files.sort(), skipped: skipped.sort(), links: links.sort() };
 }
 
 function isLink(path: string): boolean {

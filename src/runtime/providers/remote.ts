@@ -1912,10 +1912,16 @@ async function perform(call: ToolCall, s: Session, m: Machine, ev: Audit): Promi
         throw fail(call, `apply(to:) can't move changes elsewhere when the sandbox has files:; they go back where they came from (${own})`, "TOOL_ARGUMENT");
       }
       const { files, outside } = await changes(call, s, m, typeof named.path === "string" ? named.path : undefined);
+      const baseRel = confine(call, root, base).rel;
       // Read and check everything first, so a refusal leaves the project untouched.
       const plan: { target: { abs: string; rel: string }; bytes?: Uint8Array }[] = [];
       for (const c of files) {
         const target = confine(call, root, posix.join(base, c.path));
+        // Never through a symlink here: it could lead to a credential file, or outside files:.
+        if (target.rel !== posix.join(baseRel, c.path)) {
+          outside.push(c.path);
+          continue;
+        }
         if (c.status === "deleted") plan.push({ target });
         else {
           const bytes = await m.read(c.path, call.signal);
@@ -1936,7 +1942,7 @@ async function perform(call: ToolCall, s: Session, m: Machine, ev: Audit): Promi
         }
       }
       // With files:, changes outside them stay in the sandbox: listed, never written.
-      return { to: base, written, deleted, ...(outside.length ? { outside: outside.slice(0, MAX_PATCH_FILES) } : {}) };
+      return { to: base, written, deleted, ...(outside.length ? { outside: outside.sort().slice(0, MAX_PATCH_FILES) } : {}) };
     }
 
   }
