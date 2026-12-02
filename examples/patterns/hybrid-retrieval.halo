@@ -1,0 +1,59 @@
+// ============================================================
+// Hybrid Retrieval
+// ============================================================
+// LEARN: Retrieval as ordinary pipelines: chunk, index, search two
+//        ways, fuse the lists, re-rank, and answer from what's left.
+// WHY:   Every step is a call on a list of passages, so each can be
+//        mocked in `halo test`, shown in `halo plan`, and swapped
+//        without touching the rest.
+// ============================================================
+
+// The index: documents cut at Markdown headings (a long section is split by
+// sentence, with a little overlap; size is in estimated tokens), searched by
+// BM25 and by vector. With no `embeddings:` the vectors are built in, so
+// nothing leaves this machine. For search by meaning, add
+//   embeddings: "openai/text-embedding-3-small"
+store Handbook : Index(chunk: "headings", size: 800, overlap: 80)
+
+tool Docs : Documents(root: "./handbook")
+
+// A re-ranking model scores each passage against the question.
+tool Ranker : Rerank("cohere/rerank-v3.5")
+
+agent Rewriter [anthropic/claude-haiku-4-5, temp: 0.3]
+  system "Answer a JSON list of three strings: the question as asked, then two ways a help article might phrase it."
+
+agent Support [anthropic/claude-sonnet-4-5]
+  system "Answer only from the passages you are given, and name the source of each fact. If they don't answer the question, say so."
+
+// See where a document would be cut. Each passage carries its character
+// span in the text, so `text.slice(span.start, span.end)` is the passage.
+pipeline Preview(path: String) -> Array<Passage>:
+  path
+    |> Docs.extract() as doc
+    |> Docs.chunk(context.data.doc, by: "headings", size: 800, overlap: 80)
+
+// Run on a schedule, or when the handbook changes. A document whose content
+// hasn't changed is skipped, so running it again costs nothing.
+pipeline Ingest(path: String) -> Result:
+  path
+    |> Docs.extract()
+    |> Handbook.ingest(tags: ["handbook"])
+
+// Three phrasings, each searched both ways, the lists fused by reciprocal rank
+// fusion, the best twenty re-ranked, five kept, and cut to a token budget.
+pipeline Retrieve(question: String) -> Array<Passage>:
+  question
+    |> Rewriter.variants() as variants
+    |* each(q in context.data.variants, concurrency: 3) => Handbook.search(query: q, mode: "hybrid", limit: 20)
+    |> System.Fuse(method: "rrf")
+    |> Ranker.rerank(query: question, keep: 5)
+    |> System.Pack(budget: 1500)
+
+// If even the best passage scores low, the gate halts the run: no answer
+// beats a guess.
+pipeline Ask(question: String) -> Result:
+  question
+    |> Retrieve() as passages
+    |? (context.data.passages.0.scores.rerank >= 0.2)
+    |> Support.answer("Question: {{context.input.question}}\n\nPassages:\n{{context.data.passages}}")
