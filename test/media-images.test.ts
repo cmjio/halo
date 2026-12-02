@@ -106,6 +106,21 @@ describe("the Images tool", () => {
     expect(api.requests[0]!.body).toMatchObject({ model: "gpt-image-1-mini", quality: "high", size: "1536x1024" });
   });
 
+  test("the first picture can be taken out of the answer and passed on (the Poster in docs/guide/files.md)", async () => {
+    const api = endpoint();
+    const r = await runtime(
+      `tool Art  : Images(openai)
+tool Rows : Data()
+pipeline Poster(subject: String) -> Image:
+  subject
+    |> Art.generate("{{subject}}, in the style of a woodcut", size: "1024x1024", name: "poster") as made
+    |> Rows.get(context.data.made, path: "images.0")`,
+      { fetch: api.fetch },
+    ).run("Poster", { subject: "a harbour" });
+    expect(r.output).toMatchObject({ $media: "image", type: "image/png", name: "poster.png" });
+    expect(api.requests[0]!.body.prompt).toBe("a harbour, in the style of a woodcut");
+  });
+
   test("the flowing value is the prompt when no other is given", async () => {
     const api = endpoint();
     await runtime(DRAW("Images(openai)", "Art.generate(n: 1)"), { fetch: api.fetch }).run("Draw", { prompt: "a quiet harbour" });

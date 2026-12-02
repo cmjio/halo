@@ -238,7 +238,7 @@ Decisions, and why:
 - **`halo test`.** `mockEverything` answers an `Images` tool with small valid PNGs, one per image, different for each prompt, with cost 0 and the same argument checks as the real call, so what flows on is a real file and a bad call fails the test.
 - **What the judge sees.** A list of results holding images is shown to a vision model as the images themselves with labels (`[image: woodcut print.png #c2c780]`), by the rule above, and the judge's answer picks one by position. There is no dynamic index in a path, so the winner is read with `Data.get` and a templated path (`"{{context.data.pick.index}}.images.0"`).
 
-Not included: Gemini and Replicate; image edits and variations (a file going in); JPEG and WebP output options; streaming partial images; a per-tool or per-run image budget for pipelines that call `generate` directly; audio and video generation; retries that cannot bill twice (a call whose answer is lost after the service made the pictures is billed, and a retry makes and bills them again; OpenAI's images endpoint takes no idempotency key).
+Not included: Gemini and Replicate; image edits and variations (a file going in); JPEG and WebP output options; streaming partial images; a per-tool or per-run image budget for pipelines that call `generate` directly; audio and video generation; retries that cannot bill twice (a call whose answer is lost after the service made the pictures is billed, and a retry makes and bills them again; Halo sends the images endpoint no idempotency key).
 
 ## Open questions
 
