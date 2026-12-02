@@ -741,6 +741,25 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "answer-by-via",
+    since: "1.13.0",
+    title: "Under halo serve, who answered (by, via) is the server's to say",
+    detail:
+      'An answer that is an object (a word like approve becomes one) now gets by and via from halo serve, replacing any the answer carried, so nobody can answer in someone else\'s name. Through POST /api/runs/<id>/signal (and Studio), by is the user whose token was sent, or "operator" for HALO_SERVE_TOKEN, and via is "api"; through an approval link, via is "approval-link" and by is removed, since anyone holding the link can use it; Slack\'s were already set this way. A pipeline that read by or via from an answer a client sent, or passes the whole answer on, sees these instead. Listed: each line of a .halo file that reads .by or .via.',
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const lines = readFileSync(join(project.root, file.path), "utf8").split("\n");
+        for (const [i, line] of lines.entries()) {
+          // In code or in a {{...}} in a string; a method named by or via isn't one.
+          const m = /\.(by|via)\b(?!\s*\()/.exec(line.replace(/\/\/.*$/, ""));
+          if (m) out.push({ file: file.path, line: i + 1, message: `reads .${m[1]}: an answer's ${m[1]} is now set by halo serve, not by whoever sent it` });
+        }
+      }
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {
