@@ -597,6 +597,25 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "mcp-server-lifetime",
+    since: "1.13.0",
+    title: "A stdio MCP server is stopped when idle under halo serve, restarted with a wait, and closed with its children",
+    detail:
+      "Under halo serve and halo mcp, a stdio MCP server that has had no requests for 10 minutes is stopped, and the next call starts a new one, so anything it kept in memory is gone; set idle_ms: 0 to keep it running (halo run never stops one). A server that exits by itself is started again after a wait (0.5s, doubling up to 30s); after 5 exits in 5 minutes, calls fail with MCP_CRASHING until the oldest is 5 minutes old. Each server runs in its own process group, so closing it (or Ctrl-C) also ends what it started, such as npx's node child, after kill_grace_ms (2000) between SIGTERM and SIGKILL. Listed: each MCP tool with a command and no idle_ms:.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        for (const tool of file.ast.tools) {
+          if (tool.provider !== "MCP" || tool.argList.some((a) => a.name === "idle_ms" || a.name === "url")) continue;
+          const first = tool.argList.find((a) => !a.name)?.value;
+          if (first?.kind !== "string" || /^https?:\/\//i.test(first.value.trim())) continue;
+          out.push({ file: file.path, line: tool.loc?.line, message: `${tool.name} is stopped after 10 idle minutes under halo serve; add idle_ms: 0 if it keeps state in memory you need` });
+        }
+      }
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {
