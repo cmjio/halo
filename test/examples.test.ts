@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parse, validate } from "../src/parser/index";
 import { SECTIONS, examplePath, exampleFiles } from "../examples/catalog";
 import { checkLinked } from "../src/linker/index";
+import { isTemplate } from "../src/parser/specialize";
 import { linkFile } from "../src/linker/node";
 import { installProject } from "../src/registry/install";
 import { installedProviderNames, loadPackageProviders } from "../src/registry/resolver";
@@ -73,7 +74,8 @@ describe("all examples", () => {
       const print = console.log;
       console.log = () => {};
       try {
-        for (const s of ast.pipelines) {
+        // A pipeline that takes an agent runs through the copies other pipelines make of it.
+        for (const s of ast.pipelines.filter((p) => !isTemplate(p))) {
           const args = Object.fromEntries(s.params.map((p) => [p.name, p.type === "List" ? [`sample ${p.name}`] : `sample ${p.name}`]));
           const result = await rt.run(s.name, args).catch((e: unknown) => e);
           if (result instanceof Error) {

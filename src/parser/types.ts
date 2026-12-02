@@ -80,13 +80,19 @@ export interface PolicyDeclaration {
 
 export interface SchemaField {
   name: string;
-  /** Type as written: `String`, `Number`, `Boolean`, `Array`, `Array<String>`, or another schema's name. */
+  /**
+   * Type as written: `String`, `Number`, `Boolean`, `Array`, `Array<String>`, another schema's name,
+   * `T?` (may be missing or null), `"low" | "high"` (one of these strings), or `A | B` (one of these schemas).
+   * See type-expr.ts.
+   */
   type: string;
 }
 
 export interface SchemaDeclaration {
   name: string;
   fields: SchemaField[];
+  /** For `schema Severity = "low" | "high"` (no fields): the type the name stands for. */
+  alias?: string;
   loc?: Loc;
 }
 
@@ -274,6 +280,11 @@ export interface PipelineDeclaration {
   name: string;
   params: PipelineParam[];
   returnType: string;
+  /**
+   * Policies that apply to every agent call made in this pipeline and in the pipelines it calls,
+   * on top of what each agent requires itself. They can only narrow what an agent may do.
+   */
+  requires?: string[];
   pipeline: PipelineStage[];
   directives: Directive[];
   loc?: Loc;

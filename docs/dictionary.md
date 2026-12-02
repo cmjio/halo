@@ -225,7 +225,7 @@ Annotations placed above agents or pipelines that control how they run.
 
 | Field | Value |
 |---|---|
-| **Definition** | When an output policy rejects an agent's answer, show the agent the reason and ask again, up to n times |
+| **Definition** | When an output policy rejects an agent's answer, or the last stage's answer misses the pipeline's `-> Type`, show the agent the reason and ask again, up to n times |
 | **Applies to** | An agent, or a pipeline (all its agents) |
 | **Example** | `@correct(2)` |
 

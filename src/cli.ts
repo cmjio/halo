@@ -26,6 +26,7 @@ import { parse } from "./parser/index.js";
 import { validate, type Diagnostic } from "./parser/validate.js";
 import { checkLinked, displayName, entryPipelines, type LinkedProgram } from "./linker/index.js";
 import { linkFile } from "./linker/node.js";
+import { isOptionalType } from "./parser/type-expr.js";
 import type { CallStage, ParseResult, PipelineStage, PipelineDeclaration } from "./parser/types.js";
 import { AdapterRegistry } from "./runtime/adapter.js";
 import { FileBlobStore } from "./runtime/media.js";
@@ -714,7 +715,8 @@ async function cmdRun(flags: Flags, debug: boolean, resumeRun?: string, replayRu
         body = await Bun.file(bodyPath).json().catch((e: unknown) => fail(`Body file ${bodyPath} is not valid JSON: ${e instanceof Error ? e.message : e}`));
       }
       const args = { ...(bodyPath ? argsFromBody(pipeline, body) : {}), ...inputArgs(flags) };
-      const missing = pipeline.params.filter((p) => !(p.name in args)).map((p) => p.name);
+      // A parameter written `T?` may be left out.
+      const missing = pipeline.params.filter((p) => !(p.name in args) && !isOptionalType(p.type)).map((p) => p.name);
       if (missing.length) {
         fail(`Missing argument(s) for ${pipeline.name}(${pipeline.params.map((p) => `${p.name}: ${p.type}`).join(", ")}): ${missing.join(", ")}\n  Pass them with ${missing.map((m) => `--arg ${m}=...`).join(" ")}`);
       }

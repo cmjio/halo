@@ -55,6 +55,8 @@ pipeline Extract(text: String) -> Result:
 
 When an output policy rejects an answer, the agent is asked again, up to `n` times. The new prompt includes the rejected answer (with the agent's `Redact` rules applied, or withheld if a `Block` rule matches it) and the policy's message. Each correction emits a `correction` event, and the violation stays in `context.meta.violations` marked `corrected: true`, so the audit trail shows what was fixed. The CLI shows a corrected violation as `✎ … asked to fix it` rather than as a failure. Input-side violations, such as a blocked prompt, are not corrected.
 
+`@correct` also fixes an answer that misses the pipeline's `-> Type`. When the agent's stage is the last one, its answer is checked against the declared type at the call, and a miss goes back to the agent with what was wrong (`severity should be one of "low", "medium", "high", got "urgent"`) and its previous answer. This counts against the same `n`. After `n` tries the run fails with the usual `SchemaValidationError`. A stage that isn't last isn't held to the type, since its answer isn't the pipeline's output.
+
 ## `@cascade`
 
 ```halo

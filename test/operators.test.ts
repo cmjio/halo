@@ -18,8 +18,12 @@ describe("a mistyped operator", () => {
     expect(errors("    |map C.prompt()")).toHaveLength(1);
   });
 
-  test("a bare | (a union type, say) is explained", () => {
-    expect(parse(`schema S { a: String | Number }`).errors[0]).toContain(`"|" on its own isn't an operator`);
+  test("a bare | where a stage should start is explained", () => {
+    expect(parse(HEAD + "    | C.prompt()\n").errors[0]).toContain(`"|" on its own isn't an operator`);
+  });
+
+  test("a | with no space after it in a type says to add one", () => {
+    expect(parse(`schema S { a: String |Number }`).errors[0]).toContain("put a space after the |");
   });
 
   test("|| in a condition and every real operator still lex as before", () => {

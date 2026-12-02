@@ -25,6 +25,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkLinked, type LinkedProgram } from "../linker/index.js";
+import { ALIAS_KEY } from "../linker/hosted.js";
 import { linkFile } from "../linker/node.js";
 import { parse } from "../parser/index.js";
 import { SCHEMA_TYPES } from "../parser/builtins.js";
@@ -115,17 +116,22 @@ export function interfaceOf(linked: LinkedProgram, pipeline: string, source?: st
   const program = linked.program;
   const decl = program.pipelines.find((p) => p.name === pipeline);
   if (!decl) throw new PackageError(`No pipeline ${pipeline} in ${linked.entry}`);
-  const show = (t: string) => t.replace(/[@A-Za-z_][\w@./-]*#\w+|[A-Za-z_]\w*/g, (n) => program.names?.[n] ?? n);
+  // A quoted string in a type (`"low" | "high"`) is a value, not a name.
+  const show = (t: string) => t.replace(/"(?:[^"\\]|\\.)*"|[@A-Za-z_][\w@./-]*#\w+|[A-Za-z_]\w*/g, (n) => (n.startsWith('"') ? n : (program.names?.[n] ?? n)));
   const schemas = new Map(program.schemas.map((s) => [s.name, s]));
   const out: Record<string, Record<string, string>> = {};
   const collect = (type: string) => {
-    for (const m of type.matchAll(/[@A-Za-z_][\w@./-]*#\w+|[A-Za-z_]\w*/g)) {
+    for (const m of type.replace(/"(?:[^"\\]|\\.)*"/g, "").matchAll(/[@A-Za-z_][\w@./-]*#\w+|[A-Za-z_]\w*/g)) {
       const name = m[0];
       if (BUILTIN_TYPES.has(name)) continue;
       const schema = schemas.get(name);
       const shown = show(name);
       if (!schema || out[shown]) continue;
       out[shown] = {};
+      if (schema.alias !== undefined) {
+        out[shown][ALIAS_KEY] = show(schema.alias);
+        collect(schema.alias);
+      }
       for (const f of schema.fields) out[shown][f.name] = show(f.type);
       for (const f of schema.fields) collect(f.type);
     }

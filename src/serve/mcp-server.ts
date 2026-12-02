@@ -19,6 +19,7 @@ import { MCP_PROTOCOL_VERSION, MCP_SUPPORTED_VERSIONS, type McpToolInfo } from "
 import type { JsonSchema } from "../runtime/tools.js";
 import type { ParseResult } from "../parser/types.js";
 import { plan, type PlanOptions } from "../plan.js";
+import { isOptionalType, parseTypeExpr, type TypeExpr, type TypeTerm } from "../parser/type-expr.js";
 
 export type McpToolAnnotations = NonNullable<McpToolInfo["annotations"]>;
 
@@ -108,23 +109,30 @@ const PRIMITIVES: Record<string, JsonSchema> = {
 
 /**
  * JSON Schema for a Halo type: String, Number, Integer, Boolean, Array/List (of T),
- * Object/Map, JSON/Any. A trailing ? (optional) is ignored here; named schemas and
- * other unknown names are objects.
+ * Object/Map, JSON/Any; a set of strings (`"low" | "high"`) is an `enum`, and any other
+ * union is `anyOf`. A trailing ? (optional) isn't part of the schema (it only leaves the
+ * property out of `required`); named schemas and other unknown names are objects.
  */
 export function haloTypeToJsonSchema(type: string): JsonSchema {
   const t = type.trim().replace(/\?$/, "").trim();
-  const generic = t.match(/^(\w+)\s*<\s*([\s\S]+)>$/);
-  if (generic) {
-    const outer = generic[1]!.toLowerCase();
-    if (outer === "array" || outer === "list") return { type: "array", items: haloTypeToJsonSchema(generic[2]!) };
-    if (outer === "map" || outer === "object") {
-      // Map<K, V>: the value type is the last argument.
-      const parts = generic[2]!.split(",");
-      return { type: "object", additionalProperties: haloTypeToJsonSchema(parts[parts.length - 1]!) };
-    }
-  }
   if (/\[\]$/.test(t)) return { type: "array", items: haloTypeToJsonSchema(t.slice(0, -2)) };
-  const lower = t.toLowerCase();
+  return exprSchema(parseTypeExpr(t));
+}
+
+function exprSchema(expr: TypeExpr): JsonSchema {
+  if (expr.terms.length === 1) return termSchema(expr.terms[0]!);
+  if (expr.terms.every((t) => t.kind === "literal")) return { type: "string", enum: expr.terms.map((t) => (t as { value: string }).value) };
+  return { anyOf: expr.terms.map(termSchema) };
+}
+
+function termSchema(term: TypeTerm): JsonSchema {
+  if (term.kind === "literal") return { type: "string", enum: [term.value] };
+  const lower = term.name.toLowerCase();
+  const arg = term.args[0];
+  if ((lower === "array" || lower === "list") && arg) return { type: "array", items: exprSchema(arg) };
+  // Map<K, V>: the value type is the last argument.
+  if ((lower === "map" || lower === "object") && term.args.length) return { type: "object", additionalProperties: exprSchema(term.args[term.args.length - 1]!) };
+  if (lower === "result" && arg) return exprSchema(arg);
   if (lower === "array" || lower === "list") return { type: "array" };
   return { ...(PRIMITIVES[lower] ?? { type: "object" }) };
 }
@@ -134,7 +142,7 @@ function inputSchema(params: Array<{ name: string; type: string }>): JsonSchema 
   const required: string[] = [];
   for (const p of params) {
     properties[p.name] = haloTypeToJsonSchema(p.type);
-    if (!p.type.trim().endsWith("?")) required.push(p.name);
+    if (!isOptionalType(p.type)) required.push(p.name);
   }
   return { type: "object", properties, ...(required.length ? { required } : {}) };
 }

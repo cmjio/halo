@@ -382,7 +382,12 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
     return named;
   };
 
-  const callStep = (stage: CallStage, at: string, times: string | undefined, depth: number, seen: Set<string>) => {
+  /** The lowest MaxSpend each agent step runs under, counting the policies of the pipelines it is called from. */
+  const stepLimits = new Map<PlanStep, number>();
+  /** MaxSpend rules that only a pipeline's `requires` adds to an agent. */
+  const fencedLimits: Array<{ agent: string; policy: string; limit: number }> = [];
+
+  const callStep = (stage: CallStage, at: string, times: string | undefined, depth: number, seen: Set<string>, fence: string[]) => {
     const target = `${stage.callee}${stage.method ? "." + stage.method : ""}`;
     if (stage.callee === "System") {
       steps.push({ at, label: target, kind: "control", times, effects: [], notes: [] });
@@ -392,12 +397,15 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
       steps.push({ at, label: target, kind: "control", times, effects: [], notes: ["changes the thread's state, saved when the run ends"] });
       return;
     }
-    const agent = agents.get(stage.callee);
+    const own = agents.get(stage.callee);
+    // A pipeline's `requires` apply to every agent call in it, and in the pipelines it calls.
+    const added = own ? fence.filter((n) => !own.requires?.includes(n)) : [];
+    const agent = own && added.length ? { ...own, requires: [...(own.requires ?? []), ...added] } : own;
     const tool = tools.get(stage.callee);
     if (!stage.method || (stage.implicit && !agent && pipelines.has(stage.callee))) {
       const callee = pipelines.get(stage.callee);
       steps.push({ at, label: `${stage.callee}(...)`, kind: "pipeline", times, effects: [], notes: callee ? [] : ["not a defined pipeline"] });
-      if (callee && !seen.has(callee.name)) walk(callee, `${at}.`, times, depth + 1, new Set([...seen, callee.name]));
+      if (callee && !seen.has(callee.name)) walk(callee, `${at}.`, times, depth + 1, new Set([...seen, callee.name]), fence);
       return;
     }
     if (tool) {
@@ -473,6 +481,10 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         }
       }
       if (toolset.length) step.notes.push(`chooses its own calls, up to ${maxSteps} steps`);
+      if (added.length) step.notes.push(`also under ${added.join(", ")} (from the pipeline's requires)`);
+      const limits = rulesOf(agent).filter((r) => r.name === "MaxSpend").map((r) => Number(r.args[0]));
+      stepLimits.set(step, limits.length ? Math.min(...limits) : Number.POSITIVE_INFINITY);
+      for (const r of rulesOf(agent)) if (r.name === "MaxSpend" && added.includes(r.policy)) fencedLimits.push({ agent: agent.name, policy: r.policy, limit: Number(r.args[0]) });
       step.maxCost = callCost(agent, stage, toolset.length ? maxSteps + 1 : 1);
       if (step.maxCost === undefined) step.notes.push(`no price for ${agent.modelId}${rulesOf(agent).some((r) => r.name === "MaxSpend") ? ": MaxSpend will refuse its calls (add it to \"prices\" in halo.json)" : ` (add it to "prices" in halo.json)`}`);
       steps.push(step);
@@ -520,15 +532,16 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
   };
 
   /** A call step, with its `within` scope on the step it made. */
-  const scopedCallStep = (stage: CallStage, at: string, times: string | undefined, depth: number, seen: Set<string>) => {
+  const scopedCallStep = (stage: CallStage, at: string, times: string | undefined, depth: number, seen: Set<string>, fence: string[]) => {
     const first = steps.length;
-    callStep(stage, at, times, depth, seen);
+    callStep(stage, at, times, depth, seen, fence);
     const scope = scopeLines(stage);
     if (scope && steps[first]) steps[first]!.scope = scope;
   };
 
-  const walk = (p: PipelineDeclaration, prefix: string, times: string | undefined, depth: number, seen: Set<string>) => {
+  const walk = (p: PipelineDeclaration, prefix: string, times: string | undefined, depth: number, seen: Set<string>, outer: string[]) => {
     if (depth > 8) return;
+    const fence = [...outer, ...(p.requires ?? []).filter((n) => !outer.includes(n))];
     // A loop sends the run back to its agent's stage: everything from there to the loop can run `max` times.
     const repeats = new Map<number, string>();
     p.pipeline.forEach((stage, i) => {
@@ -544,14 +557,14 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         case "expression":
           return;
         case "call":
-          return scopedCallStep(stage, at, t, depth, seen);
+          return scopedCallStep(stage, at, t, depth, seen, fence);
         case "fanout":
-          return stage.stages.forEach((s, k) => callStep(s, `${at}.${k + 1}`, t, depth, seen));
+          return stage.stages.forEach((s, k) => callStep(s, `${at}.${k + 1}`, t, depth, seen, fence));
         case "branch":
-          return stage.arms.forEach((arm, k) => callStep(arm.call, `${at}.${k + 1}`, [t, arm.condition ? `if ${arm.condition}` : "else"].filter(Boolean).join(" "), depth, seen));
+          return stage.arms.forEach((arm, k) => callStep(arm.call, `${at}.${k + 1}`, [t, arm.condition ? `if ${arm.condition}` : "else"].filter(Boolean).join(" "), depth, seen, fence));
         case "each":
           unbounded = true;
-          return scopedCallStep(stage.call, at, [t, `× each ${stage.item}`].filter(Boolean).join(" "), depth, seen);
+          return scopedCallStep(stage.call, at, [t, `× each ${stage.item}`].filter(Boolean).join(" "), depth, seen, fence);
         case "interrupt":
           return void steps.push({ at, label: stageLabel(stage), kind: "human", times: t, effects: [], notes: ["waits for a person"] });
         case "listen":
@@ -564,7 +577,7 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
 
   const root = pipelines.get(pipelineName);
   if (!root) throw new Error(`No pipeline "${pipelineName}"`);
-  walk(root, "", undefined, 0, new Set([root.name]));
+  walk(root, "", undefined, 0, new Set([root.name]), []);
 
   const multiplier = (times?: string) => (times?.match(/×(\d+)/g) ?? []).reduce((n, m) => n * Number(m.slice(1)), 1);
   const costs = steps.filter((s) => s.maxCost !== undefined);
@@ -572,10 +585,10 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
   const unpriced = [...new Set(steps.filter((s) => (s.kind === "model" || s.kind === "agent-tools") && s.maxCost === undefined).map((s) => s.model!))];
   const maxCost = unbounded || unpriced.length ? undefined : costs.reduce((sum, s) => sum + s.maxCost! * multiplier(s.times), 0);
   const spendLimits = [...agents.values()].flatMap((a) => rulesOf(a).filter((r) => r.name === "MaxSpend").map((r) => ({ agent: a.name, policy: r.policy, limit: Number(r.args[0]) })));
-  // MaxSpend counts the whole run's spend, so the highest limit among the calling agents bounds it.
-  const callers = new Set(steps.filter((s) => s.agent).map((s) => s.agent!));
-  const limitOf = (name: string) => Math.min(...spendLimits.filter((l) => l.agent === name).map((l) => l.limit));
-  const cappedAt = callers.size && [...callers].every((a) => Number.isFinite(limitOf(a))) ? Math.max(...[...callers].map(limitOf)) : undefined;
+  for (const l of fencedLimits) if (!spendLimits.some((x) => x.agent === l.agent && x.policy === l.policy)) spendLimits.push(l);
+  // MaxSpend counts the whole run's spend, so the highest limit among the agent calls bounds it (each under the policies it runs with).
+  const agentSteps = steps.filter((s) => s.agent);
+  const cappedAt = agentSteps.length && agentSteps.every((s) => Number.isFinite(stepLimits.get(s))) ? Math.max(...agentSteps.map((s) => stepLimits.get(s)!)) : undefined;
   // A linked program's imported pipelines, agents and tools have internal names: show the names people know.
   const show = (s: string) => displayText(ast.names, s);
   return {

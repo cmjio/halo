@@ -8,7 +8,7 @@ Halo is a **declarative**, pipeline-oriented language for expressing AI workflow
 
 ### Types and state
 
-Halo is dynamically typed and statically validated (`halo validate`). Parameter and return types are written as `String`, `Number`, `Integer`, `Boolean`, `Array` / `List` (optionally `Array<T>`), `Object` / `JSON` / `Map`, `Any`, `Result` (unchecked, like `Any`), `Result<T>` (checked as `T`), or a declared `schema`. The validator checks type names, fields read from schema-typed parameters, and values passed to pipelines whose types it can see (literals and parameters). At runtime, a pipeline's output is checked against its return type.
+Halo is dynamically typed and statically validated (`halo validate`). Parameter and return types are written as `String`, `Number`, `Integer`, `Boolean`, `Array` / `List` (optionally `Array<T>`), `Object` / `JSON` / `Map`, `Any`, `Result` (unchecked, like `Any`), `Result<T>` (checked as `T`), or a declared `schema`. A type can end in `?` (the value may be missing or null), be a quoted string or a `|` list of them (`"low" | "high"`), or a `|` list of schemas (`Approved | Rejected`). A parameter of type `Agent` takes an agent's name. The validator checks type names, fields read from schema-typed parameters, and values passed to pipelines whose types it can see (literals and parameters). At runtime, a pipeline's output is checked against its return type.
 
 #### The Global State (`context`)
 
@@ -64,6 +64,14 @@ schema Profile {
 
 A pipeline declared `-> Profile` must return matching JSON. A model's text answer is parsed first, and a mismatch fails the run with a `SchemaValidationError` (e.g. `missing field "age"`).
 
+```halo
+schema Finding { id: String, file: String?, severity: Severity }
+schema Severity = "low" | "medium" | "high"
+schema Verdict = Approved | Rejected
+```
+
+`T?` may be missing or null. `schema Name = type` names a set of strings or a union. A union of schemas needs a field in each that holds a different fixed string (`kind: "approved"`), which picks the member. See [Types & Schemas](/reference/types).
+
 ### `agent`: the brains
 
 A model binding with optional modifiers.
@@ -86,13 +94,17 @@ agent DataAnalyst [gemini-2.5-pro, temp: 0.1]
 ### `pipeline`: the flow
 
 ```
-pipeline Name(arg: Type, other: Type) -> ReturnType:
+pipeline Name(arg: Type, other: Type) -> ReturnType requires Policy:
   arg
     |> Agent.method(...) as result
     |> ...
 ```
 
 A pipeline starts with an expression (usually an argument) and continues with stages.
+
+`requires` adds policies to every agent call in the pipeline and in the pipelines it calls. They only narrow what an agent may do. A pipeline with `requires` that another pipeline calls must have a return type the runtime checks, because that value is all that leaves it.
+
+A parameter of type `Agent` takes the name of an agent: `pipeline Review(text: String, who: Agent)` is called `Review(text, who: Skeptic)`, and `who.review(...)` in its steps is `Skeptic.review(...)`. Halo makes a copy of the pipeline for each agent it is called with (`Review[who=Skeptic]`), so a pipeline that takes an agent is a template that can't be run itself. A parameter written `Type?` may be left out.
 
 ## Files and Packages: `use`
 
@@ -171,7 +183,7 @@ A call is `Agent.method(...)`, `Tool.method(...)`, `System.Method(...)`, `Thread
 | `@thread(input)`, `@thread(input, Name)` | Keep state between runs, one thread per value of `input`: read it as `context.thread`, change it with `Thread.set`, `Thread.append` and `Thread.clear`, saved when the run ends ([Thread State](/guide/thread-state)) | `@thread(user_id)` |
 | `@shadow(Primary)` | On an agent: run it alongside every call to `Primary` and record its output, which is never used. `@shadow(openai/gpt-4o)` runs the same prompt on that model instead | `@shadow(Baseline)` |
 | `@cascade(model, ...)` | On an agent: when a call fails (after `@retry`), an output policy rejects the answer (after `@correct`), or the answer misses the pipeline's schema, ask the next model in the list. Budget violations never move up | `@cascade(anthropic/claude-opus-4-5)` |
-| `@correct(n)` | On an agent or pipeline: when an output policy rejects an answer, tell the agent what was wrong and ask again, up to n times | `@correct(2)` |
+| `@correct(n)` | On an agent or pipeline: when an output policy rejects an answer, or the last stage's answer misses the pipeline's `-> Type`, tell the agent what was wrong and ask again, up to n times | `@correct(2)` |
 | `@private` | On a pipeline: only the other pipelines in its file can call it. It isn't served (API, MCP, Studio, triggers), run with `halo run`, or importable with `use`; `halo test` can still run it | `@private` |
 | `@expect("cond", ...)` | On a pipeline: conditions its output must meet, in gate syntax over `output` and the inputs. `halo run`/`halo test` report them (`test` fails on a broken one); `halo compare` and `halo evolve` hold every variant to the original's, with no judge | `@expect("output.labels.length <= 3")` |
 

@@ -23,6 +23,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { checkLinked, entryPipelines, isPrivate } from "../linker/index.js";
 import { linkFile } from "../linker/node.js";
 import type { ParseResult, PipelineDeclaration } from "../parser/types.js";
+import { isOptionalType } from "../parser/type-expr.js";
 import { AdapterRegistry } from "../runtime/adapter.js";
 import { FileRunStore, HaloRuntime, SignalError, type RunResult, type RunSnapshot, type RuntimeConfig, type RuntimeEvent } from "../runtime/runtime.js";
 import { readSnapshot } from "../runtime/snapshots.js";
@@ -787,7 +788,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   const startOnce = (pipeline: string, args: Record<string, unknown>, source: string, how: StartOptions = {}): { runId: string; duplicate: boolean } => {
     const e = entry(pipeline);
     if (!args || typeof args !== "object" || Array.isArray(args)) throw new ServeError(`${pipeline} needs its arguments as a JSON object`);
-    const missing = e.decl.params.filter((p) => !Object.hasOwn(args, p.name)).map((p) => p.name);
+    const missing = e.decl.params.filter((p) => !Object.hasOwn(args, p.name) && !isOptionalType(p.type)).map((p) => p.name);
     if (missing.length) throw new ServeError(`${pipeline} needs ${missing.join(", ")}`);
     const dryRun = how.dryRun || options.dryRun || undefined;
     const key = how.idempotencyKey?.trim() || undefined;
