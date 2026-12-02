@@ -60,7 +60,7 @@ Everything in this section was checked against the code on `v1.13.0-next.1`.
 
 ### 1. Observed behaviour: the data model
 
-Tighten works on two proposed record types. Both are produced from existing runtime state; nothing new is computed at run time.
+Tighten works on two proposed record types. Both are assembled from state the runtime already holds when it decides a call or ends a run; recording them adds no new checks.
 
 ```ts
 // proposed
@@ -230,7 +230,7 @@ authorityDiff(a, b): { grew: string[]; shrank: string[] }   // proposed
 
 `@expect` is not used. It checks a run's *output* (`src/expect.ts`), while authority is a property of the file, so the lock is the right place.
 
-**Reporting growth.** A spike froze a tightened fix-issue and made five later edits:
+**Reporting growth.** A spike froze a tightened fix-issue (its policies named `DevLearned` and `DevScope`) and made five later edits:
 
 | Later edit | `checkFence` today |
 |---|---|
