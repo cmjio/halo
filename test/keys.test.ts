@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "../src/parser/index";
 import { validate } from "../src/parser/validate";
-import { plan } from "../src/plan";
+import { formatPlan, plan } from "../src/plan";
 import { BUILTIN_PROVIDER_INFO } from "../src/runtime/provider-info";
 import { HaloRuntime } from "../src/runtime/runtime";
 import { decodeSignature, generateKeyText, keyDecl, keyDeclProblems, loadKey, publicKeyOf, readKey, signBytes, verifyBytes, type KeyAlg } from "../src/runtime/keys";
@@ -207,8 +207,7 @@ agent A [openai/gpt-4o] equips Deploy
 pipeline P(x: String) -> Result:
   x |> A.go(tools: [Deploy])`);
     const p = plan(ast, "P", { providerInfo: (x) => BUILTIN_PROVIDER_INFO[x] });
-    const methods = JSON.stringify(p);
-    expect(methods).toContain("Deploy.sign");
+    expect(formatPlan(p)).toContain("Acts on the world without asking: Deploy.sign");
     expect(BUILTIN_PROVIDER_INFO.Key!.methods).toEqual([expect.objectContaining({ name: "sign", effect: "external" }), expect.objectContaining({ name: "verify", effect: "read" }), expect.objectContaining({ name: "public_key", effect: "read" })]);
   });
 
