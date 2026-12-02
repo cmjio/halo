@@ -160,7 +160,7 @@ A watch reads a source on a timer and starts its pipeline only when what it read
 
 What was read is parsed as JSON when it is JSON, and kept as text otherwise. When it changes, the pipeline gets `{ ...args, source, before, after, changes }`, matched to its parameters like a webhook body (a pipeline with one parameter that isn't in it gets the whole object). `changes` lists, for JSON, each path that changed (`{ path: "items.0.price", before, after }`), and for text, each line added or removed (`{ added }`, `{ removed }`), at most 200.
 
-The last reading of each watch is kept in `.halo/watches.json`, so a restart doesn't count everything as new, and a change made while the server was down starts the pipeline at the first check. A failed check is logged and changes nothing. A check doesn't start while the previous one for the same watch is still running.
+The last reading of each watch is kept in `.halo/watches.json`, so a restart doesn't count everything as new, and a change made while the server was down starts the pipeline at the first check. A failed check is logged and changes nothing. A watched `url` that redirects is followed (up to 5 times), but its `headers` go only to the origin written in `halo.json`: after a redirect to another origin the request is sent without them. A check doesn't start while the previous one for the same watch is still running.
 
 A `command` runs with the server's full environment and permissions. It comes from your own `halo.json`, so treat that file like code.
 
@@ -358,6 +358,8 @@ From Bun code that uses [Halo as a library](../sdk.md), `verifySignature(secret,
 **Deliveries repeat.** Answer with a 2xx within 15 seconds. On a 5xx, 408, 429 or no answer, Halo tries again after 2 seconds, 10 seconds and a minute, then logs that it gave up; any other 4xx is not retried. Every try of one event has the same `id` (also in `Halo-Delivery`), so ignore an `id` you have already handled. A callback is not kept across a restart: the run's state is, so `GET /api/runs/<id>` remains the source of truth.
 
 `notify.webhook` needs `notify.secret`: the server refuses to start without it, because an unsigned callback could be sent by anyone who knows the URL.
+
+**Halo never follows a redirect** from `notify.webhook`, `notify.slack`, or a [`Handoff`](../../stdlib/tools.md#handoff) URL. A `307` or `308` would send the body and its `Halo-Signature` on to the address it names, and any redirect could carry a Slack announcement (it holds an approval link) somewhere else. A `3xx` answer is a failed delivery, logged with where it pointed (`answered 301, a redirect to app.example.com; Halo doesn't follow redirects…`), and not retried, since sending it again gets the same answer. Give the address the app really answers at: `https://` rather than `http://`, and the path with or without its trailing slash as the app wants it.
 
 ### Dry runs
 

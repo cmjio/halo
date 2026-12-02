@@ -18,6 +18,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { HaloError, HttpError } from "./errors.js";
 import { email } from "./mail/provider.js";
+import { redirectProblem } from "./redirect.js";
 import { SIGNATURE_HEADER, signBody } from "./signing.js";
 import type { ToolCall, ToolProvider, ToolServices } from "./tools.js";
 import { authFetch } from "./oauth.js";
@@ -312,7 +313,10 @@ export const handoff: ToolProvider = async (call, { fetch }) => {
     headers: { "Content-Type": "application/json", "Halo-Event": "handoff", "Halo-Delivery": id, "Idempotency-Key": id, [SIGNATURE_HEADER]: signBody(secret, body) },
     body,
     signal: call.signal,
+    redirect: "manual",
   });
+  const moved = redirectProblem(res, url);
+  if (moved) throw new HaloError(`${call.tool.name} handoff (${kind}) failed: ${moved}`, { code: "TOOL_FAILED" });
   const out = await json(res, `${call.tool.name} handoff (${kind})`);
   return out === "" || (typeof out === "object" && out !== null && !Object.keys(out).length) ? { delivered: true, id, kind } : out;
 };

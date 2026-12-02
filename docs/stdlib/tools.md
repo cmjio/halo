@@ -295,6 +295,7 @@ Halo POSTs this to the URL, and the pipeline goes on with what your app answers 
 - `kind:` says what the item is. A method name works too: `App.winner_note(to: ...)`.
 - `id` is the call's [idempotency key](#idempotency-keys), also sent as `Idempotency-Key`. Store it and ignore an `id` you have already acted on: the same step running again sends the same one.
 - The request is signed with `secret:`, the same way as a [run callback](../guide/production/serving.md#run-callbacks), so one check covers both.
+- Halo doesn't follow a redirect from the URL (it would send the body and signature on to another address): a `3xx` answer fails the step. Give the address your app answers at.
 - An answer of 4xx or 5xx fails the step (408, 429 and 5xx are retryable under `@retry`).
 - Its effect is `external`, so `ApproveEffects("external")` asks a person first.
 
