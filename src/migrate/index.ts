@@ -817,6 +817,62 @@ export const MIGRATIONS: Migration[] = [
       return out;
     },
   },
+  {
+    id: "approval-whole-call",
+    since: "1.13.0",
+    title: "An approval question shows the whole call, and refuses one too long to review",
+    detail:
+      "The question for a tool call that needs approval (ApproveTools, ApproveEffects) used to cut the arguments at 2000 characters, so what was past that was approved unread. Now every character of the arguments is shown; a call with more than 20,000 characters of arguments is refused (the tool doesn't run, and the model is told \"arguments too long to review\") instead of asked about, so an agent that sends that much (a whole file as content:) now has the call refused: have it write in parts, or move that tool out of the approval policy and into one that doesn't ask. A bidi or zero-width character in the arguments is shown as a mark like ⟨U+202E⟩. Listed: each agent whose policies ask for approval.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const policies = new Map(file.ast.policies.map((p) => [p.name, p]));
+        for (const agent of file.ast.agents) {
+          const asks = (agent.requires ?? []).some((p) => (policies.get(p)?.rules ?? []).some((r) => r.name === "ApproveTools" || r.name === "ApproveEffects"));
+          if (asks) out.push({ file: file.path, line: agent.loc?.line, message: `${agent.name} asks for approval of tool calls: a call with over 20,000 characters of arguments is now refused, not asked about` });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    id: "no-redirects-from-configured-urls",
+    since: "1.13.0",
+    title: "halo serve doesn't follow a redirect from notify.webhook, notify.slack or a Handoff URL, and a watch keeps its headers to its own origin",
+    detail:
+      "A redirect from notify.webhook, notify.slack or a Handoff tool's URL used to be followed, which sent the body, and the Halo-Signature that proves it came from Halo (a 307 or 308), or a Slack announcement with its approval link, to wherever the redirect named. Now a 3xx answer is a failed delivery, logged with where it pointed, and a callback that got one isn't retried. Use the address your app really answers at (https:// rather than http://, the path with or without its trailing slash). A watch with a url still follows redirects (up to 5), but its headers are sent only to the origin written in halo.json, so a watched address that moves to another host is read without them. Listed: each URL halo.json or a Handoff tool configures, and each watch with headers.",
+    find(project) {
+      const out: Finding[] = [];
+      const notify = (project.config.notify ?? {}) as { webhook?: unknown; slack?: unknown };
+      for (const key of ["webhook", "slack"] as const) {
+        if (typeof notify[key] === "string") out.push({ file: "halo.json", message: `notify.${key} (${notify[key]}) must answer directly: a redirect from it is now a failed delivery` });
+      }
+      const watches = Array.isArray(project.config.watches) ? (project.config.watches as Array<{ pipeline?: unknown; url?: unknown; headers?: unknown }>) : [];
+      for (const w of watches) {
+        if (typeof w?.url === "string" && w.headers && typeof w.headers === "object" && Object.keys(w.headers).length) out.push({ file: "halo.json", message: `watch for ${String(w.pipeline)}: its headers are no longer sent to another origin if ${w.url} redirects there` });
+      }
+      for (const file of project.files) {
+        for (const tool of file.ast.tools) {
+          if (tool.provider === "Handoff") out.push({ file: file.path, line: tool.loc?.line, message: `${tool.name} must answer directly: a redirect from its URL now fails the step instead of being followed` });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    id: "serve-pages-hardened",
+    since: "1.13.0",
+    title: "Approval, Connect and Studio pages can't be framed, and a file's address is a link only if it is http(s)",
+    detail:
+      "The pages halo serve renders (an approval link, a Connect link) are sent with a Content-Security-Policy that loads only their own pictures, sound and video, X-Frame-Options: DENY, no Referer and nosniff; Studio's page at / gets no-framing, no-referrer and nosniff (no script policy). A page of yours that shows one of them in an iframe stops working: link to it instead. The approval page shows a file's address as a link only when it is an http or https address or one of Halo's own file paths (anything else is shown as text), marks text an agent wrote inside the question as \"written by the agent\", and shows bidi and zero-width characters in names as marks like ⟨U+202E⟩ (also in Slack announcements). Listed: halo.json settings that send people these links (publicUrl, notify).",
+    find(project) {
+      const out: Finding[] = [];
+      const notify = (project.config.notify ?? {}) as Record<string, unknown>;
+      if (typeof project.config.publicUrl === "string") out.push({ file: "halo.json", message: "publicUrl: approval and Connect links point here; a page that shows them in an iframe stops working" });
+      for (const key of ["slack", "webhook"] as const) if (typeof notify[key] === "string") out.push({ file: "halo.json", message: `notify.${key}: it sends approval links, which now open a page that can't be framed` });
+      return out;
+    },
+  },
 ];
 
 export interface MigrationResult {

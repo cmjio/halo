@@ -379,4 +379,39 @@ pipeline D(x: String) -> Result:
     // A Halo that hasn't made the change yet doesn't report it.
     expect((await migrateProject(dir, { from: "1.0.0", haloVersion: "1.12.0" })).results.map((x) => x.id)).not.toContain("vectorstore-upsert-key");
   });
+  test("1.13.0: approvals, redirects and hardened pages are listed for what they touch", async () => {
+    const dir = project({
+      "app.halo": `policy Careful : ApproveTools("Files.write")
+policy Plain : AllowTools("Files.read")
+tool Files : Workspace(".", write: true)
+tool App : Handoff(Env.APP_URL, secret: Env.APP_SECRET)
+agent Clerk [openai/gpt-4o] equips Files requires Careful
+agent Reader [openai/gpt-4o] equips Files requires Plain
+pipeline P(x: String) -> Result:
+  x |> Clerk.work(tools: [Files])
+`,
+      "halo.json": JSON.stringify({
+        halo: "^1.12.0",
+        publicUrl: "https://halo.example.com",
+        notify: { webhook: "http://app.example.com/halo", secret: "Env.S", slack: "Env.SLACK_URL" },
+        watches: [
+          { pipeline: "P", url: "https://api.example.com/x", headers: { Authorization: "Env.T" } },
+          { pipeline: "P", url: "https://api.example.com/y" },
+        ],
+      }),
+    });
+    const report = await migrateProject(dir, { haloVersion: "1.13.0" });
+    const by = Object.fromEntries(report.results.map((r) => [r.id, r]));
+    expect(by["approval-whole-call"]!.findings).toEqual([{ file: "app.halo", line: 5, message: expect.stringContaining("Clerk asks for approval") }]);
+    expect(by["no-redirects-from-configured-urls"]!.findings.map((f) => f.message)).toEqual([
+      expect.stringContaining("notify.webhook (http://app.example.com/halo)"),
+      expect.stringContaining("notify.slack"),
+      expect.stringContaining("watch for P"),
+      expect.stringContaining("App must answer directly"),
+    ]);
+    expect(by["serve-pages-hardened"]!.findings.map((f) => f.message)).toEqual([expect.stringContaining("publicUrl"), expect.stringContaining("notify.slack"), expect.stringContaining("notify.webhook")]);
+    for (const id of ["approval-whole-call", "no-redirects-from-configured-urls", "serve-pages-hardened"]) expect(by[id]!.automatic).toBe(false);
+    // A Halo that hasn't made the changes yet doesn't report them.
+    expect((await migrateProject(dir, { from: "1.0.0", haloVersion: "1.12.0" })).results.map((x) => x.id)).not.toContain("serve-pages-hardened");
+  });
 });
