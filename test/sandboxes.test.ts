@@ -517,8 +517,30 @@ describe("Red team: what a hostile sandbox can't get out", () => {
     // halo migrate lists the links a project's sandboxes now leave behind.
     writeFileSync(join(root, "box.halo"), `tool Box : Remote("docker", from: "repo", files: ["src"])\ntool Plain : Remote("docker")\n`);
     const found = MIGRATIONS.find((m) => m.id === "remote-from-symlinks")!.find(loadProject(root));
-    expect(found.map((f) => [f.file, f.line, f.message.replace(/,.*/, "")])).toEqual(["src/away", "src/beside", "src/dangling", "src/gitconfig", "src/guide", "src/ignored", "src/settings"].map((l) => ["box.halo", 1, `Box: from: "repo" now leaves out ${l}`]));
+    expect(found.map((f) => [f.file, f.line, f.message.replace(/,.*/, "")])).toEqual([
+      ...["src/away", "src/beside", "src/dangling", "src/gitconfig", "src/guide", "src/ignored", "src/settings"].map((l) => ["box.halo", 1, `Box: from: "repo" now leaves out ${l}`]),
+      ["box.halo", 1, "Box: apply now lists a change to src/same"],
+    ]);
     rmSync(away, { recursive: true, force: true });
+  });
+
+  test("apply doesn't write through a symlink in the project", async () => {
+    const root = join(tmp, "rt-links-back");
+    const repo = join(root, "repo");
+    mkdirSync(join(repo, "src"), { recursive: true });
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(repo, ".npmrc"), "//r/:_authToken=canary-npm\n");
+    writeFileSync(join(repo, "docs/guide.md"), "guide\n");
+    writeFileSync(join(repo, "src/app.ts"), "app\n");
+    symlinkSync("../.npmrc", join(repo, "src/settings"));
+    symlinkSync("../docs/guide.md", join(repo, "src/guide"));
+    symlinkSync("app.ts", join(repo, "src/same"));
+    const call = (method: string, named: Record<string, unknown> = {}) => remote(makeCall(method, named, { 0: "docker", docker, root, from: "repo", files: ["src"] }, "lb1"), services()) as Promise<any>;
+    await call("run", { command: "rm -f src/same; echo attacker > src/settings; echo attacker > src/guide; echo app2 > src/app.ts" });
+    expect(await call("apply")).toEqual({ to: "repo", written: ["repo/src/app.ts"], deleted: [], outside: ["src/guide", "src/same", "src/settings"] });
+    expect(readFileSync(join(repo, ".npmrc"), "utf8")).toBe("//r/:_authToken=canary-npm\n");
+    expect(readFileSync(join(repo, "docs/guide.md"), "utf8")).toBe("guide\n");
+    expect(readFileSync(join(repo, "src/app.ts"), "utf8")).toBe("app2\n");
   });
 
   test("secrets: and hosts: refuse values that aren't names", async () => {
