@@ -1409,20 +1409,29 @@ export class HaloRuntime {
    * With `pauseId`, only that particular pause can be answered.
    */
   async resumePaused(runId: string, event: string, payload: unknown, options: { pauseId?: string } = {}): Promise<{ pipeline: string; result: Promise<RunResult> }> {
+    const problem = (snap: RunSnapshot | undefined, pauseId: string | undefined): SignalError | undefined =>
+      !snap || snap.waitingFor === undefined
+        ? new SignalError(`No paused run "${runId}"`, "RUN_NOT_FOUND")
+        : snap.waitingFor !== event
+          ? new SignalError(`Run ${runId} is waiting for "${snap.waitingFor}", not "${event}"`, "SIGNAL_MISMATCH")
+          : pauseId !== undefined && pauseId !== snap.meta.paused?.id
+            ? new SignalError(`Run ${runId} is no longer waiting for that response`, "RUN_NOT_FOUND")
+            : undefined;
+    // Check the answer against the stored pause before claiming it: a wrong answer that took the
+    // pause, even for a moment, would make a right one sent at the same time find nothing to answer.
+    const seen = await this.runStore.load(runId);
+    const wrong = problem(seen, options.pauseId);
+    if (wrong) throw wrong;
     if (this.resuming.has(runId)) throw new SignalError(`No paused run "${runId}"`, "RUN_NOT_FOUND");
     this.resuming.add(runId);
     try {
       const snap = this.runStore.take ? await this.runStore.take(runId) : await this.runStore.load(runId);
       if (!snap || snap.waitingFor === undefined) throw new SignalError(`No paused run "${runId}"`, "RUN_NOT_FOUND");
-      const problem =
-        snap.waitingFor !== event
-          ? new SignalError(`Run ${runId} is waiting for "${snap.waitingFor}", not "${event}"`, "SIGNAL_MISMATCH")
-          : options.pauseId !== undefined && options.pauseId !== snap.meta.paused?.id
-            ? new SignalError(`Run ${runId} is no longer waiting for that response`, "RUN_NOT_FOUND")
-            : undefined;
-      if (problem) {
+      // What was claimed is the pause just checked, unless another answer continued the run and it paused again in between.
+      const changed = problem(snap, options.pauseId ?? seen!.meta.paused?.id);
+      if (changed) {
         if (this.runStore.take) await this.runStore.save(runId, snap); // put it back untouched
-        throw problem;
+        throw changed;
       }
       if (!this.runStore.take) await this.runStore.delete(runId);
       const ctx = this.restore(snap);

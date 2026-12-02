@@ -47,7 +47,7 @@ const done = await runtime.signal(runId, "yield", { approved: true });
 // For ~> listen(Slack.Reaction): runtime.signal(runId, "Slack.Reaction", payload)
 ```
 
-`signal()` throws a `SignalError` with code `RUN_NOT_FOUND` if no paused run has that id (each run can be resumed only once). It throws with code `SIGNAL_MISMATCH` if the run is waiting for a different event. The default `MemoryRunStore` keeps paused runs only for the life of the process. Use `FileRunStore`, or implement `RunStore` (`save`/`load`/`delete`), to survive restarts.
+`signal()` throws a `SignalError` with code `RUN_NOT_FOUND` if no paused run has that id (each run can be resumed only once). It throws with code `SIGNAL_MISMATCH` if the run is waiting for a different event. Pass `{ pauseId }` (the `context.meta.paused.id` the person saw) to answer only that pause: an answer for an earlier pause throws `RUN_NOT_FOUND`. Answers are checked before the run is claimed, so a wrong one (an old pause, a different event) never keeps a right one sent at the same moment from going through, and of several right answers exactly one wins. The default `MemoryRunStore` keeps paused runs only for the life of the process. Use `FileRunStore`, or implement `RunStore` (`save`/`load`/`delete`), to survive restarts.
 
 **3. The CLI.** `halo run` prompts in the terminal. Type `approve`, `reject`, any word, or JSON. A word becomes `{ action, status, reaction, text, approved }`, and `approved` is true for approve/yes/ok/lgtm/merged. With `--auto-approve` (and in `halo test`), every yield and listen gets `{ action: "approve", approved: true, status: "approved", reaction: "approve" }`. When stdin isn't a terminal, the run pauses, is saved to `.halo/runs/`, and prints the command that continues it:
 
