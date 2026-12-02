@@ -447,6 +447,22 @@ export interface PolicyHooks {
 export class PolicyEngine {
   constructor(private policies: Map<string, PolicyDeclaration>) {}
 
+  /** Rules added to an agent for one stage by the `within` scopes it runs in (see `scoped`). */
+  private added = new WeakMap<Agent, BoundRule[]>();
+
+  /**
+   * The agent with these scopes' tool rules (AllowTools, DenyTools, AllowEffects) added to its own.
+   * Rules only add, and each must allow a call, so a scope can narrow what the agent may call and
+   * is offered, never widen it.
+   */
+  scoped(agent: Agent, scopes: Array<{ label: string; rules: PolicyRule[] }>): Agent {
+    const rules = scopes.flatMap((s) => s.rules.map((rule) => ({ policy: `within ${s.label}`, rule, logViolations: false })));
+    if (!rules.length) return agent;
+    const copy = { ...agent };
+    this.added.set(copy, [...(this.added.get(agent) ?? []), ...rules]);
+    return copy;
+  }
+
   private rulesFor(agent: Agent): BoundRule[] {
     const bound: BoundRule[] = [];
     for (const name of agent.requires ?? []) {
@@ -455,6 +471,7 @@ export class PolicyEngine {
       const logViolations = g.rules.some((r) => r.name === "LogViolation");
       for (const rule of g.rules) bound.push({ policy: g.name, rule, logViolations });
     }
+    for (const b of this.added.get(agent) ?? []) bound.push(b);
     return bound;
   }
 

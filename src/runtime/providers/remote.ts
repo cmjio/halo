@@ -129,7 +129,7 @@ export function prelude(cwd: string | undefined, env: Record<string, string>): s
 
 // parseSshTarget and backendOf live in remote-target.ts, which `halo plan` (and the playground) can read.
 export { backendOf, parseSshTarget, type SshTarget } from "./remote-target.js";
-import { backendOf, parseSshTarget, type SshTarget } from "./remote-target.js";
+import { backendOf, parseSshTarget, pickVmRuntime, type SshTarget } from "./remote-target.js";
 
 /**
  * Options set on every ssh call, whatever ~/.ssh/config says: ssh keeps the first value it gets
@@ -925,10 +925,7 @@ export function dockerShell(script: string, timeoutSeconds?: number): string[] {
   return ["sh", "-c", `${limit}command -v bash >/dev/null 2>&1 && exec $t bash -c "$1"; exec $t sh -c "$1"`, "sh", script];
 }
 
-/** Of Docker's registered runtimes, one that gives each container its own kernel (gVisor) or VM (Kata, Firecracker). */
-export function pickVmRuntime(names: string[]): string | undefined {
-  return names.find((n) => /runsc|gvisor/i.test(n)) ?? names.find((n) => /kata|firecracker/i.test(n));
-}
+export { pickVmRuntime };
 
 const quiet = () => new AbortController().signal;
 const decode = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -1312,6 +1309,17 @@ const autoChoices = new Map<string, Promise<"docker" | "e2b" | "daytona">>();
 
 const sKey = (tool: string, runId: string, branch = "") => `${tool}\0${runId}\0${branch}`;
 const parentBranch = (branch: string) => (branch.includes("/") ? branch.slice(0, branch.lastIndexOf("/")) : "");
+/**
+ * A branch a `within` scope began (its last part starts with "@"): its sandboxes start fresh,
+ * never as a fork of one from outside the scope, which may hold files the scope doesn't allow.
+ */
+const scopeBoundary = (branch: string) => branch.slice(branch.lastIndexOf("/") + 1).startsWith("@");
+/** The innermost scope a branch is in ("3.0/@3/1.2" is in "3.0/@3"), or "" for none. */
+const scopeOf = (branch: string) => {
+  const parts = branch.split("/");
+  const last = parts.findLastIndex((p) => p.startsWith("@"));
+  return last < 0 ? "" : parts.slice(0, last + 1).join("/");
+};
 
 /** Save a session's files and return the snapshot (or the last one, when nothing changed since). */
 function save(s: Session): Promise<string | undefined> {
@@ -1426,6 +1434,17 @@ export async function endRemoteBranches(runId: string, branches: string[]): Prom
   }
 }
 
+/**
+ * A `within` scope's stage ended: delete the sandboxes made in it (`branch` and the branches
+ * inside it). Nothing is kept for `keep(fork:)` outside it: a silo's sandbox doesn't outlive it.
+ */
+export async function endRemoteScope(runId: string, branch: string): Promise<void> {
+  const inside = (b: string) => b === branch || b.startsWith(`${branch}/`);
+  for (const map of [seeds, forks]) for (const k of [...map.keys()]) if (k.split("\0")[1] === runId && inside(k.split("\0")[2] ?? "")) map.delete(k);
+  const own = [...sessions.values()].filter((s) => s.runId === runId && inside(s.branch));
+  await Promise.all(own.map((s) => closeSession(sKey(s.tool, s.runId, s.branch))));
+}
+
 /** `Remote("auto")`: Docker when it's running (with a VM runtime, for isolation: "vm"), else E2B, else Daytona. */
 export async function chooseSandbox(opts: { docker: string; isolation?: unknown; env: Record<string, string | undefined>; apiKey?: unknown }): Promise<"docker" | "e2b" | "daytona" | undefined> {
   if (await dockerAvailable(opts.docker)) {
@@ -1474,8 +1493,9 @@ async function session(call: ToolCall, services: ToolServices): Promise<Session>
   }
   if (call.config("reuse") !== undefined) throw configError(call, `reuse: shares a connection to a machine over SSH, and ${backend} is a sandbox`);
   const runId = call.runId ?? "";
-  // Only Docker sandboxes fork; a fan-out's branches share one E2B or Daytona sandbox, as they always have.
-  const branch = backend === "docker" ? (call.branch ?? "") : "";
+  // Only Docker sandboxes fork; a fan-out's branches share one E2B or Daytona sandbox, as they always
+  // have, except that each `within` scope gets its own (never the run's, made without its limits).
+  const branch = backend === "docker" ? (call.branch ?? "") : scopeOf(call.branch ?? "");
   const key = sKey(call.tool.name, runId, branch);
   const existing = sessions.get(key);
   if (existing) return existing;
@@ -1488,8 +1508,9 @@ async function session(call: ToolCall, services: ToolServices): Promise<Session>
     const create = AbortSignal.timeout(backend === "docker" ? 1_800_000 : 180_000);
     let seed = seeds.get(key);
     seeds.delete(key);
-    if (!seed && branch) {
-      // A branch of a fan-out starts as a copy of the sandbox the fan-out started from, if there is one.
+    if (!seed && branch && !scopeBoundary(branch)) {
+      // A branch of a fan-out starts as a copy of the sandbox the fan-out started from, if there is
+      // one, looking no further out than the scope it is in.
       for (let b = parentBranch(branch); ; b = parentBranch(b)) {
         const parent = sessions.get(sKey(call.tool.name, runId, b));
         if (parent) {
@@ -1497,7 +1518,7 @@ async function session(call: ToolCall, services: ToolServices): Promise<Session>
           if (image) seed = { image, baseline: parent.baseline };
           break;
         }
-        if (b === "") break;
+        if (b === "" || scopeBoundary(b)) break;
       }
     }
     for (const k of ["hosts", "secrets"]) {
