@@ -64,7 +64,7 @@ describe("validate", () => {
     ).toEqual([
       'Policy "G": Tone(...) is not enforced by the runtime yet',
       'Policy "G": Block(Gossip) is not a category it can detect (it knows Profanity, DestructiveOps, PromptInjection, PII, SSN, CreditCard, Email, Phone, APIKey, IPAddress, Markdown)',
-      'Policy "G": Frobnicate(...) is not a policy rule (rules: Block, Redact, MaxWords, MaxChars, MaxTokens, MaxSpend, LogViolation, Enforce, Require, MatchRegex, Validate, AllowHosts, AllowFiles, AllowSecrets, AllowMedia, AllowWallet, ApproveWallet, AllowTools, DenyTools, AllowEffects, ApproveTools, ApproveEffects, DenyArgs)',
+      'Policy "G": Frobnicate(...) is not a policy rule (rules: Block, Redact, MaxWords, MaxChars, MaxTokens, MaxSpend, LogViolation, Enforce, Require, MatchRegex, Validate, AllowHosts, AllowFiles, AllowSecrets, AllowMedia, AllowWallet, ApproveWallet, AllowCommands, DenyCommands, AllowTools, DenyTools, AllowEffects, ApproveTools, ApproveEffects, DenyArgs)',
       '@shadow(Nobody) on "M": "Nobody" is not a defined agent or model, so it will never run',
       "@timeout needs one duration, e.g. @timeout(30s)",
       "@retry needs a count and optional delay, e.g. @retry(3, 2s)",
