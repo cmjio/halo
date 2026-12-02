@@ -4,7 +4,7 @@
  * The last test boots the real thing, and is skipped when the package or JSPI isn't there.
  */
 
-import { test, expect, describe, beforeAll, afterAll, afterEach } from "bun:test";
+import { test, expect, describe, beforeAll, afterAll, afterEach, setDefaultTimeout } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +16,9 @@ import { LOCAL_PROVIDER_INFO } from "../src/runtime/providers/index";
 import { parse } from "../src/parser/index";
 import type { Agent, ToolDeclaration } from "../src/parser/types";
 import type { ToolCall, ToolServices } from "../src/runtime/tools";
+
+// Each test spawns real processes (sh, tar, find): leave room for a busy machine.
+setDefaultTimeout(30_000);
 
 let tmp: string;
 let cache: string;

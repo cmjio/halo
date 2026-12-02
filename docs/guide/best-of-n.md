@@ -72,7 +72,7 @@ Each attempt is now the agent's report paired with the tests' real result (`exit
 
 ## Limits
 
-- Forks need Docker. E2B and Daytona sandboxes don't fork: every branch of a fan-out uses the run's one sandbox, so attempts would share files. Use `Remote("docker")` (not `"auto"`) for best-of-N.
+- Forks need Docker or unkernel. E2B and Daytona sandboxes don't fork: every branch of a fan-out uses the run's one sandbox, so attempts would share files. Use `Remote("docker")` (not `"auto"`) for best-of-N. An unkernel fork costs 20 to 50 MB of disk and a second or two, and the branches share Halo's one thread, so CPU-bound attempts take turns.
 - `keep` follows the most recent fan-out at the same level. Call it before the next fan-out.
 
 ## Trying it offline

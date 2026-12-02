@@ -36,6 +36,7 @@ Policies decide what an agent may ask for. Where its commands run decides how mu
 | `Remote("user@host")` | That machine, as that login | A server the agent should operate |
 | `Remote("docker")` | A container: none of your files, environment or secrets; a shared kernel | Model-written code, on a laptop or in CI |
 | `Remote("docker", isolation: "vm")` | A container with its own kernel (gVisor or Kata) | Code you trust less, on your own hardware |
+| `Remote("unkernel")` | Linux in WebAssembly inside Halo's own process: no host kernel, files or environment, but the engine is the wall and Halo's keys are in the same process | Model-written code where there's no Docker; not code from strangers |
 | `Remote("e2b")`, `Remote("daytona")` | A VM on someone else's machine | Code from strangers |
 
 Two rules close the gaps around a sandbox:

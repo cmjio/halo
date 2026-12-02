@@ -1,0 +1,22 @@
+// A sandbox with no Docker and no account: Linux running inside Halo, through the optional `unkernel`
+// package (bun add unkernel). It boots in about half a second, but it is slow for CPU-bound work,
+// so keep the task small. Its wall is the WebAssembly engine, not a VM: don't point it at code from strangers.
+//
+//   halo run examples/patterns/unkernel-sandbox.halo -p TryIt --arg code='print(sum(range(10)))'
+//
+// The guest has no network, so there is no python3 to install: busybox has what a shell script needs.
+
+// network: false is the default. hosts: ["..."] would let it reach only those names, over HTTPS.
+tool Lab : Remote("unkernel", memory: "256m")
+
+// Run a shell snippet in the sandbox: no model, just the tool.
+pipeline TryIt(code: String) -> Result:
+  code
+    |> Lab.write(path: "main.sh", content: code) as saved
+    |> Lab.run(command: "sh main.sh", timeout_ms: 30000)
+
+// The same, as an agent's own sandbox.
+agent Dev [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "unkernel"]
+
+pipeline Build(task: String) -> Result:
+  task |> Dev.work("Write it as a shell script, run it, and check the result before you say it's done.")
