@@ -177,7 +177,7 @@ The link opens a page with the question, the current value, and Approve / Reject
 
 Studio shows the same buttons on a paused run.
 
-The same applies to a run paused because an agent's tool call needs approval (`waitingFor: "approval"`, see [Agents with Tools](../agents-with-tools.md#approvals)). The message names the agent, the call, and its arguments, and approving runs that call.
+The same applies to a run paused because an agent's tool call needs approval (`waitingFor: "approval"`, see [Agents with Tools](../agents-with-tools.md#approvals)). The message names the agent, the call, and its arguments, and approving runs that call. Such a call runs only on an answer someone gave: `/signal` with no answer (an empty body, `{}`, `null`, `{"answer": ""}`) is refused with `400`, which lists the forms it takes (`{"answer": "approve"}`, `{"payload": {"approved": true}}`, `{"answer": "reject"}` or a reason), and so is the link's form with nothing typed. A `yield` or `listen` still takes an empty answer as approve.
 
 ### Slack buttons
 

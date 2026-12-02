@@ -135,7 +135,7 @@ const done = await runtime.signal(paused.runId, "approval", "approve");
 | `halo run` in a terminal | It asks `Allow? [y/N, or say why not]`. `y` approves; anything else declines, and pressing Enter alone declines |
 | `halo run` without a terminal | The run pauses and prints `halo resume <file> <runId> --payload approve` |
 | `halo run --auto-approve`, `halo test` | Every call is approved without asking |
-| `halo serve` | A signed approval link, Studio, a Slack button, or `POST /api/runs/<id>/signal` (see [Serving pipelines](./production/serving.md#human-approval)) |
+| `halo serve` | A signed approval link, Studio, a Slack button, or `POST /api/runs/<id>/signal` with an answer such as `{"answer": "approve"}` (an empty one is refused; see [Serving pipelines](./production/serving.md#human-approval)) |
 | The library | `onInterrupt`, or `runtime.signal(runId, "approval", answer)` |
 
 ### Where a run can pause
