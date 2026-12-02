@@ -766,9 +766,9 @@ export const MIGRATIONS: Migration[] = [
   {
     id: "remote-from-symlinks",
     since: "1.13.0",
-    title: "A sandbox's from: copy leaves behind symlinks that lead out of it or to a file it doesn't copy in",
+    title: "A sandbox's from: copy leaves behind symlinks that lead out of it or to a file it doesn't copy in, and apply doesn't write through symlinks",
     detail:
-      "from: copied a symlink as the file it points to, wherever that was: a file outside the from: folder or outside the project, a credential file (.npmrc, .env...), .git/config or a file git ignores. Now a symlink, or a path through a symlinked folder, is copied (as the file it leads to) only when that file is copied in anyway: inside from:, listed by git (or the folder walk), inside files:, and not a credential file files: leaves out. Others are left out, and info() lists them as skipped. Without git, symlinks to such files are now copied, where before every symlink was left out. Copy the file itself into the project if the sandbox needs it. Listed: each symlink a sandbox's from: will now leave behind.",
+      "from: copied a symlink as the file it points to, wherever that was: a file outside the from: folder or outside the project, a credential file (.npmrc, .env...), .git/config or a file git ignores. Now a symlink, or a path through a symlinked folder, is copied (as the file it leads to) only when that file is copied in anyway: inside from:, listed by git (or the folder walk), inside files:, and not a credential file files: leaves out. Others are left out, and info() lists them as skipped. Without git, symlinks to such files are now copied, where before every symlink was left out. Copy the file itself into the project if the sandbox needs it. apply no longer writes (or deletes) through a symlink in the project, which could lead to a credential file or outside files:; a change there is listed as outside: edit the file the link leads to instead. Listed: each symlink in a sandbox's from: (left out, or no longer written through).",
     find(project) {
       const out: Finding[] = [];
       for (const file of project.files) {
@@ -792,8 +792,9 @@ export const MIGRATIONS: Migration[] = [
         for (const c of copies) {
           const dir = resolve(project.root, c.root ?? ".", c.from);
           if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
-          const { skipped } = projectFiles(dir, (p) => copiedIn(p, c.files));
+          const { skipped, links } = projectFiles(dir, (p) => copiedIn(p, c.files));
           for (const link of skipped) out.push({ file: file.path, line: c.line, message: `${c.name}: from: "${c.from}" now leaves out ${link}, a symlink that leads out of it or to a file it doesn't copy in` });
+          for (const link of links) out.push({ file: file.path, line: c.line, message: `${c.name}: apply now lists a change to ${link}, a symlink in from: "${c.from}", as outside instead of writing through it` });
         }
       }
       return out;
