@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft proposal. 1.12.0 shipped the groundwork (see [What exists](#what-exists)); nothing here is built. |
-| Date | 27 November 2026 |
+| Status | Partly built, on the `feat/ssh-hardening` branch (see [As built](#as-built)): `AllowCommands` / `DenyCommands` (and `commands:` / `denyCommands:`), an audit record per call in the trace, `reuse: true`, and a check of the arguments given to ssh. Not built: `jump:`, agent forwarding, the login-shell check, `profile: "read-only"`, forwarding audit events to a webhook. |
+| Date | 27 November 2026; as built 1 December 2026 |
 | Builds on | `Remote` over SSH, `hostKey:`/`knownHosts:`, the pinned ssh options, policies (`AllowTools`, `AllowEffects`), the trace |
 
 ## Summary
@@ -221,3 +221,24 @@ A middle path worth keeping in mind: `ssh -F /dev/null` plus options Halo writes
 - **`AllowCommands` for sandboxes too?** The parser is the same. In a sandbox the stakes are lower, but a policy that reads the same everywhere is simpler to review.
 - **Should the shell probe also check `PATH` and `umask`?** They change what a command does as much as the shell does, and an agent on a host with an odd `PATH` may run something other than it thinks.
 - **Recording the host key.** `ssh -v` output is not a stable interface. `KnownHostsCommand` sees the key too (it is how `hostKey:` works) and could log it, but only when Halo sets that command.
+
+## As built
+
+User docs: [`docs/stdlib/remote.md`](../docs/stdlib/remote.md#a-machine-over-ssh). Rollout items 3 (the command rules, not the profile) and 4 are built, and the audit event from item 1; the rest are not. Where the build differs from the text above, this section is right.
+
+**Built**
+
+- **`AllowCommands` / `DenyCommands`** (policies) and **`commands:` / `denyCommands:`** (on the declaration). `src/runtime/command-rules.ts` holds the reader, the patterns and the check; it has no `node:*` imports, so `halo plan` and the playground read it. The policy rules are checked in `PolicyEngine.checkCommand` for a call an agent chose (a violation is recorded, like `DenyArgs`); the declaration's rules are checked in the provider, for every caller, and so for a pipeline's own call too. They apply to `run` on every kind of `Remote`, sandboxes included, which settles the open question below: a policy reads the same everywhere, and a refused command doesn't start a sandbox.
+- **Patterns**: without a trailing `*` a pattern matches exactly (the text above says "starts with", which would make `*` pointless); `?` is one word; `re:<regex>` (quoted) is one word, whole, on the safe regex engine (`safe-regex.ts`). The first word is a literal program name. `DenyCommands` patterns match as a prefix, so `DenyCommands(Box, "rm")` refuses `rm -rf /`. An empty allow list allows nothing; an unreadable pattern refuses; a regex that can't be decided in time doesn't allow, and does refuse under a deny rule.
+- **Reading a command**: one simple command only; `; & | < > ( ) $` backticks, globs, braces, `~`, a leading `#`, newlines and control characters, `NAME=value` first words and `"…"` with `$`, backtick or a backslash in it are refused (the text above lists most of these). What is sent is the checked argv, each word in single quotes. Because fish, csh and tcsh read `'`, `\` and `!` inside single quotes differently, a word holding one is refused, so the "what runs is what was checked" claim holds whatever the login shell is, without the shell probe. `env:` is refused when any rule applies (`LD_PRELOAD`, `PATH`), and `cwd:` has to avoid those characters.
+- **The `sudo` rule in the text** isn't built as written: a pattern is matched as it is written, so `sudo systemctl status *` allows exactly `sudo systemctl status …`. `halo validate` warns when an allow pattern leaves a program that runs other programs open (`find *`, `sudo *`, `env *`, `git *`…), looking through `sudo`, `env`, `nice`, `nohup`, `timeout` and `time`.
+- **The audit record** (`RemoteAudit`, `meta.remote`, a `remote` run event) for `run`, `read`, `write`, `list`, `upload` and `download`: host, login, port, how the host key was required to be checked (and the pins), the command and its argv, env names, exit code, hash and sizes of what came back, whether it joined a shared connection, the agent, `outcome` (`ok`, `error`, `refused`). The chain covers it: the record's stable fields are in the stage's `effectsHash`, which `verifyTrace` already covers (this is not a new hash input, so existing traces still verify). `hostKey` here is what ssh was *told to demand*, not the key the host showed: reading `ssh -v` is not a stable interface (see the open question), so it isn't done. `user` is absent when the declaration names none. `audit: "full"` (keeping output) and the webhook or syslog sink are not built.
+- **`reuse: true`**: `ControlMaster=auto` with `ControlPersist=60` and a private `ControlPath`, in a folder made new for the run (mode 0700, a random name, under `XDG_RUNTIME_DIR`, the temp folder, or `/tmp`, whichever gives a path short enough), checked (a real folder, ours, closed to others; a socket that is ours) before every call. Differs from the text: there is no separate master process (`-M -N`). `auto` means a master that dies, or idles out, is replaced by the next call instead of failing it, and a killed Halo leaves a connection that closes itself in 60 seconds. The three pinned `Control*` options are left out when sharing, not overridden (ssh keeps the first value). Closed with `ssh -O exit` and the folder removed when the run ends, on error, on cancel, and when a run pauses. One socket per (tool, run); a fan-out's branches share it. A call with no run never shares. Windows is refused.
+- **`assertPinned`**: before ssh starts, the final arguments are checked against the declaration (every pinned option first, a pin comes with its `KnownHostsCommand` and no known_hosts file, `accept-new` only if asked, no forwarding or jump flags, host last). A mismatch is `refusing to connect`. It guards how Halo composes the options, not the key the host shows.
+- **`halo plan`** says, per SSH tool: shared connection or not, the tool's command rules, each agent's policy rules for it, and that calls are recorded. **`halo validate`**: patterns that can't be read, a rule naming a non-Remote tool, a list that isn't strings, `reuse:` on a sandbox or not a boolean, and the open-program warning.
+
+**Not built**
+
+- `jump:` and `jumpHostKey:`; `forwardAgent:` and `agentKeys:`; the login-shell probe and `shell: "sh"`; `profile: "read-only"`; `audit: "full"`; a webhook or syslog sink for events; the host key the host showed in the record; `AllowPaths`.
+- `reuse:` was tested with a stand-in ssh and with `ssh -G` on the arguments, never against a real sshd: how a real OpenSSH master behaves (the backgrounded master's pipes, `MaxSessions`, a stale socket) is from its manual, not from a run.
+- A folder left by a killed process (empty, in the temp folder) isn't swept at the next start.

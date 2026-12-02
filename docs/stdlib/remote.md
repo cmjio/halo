@@ -249,9 +249,9 @@ tool Box : Remote("ssh://deploy@10.0.0.5:2222", key: "~/.ssh/ci_ed25519")
 tool Box : Remote("staging")                       // a Host alias from ~/.ssh/config
 ```
 
-Halo runs the `ssh` on this machine, so your keys, your agent and the host aliases in `~/.ssh/config` (`HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`) all apply. It never prompts for anything (`BatchMode`). Each call is its own connection. Other options: `key:`, `connect_timeout:` (seconds, default 15), `cwd:` (the default folder for `run`), `timeout_ms:`, `ssh:` (the ssh program).
+Halo runs the `ssh` on this machine, so your keys, your agent and the host aliases in `~/.ssh/config` (`HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`) all apply. It never prompts for anything (`BatchMode`). Each call is its own connection, unless you ask for [one per run](#one-connection-per-run). Other options: `key:`, `connect_timeout:` (seconds, default 15), `cwd:` (the default folder for `run`), `timeout_ms:`, `ssh:` (the ssh program), and the three that make a machine safer to hand over: [`commands:` and `denyCommands:`](#which-commands-may-run) and [`reuse:`](#one-connection-per-run).
 
-`diff`, `apply` and `keep` are for sandboxes, so an agent isn't offered them on a machine over SSH. `halo plan` shows where each SSH tool goes: the host, the login and port (or that `~/.ssh/config` decides), which key, and how the host's key is checked.
+`diff`, `apply` and `keep` are for sandboxes, so an agent isn't offered them on a machine over SSH. `halo plan` shows where each SSH tool goes: the host, the login and port (or that `~/.ssh/config` decides), which key, how the host's key is checked, whether the run shares one connection, and the [command rules](#which-commands-may-run) in force: the tool's own, and each agent's policies'.
 
 ### What your ssh config can't change
 
@@ -263,7 +263,7 @@ Some settings in `~/.ssh/config` would hand the remote host more than a place to
 | `ForwardAgent`, `ForwardX11`, `GSSAPIDelegateCredentials` | `no` | the host could use your keys or credentials to log in elsewhere as you |
 | `ClearAllForwardings`, `Tunnel` | `yes`, `no` | no ports or tunnels open between the host and this machine |
 | `PermitLocalCommand`, `RemoteCommand`, `RequestTTY`, `EscapeChar` | `no`, `none`, `no`, `none` | nothing runs here, and the command is the one Halo sends |
-| `ControlMaster`, `ControlPath`, `ControlPersist` | `no`, `none`, `no` | each call is its own connection, not one shared with your other ssh sessions |
+| `ControlMaster`, `ControlPath`, `ControlPersist` | `no`, `none`, `no` | each call is its own connection, not one shared with your other ssh sessions. With `reuse: true` these three are replaced by a private socket made for the run ([below](#one-connection-per-run)); your config's socket is never used |
 | `VerifyHostKeyDNS` | `no` | a host key is trusted only from known_hosts or `hostKey:` |
 
 ssh also gets only `PATH`, `HOME`, `USER`, `LOGNAME`, `SSH_AUTH_SOCK`, `KRB5CCNAME`, `TMPDIR`, `LANG`, `LC_ALL` and `LC_CTYPE` from Halo's environment. So `SendEnv *` in a config file can't send your API keys to the host.
@@ -281,6 +281,80 @@ tool Box : Remote("deploy@build.example.com", knownHosts: "ci/known_hosts")
 - `hostKey:` trusts only that key, and ignores `known_hosts`. Give a fingerprint (on the host, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) or the public key itself. A list (`hostKey: ["SHA256:…", "SHA256:…"]`) trusts any of them, for when a key is being replaced. With a fingerprint, pin the kind of key ssh asks for first (usually ed25519); with a public key, Halo asks for that kind. Needs OpenSSH 8.5 or later on this machine.
 - `knownHosts:` checks keys against only that file (`ssh-keyscan host > ci/known_hosts`, then check what it holds).
 - `accept_new_hosts: true` trusts a host's key the first time Halo connects to it, and refuses a key that later changes. That first connection could be to someone else, so `halo validate` warns about it unless `knownHosts:` is set too. It can't go with `hostKey:`.
+
+Before it starts ssh, Halo checks the arguments it is about to give it against what the declaration says: every setting in the table above is first, a pinned `hostKey:` comes with the `KnownHostsCommand` that enforces it (and no known_hosts file), `knownHosts:` and `accept_new_hosts:` are what they say, nothing forwards, and the host is the one argument after `--`. If anything doesn't match, the call fails with `refusing to connect` and ssh is never started. This guards how Halo builds the options (a shared connection swaps three of them); it doesn't read the key the host shows, which is ssh's job.
+
+### Which commands may run
+
+By default `run` sends whatever it's given, so the only limits are the user's own on the host. `commands:` and `denyCommands:` on the declaration, and the `AllowCommands` and `DenyCommands` policies for an agent, narrow it to the commands you name:
+
+```halo
+tool Box : Remote("ops@prod-1.example.com", commands: ["uptime", "df -h", "ls *"], denyCommands: ["ls /etc/shadow"])
+
+policy LookAround : AllowCommands(Box, "systemctl status *", "journalctl --no-pager -u app *", "df -h")
+
+agent Oncall [anthropic/claude-haiku-4-5, tools: auto]
+  equips Box
+  requires LookAround
+```
+
+A command is checked as words, not as text:
+
+1. It is read as **one simple command**: words separated by blanks, with `'…'`, `"…"` and `\c` quoting. Anything else is refused, not guessed at: `;` `&` `|` `<` `>` `(` `)`, `$`, backticks, a glob (`*`, `?`, `[`), `{…}`, `~`, a leading `#`, a newline, or a first word like `FOO=1` (which sets a variable). `systemctl status nginx; rm -rf /` is refused whole, whatever `systemctl status *` allows.
+2. Its words are matched against the patterns. A pattern is words too. With no `*` the command must be exactly those words (`df -h` allows `df -h`, not `df -h /`). A `*` on its own at the end allows any further words, none included (`systemctl status *`). A `?` on its own is exactly one word (`ls ?`). A word `re:` and a regular expression, quoted (`'re:\d+'`), matches one word whole, on the same safe engine as `DenyArgs` and `Match`: `head -n 're:\d+' ?`. The first word must be a literal program name, so a pattern can't be `*`. A `DenyCommands` pattern matches as a prefix: `DenyCommands(Box, "rm")` refuses `rm -rf /` too.
+3. **What is sent is not the text that came in.** It is the words that were checked, each in single quotes: `'systemctl' 'status' 'nginx'`. So what runs is exactly the argv that was matched, whatever the text looked like.
+
+Which means a few things are refused that you might expect to work:
+
+- A word with a `'`, a backslash or a `!` (`grep "it's"`). fish, csh and tcsh read those differently inside single quotes, so on a host with one of them as the login shell the command could run as something other than the checked words. Use a regular expression or a file instead.
+- `env:` on the call, whatever its value. `PATH`, `LD_PRELOAD` or `BASH_ENV` change what an allowed program does. `cwd:` can't hold the same three characters.
+- Anything, when a rule allows no commands (`commands: []`, or `AllowCommands(Box)` with none): the validator says so.
+
+Rules add up and never widen: a call must pass the tool's `commands:` and every `AllowCommands` of the agent's policies (each is an allow-list of its own), and match no `denyCommands:` or `DenyCommands` pattern. A rule that can't be decided (a pattern that couldn't be read, a regular expression that ran out of time) refuses. `commands:` holds for every caller, a pipeline's own `Box.run(...)` included; the policies hold for the agents that require them. The rules apply to `run` on every kind of `Remote`, sandboxes included, and a refused command doesn't start a sandbox. The `command` in the result is the one that was sent.
+
+What it can't do:
+
+- It can't see what a program does with its arguments. `find * -exec`, `less` (`!sh`), `vim`, `awk`, `sed`, `git -c core.pager=…`, `tar --to-command`, `env`, `xargs`, `sudo` and the shells all run other commands. `halo validate` warns when an allow pattern leaves one of them open (`find *`, `sudo *`); a fixed command like `find / -name core` is fine.
+- `write` and `upload` aren't commands, so these rules don't limit them, and a file written there can be run by any allowed program that takes a script (`bash *`). To keep an agent from changing the host, also drop them: `AllowTools(Box.run, Box.read, Box.list)`.
+- It is no stronger than the host. On a machine you care about, also restrict the key itself: a `command=` option in `authorized_keys` that runs a script reading `SSH_ORIGINAL_COMMAND` and allowing only a list, and a user whose rights are read rights.
+- The program is found on the remote shell's `PATH`, as the user has it.
+
+Existing `DenyArgs("Box.run", "command", "…")` and `Match("command", "…")` rules still work and still check the raw text. They sit beside these: use them for what you want to refuse by shape (`DenyArgs` for `/etc/shadow` anywhere in a command), and `AllowCommands` for what to allow.
+
+### One connection per run
+
+```halo
+tool Box : Remote("deploy@build.example.com", reuse: true)
+```
+
+Without it, every call is a new connection: a handshake and a login, often a second or more on a far host. With `reuse: true`, the run's calls to the tool share one, through a socket made for that run:
+
+- The first call opens the connection (`ControlMaster=auto`, `ControlPersist=60`), later calls join it, and when the run ends Halo closes it (`ssh -O exit`) and removes the socket's folder. A run that pauses closes it too, so a pause that lasts days holds no connection; the next call opens a new one.
+- Anyone who can open that socket can run commands on the host as you, with no key. So it lives in a folder Halo makes new for the run (mode 0700, under `XDG_RUNTIME_DIR`, else the temp folder, named at random, not after the host). Before every call Halo checks that the folder is a real folder owned by this user and closed to others, and that anything at the socket's path is a socket this user made; if not, the call is refused and ssh isn't started.
+- Two runs never share a socket, even to the same host, and two tools in one run don't either. A fan-out's branches share the run's. A call with no run behind it (a direct provider call) never shares.
+- The options that keep a host from reaching you (the table above) still apply: the connection is opened with them, and `ControlMaster`, `ControlPath` and `ControlPersist` are replaced by the run's, not added after.
+- If Halo is killed, the sockets are removed as it exits where it can, and an idle connection closes itself 60 seconds after its last call. A folder left behind by a killed process is empty and harmless; it can be deleted.
+- A host's `MaxSessions` (10 by default) limits how many calls share one connection at once. A call over the limit fails before the command starts, so it can be retried.
+- Needs a Unix-like system: OpenSSH on Windows has no connection sharing.
+
+### What the trace records
+
+Each call to a machine over SSH (`run`, `read`, `write`, `list`, `upload`, `download`) adds a record to `context.meta.remote`, as a `remote` event, and to the run's trace chain:
+
+```json
+{ "kind": "remote", "tool": "Box", "method": "run", "host": "build.example.com", "user": "deploy", "port": 22,
+  "hostKeyCheck": "pinned", "hostKeys": ["SHA256:rqHB…"], "outcome": "ok",
+  "command": "'systemctl' 'status' 'nginx'", "argv": ["systemctl", "status", "nginx"],
+  "exitCode": 0, "stdoutSha256": "…", "stdoutBytes": 412, "stderrBytes": 0,
+  "reused": true, "agent": "Oncall", "startedAt": "…", "ms": 412 }
+```
+
+- Output is kept by hash and size, not content: the trace outlives a run's logs. `read`, `write`, `upload` and `download` record the path, size and sha256 of what moved. `env:` records names, never values. Anything the run read from its environment (an API key in a command) is masked, as in every result.
+- `outcome` is `ok`, `error` (the call failed: `error` says why) or `refused` (a `commands:` rule stopped it before anything was sent). A command an agent's *policy* refused never reaches the tool; it is in `context.meta.violations` instead.
+- `user` is the login the declaration names. When it names none, ssh's config picks it, which Halo doesn't read, so the record has none. `hostKeyCheck` (and `hostKeys`) is how the host's key was *required* to be checked: Halo reads the key the host showed no more than ssh tells it, so this is what ssh was told to demand, not a reading of the key.
+- `argv` is the command's words when it was one simple command, which a rule guarantees. `reused` is true when the call joined a connection that was already open.
+- In the chain, the record is part of the stage's effects (without `startedAt`, `ms` or `reused`, which change from run to run), so `verifyTrace` covers what ran where, as whom, and what came back.
+- A run keeps the first 10,000 records in `meta.remote`; the chain and the events have every one.
 
 ### Exit codes and retries
 
@@ -308,4 +382,6 @@ agent Inspector [anthropic/claude-haiku-4-5, tools: auto]
   requires LookOnly           // read, list and info only
 ```
 
-On a server you care about, use an SSH key that can do only what the agent should, such as a separate user, or a `command=` restriction in `authorized_keys`. Give the agent a sandbox instead when it doesn't need your machine.
+To narrow `run` itself, name the commands ([Which commands may run](#which-commands-may-run)): `AllowCommands(Box, "systemctl status *", "df -h")` lets an agent look at a server's services and disk and nothing else.
+
+On a server you care about, use an SSH key that can do only what the agent should, such as a separate user, or a `command=` restriction in `authorized_keys`. Command rules are enforced here, on this machine; the host's own limits are the ones that hold if this machine is the thing that's compromised. Give the agent a sandbox instead when it doesn't need your machine.

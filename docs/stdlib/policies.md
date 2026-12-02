@@ -127,6 +127,8 @@ policy FixerTools : AllowTools("Code.*", "Tests.run")
 | `ApproveEffects(effect, ...)` | A call to a method with these effects waits for a person's approval |
 | `DenyArgs(pattern, regex)` | A call is refused if any argument value, checked one at a time, matches `regex` |
 | `DenyArgs(pattern, "arg", regex)` | A call is refused if that one argument matches `regex`. A missing argument counts as `""` |
+| `AllowCommands(Tool, "command", ...)` | The agent's `Tool.run` (a `Remote`) sends only these commands: each is words, with `*` for any further words and `?` for one (`"systemctl status *"`). The command is read as one simple command, checked as its words, and sent as those words, quoted. Several narrow. See [Which commands may run](./remote.md#which-commands-may-run) |
+| `DenyCommands(Tool, "command", ...)` | The agent's `Tool.run` refuses a command that starts with these words, and anything that isn't one simple command |
 | `AllowHosts(host, ...)` | The agent's Docker sandbox (`sandbox: "docker"` or `"auto"`) can reach only these hosts (`"pypi.org"`, `"*.pythonhosted.org"`). See [Allowed hosts](./remote.md#allowed-hosts) |
 | `AllowFiles(path, ...)` | The agent's own sandbox starts with only these folders and files of the project (`"src/billing"`), and only changes to them are written back. See [Only some of the project](./remote.md#only-some-of-the-project) |
 | `AllowSecrets(name, ...)` | The agent's Docker sandbox gets these environment variables for its commands, masked in what comes back. See [Secrets](./remote.md#secrets) |

@@ -51,6 +51,8 @@ agent Dev [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "docker"]
 - **`AllowHosts`** is the network guardrail: the sandbox can reach those hosts and nothing else, so it can install packages but can't send your code or secrets anywhere. Every refused connection is a violation, like a refused tool call.
 - **`DenyTools` on `apply` and `download`** keeps the sandbox's work inside it until the pipeline, after a person has looked at the diff, writes it back.
 
+A real machine has no sandbox around it, so its limits are the ones you write. `AllowCommands(Box, "systemctl status *", "df -h")` lets an agent run those commands and no others: each command is checked as one simple command's words (`; && | $(...)` are refused, not allowed through) and sent as exactly the words that were checked. `reuse: true` shares one connection per run through a private socket, and every call to the machine is recorded in the run's trace: the host, the login, the command, the exit code and a hash of the output. A rule on a command can't see what a program does with its arguments (`find -exec`, `git -c`, `less`), so on a host you care about also restrict the key itself. See [A machine over SSH](../../stdlib/remote.md#a-machine-over-ssh).
+
 See [Coding Agents That Run Their Code](../coding-agents.md) and [Remote Computers](../../stdlib/remote.md).
 
 ## What is not enforced
