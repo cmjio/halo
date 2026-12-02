@@ -1,3 +1,4 @@
+import { showHidden } from "./hidden-chars.js";
 /**
  * Media references and how they read in text: no Node APIs here, so the parser, the plan and
  * the browser playground can use them. Storage and fetching are in media.ts.
@@ -45,9 +46,9 @@ export function isMediaRef(v: unknown): v is MediaRef {
   return MEDIA_KINDS.includes(r.$media as MediaKind) && typeof r.sha256 === "string" && HASH.test(r.sha256) && typeof r.type === "string" && typeof r.size === "number";
 }
 
-/** A file name as it may appear in a prompt: one line, no brackets or quotes, not long. */
+/** A file name as it may appear in a prompt: one line, no brackets or quotes, not long, and any hidden bidi or zero-width character shown as a mark. */
 export function safeName(name: string | undefined): string | undefined {
-  const clean = (name ?? "")
+  const clean = showHidden(name ?? "")
     .split(/[\\/]/)
     .at(-1)!
     .replace(/[\u0000-\u001f\u007f[\]"`<>{}]/g, "")

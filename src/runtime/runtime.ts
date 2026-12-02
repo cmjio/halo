@@ -82,6 +82,7 @@ import { HttpError, HaloError, LoopLimitError, PolicyViolation, RunStoppedError,
 import { validateReturn } from "./schema.js";
 import { placeholderSpots, quoteFor } from "./shell.js";
 import { asNumber, asText, compactJson, declineReason, formatValue, isApproval, getPath, hasOwnKey, humanize, interpolate, isPlainObject, isSafeKey, itemAt, looseEquals, parseOutput, pick, sleep, truthy } from "./values.js";
+import { showHidden } from "./hidden-chars.js";
 
 export * from "./errors.js";
 export type { Violation } from "./policies.js";
@@ -2915,11 +2916,12 @@ export class HaloRuntime {
    */
   private async approval(agent: Agent, target: string, args: unknown, policy: string, ctx: ExecutionContext): Promise<unknown> {
     // The question is the exact call that will run. Its arguments are never cut: a person can't judge what they can't read, so a call too long to review is refused instead.
-    const shown = formatValue(this.guard.forLog(agent, args));
-    if (shown.length > APPROVAL_ARGS_MAX) {
-      throw new HaloError(`${target}: arguments too long to review (${shown.length} characters, more than the ${APPROVAL_ARGS_MAX} a person can be asked to approve)`, { code: "APPROVAL_TOO_LONG" });
+    const text = formatValue(this.guard.forLog(agent, args));
+    if (text.length > APPROVAL_ARGS_MAX) {
+      throw new HaloError(`${target}: arguments too long to review (${text.length} characters, more than the ${APPROVAL_ARGS_MAX} a person can be asked to approve)`, { code: "APPROVAL_TOO_LONG" });
     }
-    const message = `Allow ${agent.name} to call ${target} with ${shown}? (policy ${policy})`;
+    // Shown with each bidi or zero-width character as a mark (what runs is unchanged), so a command can't be made to read as another.
+    const message = `Allow ${agent.name} to call ${target} with ${showHidden(text)}? (policy ${policy})`;
     const key = `tool:${target}:${sha256(safeJson(args)).slice(0, 16)}`;
     return this.ask(ctx, { target, key, message, attachments: [args], named: { target, args, policy, agent: agent.name }, beforeCall: true }, agent.name, `${agent.name} needs approval to call ${target} (policy ${policy})`);
   }

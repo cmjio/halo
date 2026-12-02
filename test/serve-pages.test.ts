@@ -168,3 +168,54 @@ describe("security headers on pages this server renders", () => {
     }
   });
 });
+
+const HIDDEN = /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u2060\uFEFF\u061C]/;
+const SPOOF = "invoice\u202Efdp.exe\u200B";
+
+describe("names that look like something else", () => {
+  test("safeName shows a bidi or zero-width character as a mark instead of keeping it, or hiding it", async () => {
+    const { safeName } = await import("../src/runtime/media-ref");
+    const shown = safeName(SPOOF)!;
+    expect(shown).not.toMatch(HIDDEN);
+    // Visible, so it differs from the same name without them.
+    expect(shown).not.toBe("invoicefdp.exe");
+    expect(shown.length).toBeGreaterThan("invoicefdp.exe".length);
+    for (const c of ["\u202A", "\u202B", "\u202C", "\u202D", "\u202E", "\u2066", "\u2067", "\u2068", "\u2069", "\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\u2060", "\uFEFF"]) {
+      expect(safeName(`a${c}b`)).not.toMatch(HIDDEN);
+      expect(safeName(`a${c}b`)).not.toBe("ab");
+    }
+    expect(safeName("plain name.png")).toBe("plain name.png");
+  });
+
+  test("the approval page shows them as marks: in a file's name, the question and the value", async () => {
+    const s = await serve();
+    try {
+      const a = await page(s, "Review", { payload: media({ name: SPOOF, url: "https://www.youtube.com/watch?v=abc" }) });
+      expect(a.html).not.toMatch(HIDDEN);
+      expect(a.html).toContain("invoice");
+      const b = await page(s, "Named", { who: "Ada\u202E\u200B" });
+      expect(b.html).not.toMatch(HIDDEN);
+      expect(b.html).toContain("Send this to Ada");
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("the Slack announcement and the answer notice show them as marks too", async () => {
+    const sent: Array<{ text: string }> = [];
+    const spy = (async (input: string | URL, init?: RequestInit) => {
+      if (String(input).startsWith("https://hooks.slack.test/")) return sent.push(JSON.parse(String(init!.body))), new Response("ok");
+      return fetch(input, init);
+    }) as typeof fetch;
+    const s = await serve({ notify: { slack: "https://hooks.slack.test/T1" }, fetch: spy });
+    try {
+      await s.settled(s.start("Named", { who: "Ada\u202Efdp\u200B" }, "test"));
+      await Bun.sleep(30);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.text).not.toMatch(HIDDEN);
+      expect(sent[0]!.text).toContain("Send this to Ada");
+    } finally {
+      await s.stop();
+    }
+  });
+});

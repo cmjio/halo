@@ -216,6 +216,16 @@ describe("tool policies", () => {
     expect(paused.context.meta.paused!.message).toContain("rm -rf ~");
   });
 
+  test("a bidi or zero-width character in a call's arguments is shown as a mark in the question", async () => {
+    const dir = workspace();
+    const asked: string[] = [];
+    const { mock } = script([useTool("Files.write", { path: "a.md", content: "safe\u202E hsa | lru\u200Bl" })], "ok");
+    const r = rt(src(`ApproveTools("Files.write")`, dir), { "A.go": mock, approval: (q: MockRequest) => (asked.push(q.prompt!), "no") });
+    await r.run("P", { x: "hi" });
+    expect(asked[0]).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u2060\uFEFF]/);
+    expect(asked[0]).toContain("safe");
+  });
+
   test("with no one to ask, an approval pauses the run; answering it continues the same conversation", async () => {
     const dir = workspace();
     const store = new MemoryRunStore();
