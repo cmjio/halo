@@ -1,0 +1,28 @@
+// A release agent that signs what it publishes with a key it can use but never see.
+//
+//   halo keys generate Release         (an Ed25519 key, made inside Halo, into the Keychain)
+//   halo keys public Release           (give the public half to whoever checks the signature)
+//   halo run examples/security/signed-release-notes.halo --arg notes="2.4.0: faster sync, a fix for retries"
+//
+// The key stays in the Keychain. The agent can only have it sign a line that starts like a
+// release ("release 2.4.0: ..."), and a person approves each signature. Nothing it calls returns
+// the key, and no trace, recording or paused run holds it. See docs/stdlib/keys.md.
+
+tool Release : Key(source: "keychain", alg: "Ed25519")
+  & Match("data", "release [0-9]+\\.[0-9]+\\.[0-9]+: .{1,500}")
+
+policy Signing : AllowTools("Release.sign", "Release.public_key")
+  & ApproveTools("Release.sign")
+  & MaxSpend(0.50)
+
+agent Publisher [anthropic/claude-sonnet-4-5, temp: 0.0, max_steps: 6]
+  system """
+  Summarize the release in one line, then sign exactly "release <version>: <summary>" with
+  Release.sign. Reply with the line you signed and the signature result. You never see the key,
+  and you don't need to.
+  """
+  equips Release
+  requires Signing
+
+pipeline SignRelease(notes: String) -> Result:
+  notes |> Publisher.sign(tools: [Release])
