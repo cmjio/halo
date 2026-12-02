@@ -49,9 +49,9 @@ export function annotationsFromEffects(p: PipelineEffects): McpToolAnnotations {
 }
 
 /** A pipeline's effects from `halo plan`'s analysis, or undefined when it can't be planned. */
-export function pipelineEffects(ast: ParseResult, pipeline: string, providerInfo: PlanOptions["providerInfo"]): PipelineEffects | undefined {
+export function pipelineEffects(ast: ParseResult, pipeline: string, providerInfo: PlanOptions["providerInfo"], mcpLock?: PlanOptions["mcpLock"]): PipelineEffects | undefined {
   try {
-    const steps = plan(ast, pipeline, { providerInfo }).steps;
+    const steps = plan(ast, pipeline, { providerInfo, mcpLock }).steps;
     return { effects: steps.flatMap((s) => s.effects), pauses: steps.some((s) => s.kind === "human" || s.effects.some((e) => e.approval)) };
   } catch {
     return undefined;

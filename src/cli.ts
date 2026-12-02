@@ -12,6 +12,7 @@
  *   halo deploy init|check             (deploy on your own infrastructure: src/deploy/)
  *   halo plan <file.halo>              (what a run could do, before it runs)
  *   halo mcp <files or folders>        (serve pipelines as MCP tools over stdio)
+ *   halo mcp lock | diff [Tool ...]    (pin MCP servers' tool definitions in halo.lock)
  *   halo add | remove | install | outdated | update | search | info | pack | publish | ...   (packages: src/registry/cli.ts)
  */
 
@@ -50,6 +51,9 @@ import { findSteps, readSteps, stateAt } from "./runtime/history.js";
 import { ThreadStore } from "./runtime/threads.js";
 import { newReplayStats, pruneRecordings, readRecording, Recorder, replayMocks } from "./runtime/replay.js";
 import { annotationsFromEffects, createMcpServer, describePipelineTool, pipelineEffects, serveMcpStdio, type McpToolAnnotations } from "./serve/mcp-server.js";
+import { readMcpLock } from "./runtime/mcp-lock.js";
+import { mcpDeclarations, pinnedEntry, startupDrift, type McpDeclaration } from "./runtime/mcp-pin.js";
+import { mcpDiff, mcpLock } from "./mcp-commands.js";
 import { cmdWallet } from "./wallet-cli.js";
 import { cmdDeploy } from "./deploy/cli.js";
 import { cmdKeys } from "./keys-cli.js";
@@ -122,6 +126,12 @@ USAGE:
   halo plan <file.halo>                 Show what a run could do: model calls and worst-case
                                         cost, tool calls and their effects, approvals
   halo mcp [files|dirs ...]             Serve pipelines as MCP tools over stdio
+  halo mcp lock [Tool ...] [--yes]      Pin what each MCP tool's server offers in halo.lock; a tool
+                                        that changes later is refused until it is locked again
+                                        (starts local servers: asks first unless --yes)
+  halo mcp diff [Tool ...]              What each MCP server offers now that halo.lock didn't pin
+                                        (exit 1 when anything drifted). halo serve and halo mcp
+                                        refuse to start on drift unless --allow-drift
   halo lsp                              The language server editors use (Zed, VS Code, Neovim):
                                         errors as you type, completion, hover, go to definition,
                                         references, rename and the outline, over stdio
@@ -271,7 +281,7 @@ interface Flags {
   bools: Set<string>;
 }
 
-const BOOL_FLAGS = new Set(["yes", "reset", "mock", "auto-approve", "json", "strict", "help", "version", "no-telemetry", "no-progress", "no-studio", "trust", "no-record", "live-models", "live-tools", "live-changed", "no-builtin", "no-judge", "force", "pr", "package", "write", "check", "dry-run", "stdin", "device", "no-browser", "no-revoke", "skip-env"]);
+const BOOL_FLAGS = new Set(["yes", "reset", "mock", "auto-approve", "json", "strict", "help", "version", "no-telemetry", "no-progress", "no-studio", "trust", "no-record", "live-models", "live-tools", "live-changed", "no-builtin", "no-judge", "force", "pr", "package", "write", "check", "dry-run", "stdin", "device", "no-browser", "no-revoke", "skip-env", "allow-drift"]);
 const RECORDINGS = ".halo/recordings";
 const CHECKPOINTS = ".halo/checkpoints";
 const THREADS = ".halo/threads.sqlite";
@@ -864,6 +874,7 @@ async function cmdServe(flags: Flags): Promise<number> {
         host: listen.host,
         hostFrom: listen.from,
         studio: false,
+        allowDrift: flags.bools.has("allow-drift"),
       });
     }
     config = await loadServeConfig(last(flags, "config"));
@@ -879,6 +890,7 @@ async function cmdServe(flags: Flags): Promise<number> {
       mocks: last(flags, "mocks") ?? config.mocks,
       dryRun,
       project: version,
+      allowDrift: flags.bools.has("allow-drift"),
     });
   };
   try {
@@ -984,7 +996,7 @@ async function cmdPlan(flags: Flags): Promise<number> {
   const prices = (await haloConfig()).prices;
   // Whether this machine is connected, from the token index (nothing is unlocked, nothing is asked).
   const authStatus = authStatusFor(ast, { project: process.cwd(), providerInfo: (provider) => rt.toolProviderInfo(provider) });
-  const plans = names.map((name) => plan(ast, name, { providerInfo: (provider) => rt.toolProviderInfo(provider), prices, authStatus }));
+  const plans = names.map((name) => plan(ast, name, { providerInfo: (provider) => rt.toolProviderInfo(provider), prices, authStatus, mcpLock: pinnedEntry(readMcpLock(process.cwd()), process.cwd()) }));
   if (flags.bools.has("json")) console.log(JSON.stringify(plans.length === 1 ? plans[0] : plans, null, 2));
   else console.log(plans.map((p) => formatPlan(p, { bold, dim, red, yellow })).join("\n\n"));
   return diags.some((d) => d.severity === "error") ? 1 : 0;
@@ -1474,13 +1486,54 @@ async function cmdHistory(flags: Flags): Promise<number> {
 }
 
 /** Serve pipelines as MCP tools over stdio. Nothing but protocol messages may go to stdout. */
+/** Every .halo file in the project, linked, each with a runtime that can connect to its MCP servers. */
+async function projectMcpDeclarations(): Promise<{ decls: McpDeclaration[]; close(): Promise<void> }> {
+  const files = collectFiles(["."]);
+  const providers = await installed();
+  const quiet = { log() {}, warn() {} };
+  const programs = files.map((file) => {
+    const ast = linkFile(file).program;
+    if (ast.errors.length) fail(`Parse errors in ${relative(process.cwd(), file)}; run halo validate`);
+    const rt = new HaloRuntime({ logger: quiet, projectRoot: process.cwd() }).load(ast);
+    registerInstalled(rt, providers);
+    return { ast, rt };
+  });
+  return { decls: mcpDeclarations(programs, process.cwd()), close: async () => void (await Promise.all(programs.map((p) => p.rt.close()))) };
+}
+
+async function cmdMcpPin(sub: "lock" | "diff", flags: Flags): Promise<number> {
+  const { decls, close } = await projectMcpDeclarations();
+  const io = {
+    log: (l: string) => console.log(l),
+    error: (l: string) => console.error(l),
+    confirm: process.stdin.isTTY ? async (q: string) => /^y(es)?$/i.test(await ask(q)) : undefined,
+    dim,
+    red,
+    yellow,
+    green,
+  };
+  try {
+    const only = flags.positional.slice(1);
+    return sub === "lock" ? await mcpLock(process.cwd(), decls, { only, yes: flags.bools.has("yes") }, io) : await mcpDiff(process.cwd(), decls, { only }, io);
+  } catch (err) {
+    fail(err instanceof Error ? err.message : String(err));
+  } finally {
+    await close();
+  }
+}
+
 async function cmdMcp(flags: Flags): Promise<number> {
+  const sub = flags.positional[0];
+  // `halo mcp lock` and `halo mcp diff`; a folder named lock is ./lock.
+  if (sub === "lock" || sub === "diff") return cmdMcpPin(sub, flags);
   const files = collectFiles(flags.positional.length ? flags.positional : ["."]);
   if (!files.length) fail("No .halo files found");
   const providers = await installed();
   const toStderr = { log: (...a: unknown[]) => console.error(...a), warn: (...a: unknown[]) => console.error(...a) };
   const entries = new Map<string, { rt: HaloRuntime; decl: PipelineDeclaration; file: string; description: string; annotations: McpToolAnnotations }>();
   const runtimes: HaloRuntime[] = [];
+  const programs: Array<{ ast: ParseResult; rt: HaloRuntime }> = [];
+  const pinned = readMcpLock(process.cwd());
   for (const file of files) {
     // Each file is linked with what it uses; its own pipelines are the tools.
     const linked = linkFile(file);
@@ -1491,9 +1544,10 @@ async function cmdMcp(flags: Flags): Promise<number> {
     const rt = new HaloRuntime({ logger: toStderr, runStore: new FileRunStore(".halo/runs"), serving: true, walletLog: ".halo/wallet.log", prices: (await haloConfig()).prices }).load(ast);
     registerInstalled(rt, providers);
     runtimes.push(rt);
+    programs.push({ ast, rt });
     for (const decl of entryPipelines(ast)) {
       // The plan, once: the tool's description and annotations say what the pipeline can do.
-      const effects = pipelineEffects(ast, decl.name, (provider) => rt.toolProviderInfo(provider));
+      const effects = pipelineEffects(ast, decl.name, (provider) => rt.toolProviderInfo(provider), pinnedEntry(pinned, process.cwd()));
       const description = describePipelineTool({ name: decl.name, params: decl.params, returnType: decl.returnType, file: rel }, effects);
       entries.set(decl.name, { rt, decl, file: rel, description, annotations: effects ? annotationsFromEffects(effects) : {} });
     }
@@ -1514,6 +1568,16 @@ async function cmdMcp(flags: Flags): Promise<number> {
     },
     { name: "halo", version: pkg.version },
   );
+  // Servers whose tools changed since halo.lock pinned them: found now, not in the middle of a run.
+  if (Object.keys(pinned).length) {
+    const { drifted, unreadable } = await startupDrift(mcpDeclarations(programs, process.cwd()), pinned);
+    for (const u of unreadable) console.error(yellow(`[halo] couldn't compare ${u} with halo.lock; its calls are still checked`));
+    if (drifted.length && !flags.bools.has("allow-drift")) {
+      await Promise.all(runtimes.map((rt) => rt.close()));
+      fail(`These MCP servers' tools changed since halo.lock pinned them:\n  ${drifted.join("\n  ")}\nRun halo mcp diff to read them and halo mcp lock to accept them, or start with --allow-drift (the changed tools are still refused)`);
+    }
+    for (const d of drifted) console.error(yellow(`[halo] drifted (refused until locked): ${d}`));
+  }
   console.error(dim(`Halo MCP server: ${entries.size} pipeline(s) as tools, on stdio`));
   try {
     await serveMcpStdio(server);

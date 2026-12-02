@@ -20,6 +20,17 @@ import { HOSTED_PROVIDER } from "./linker/hosted.js";
 import { walletNames } from "./runtime/wallet-rules.js";
 import type { ToolDeclaration, Value } from "./parser/types.js";
 import { backendOf, parseSshTarget } from "./runtime/providers/remote-target.js";
+import { declaredEffectOf, declaredEffects, type McpLockEntry } from "./runtime/mcp-effects.js";
+
+/** Methods every MCP tool has besides its server's tools: they only read. */
+const MCP_BUILTINS = new Set(["list_tools", "list_resources", "read_resource"]);
+
+/** A method `halo plan` knows of: `effect` is shown, `policy` is what AllowEffects and ApproveEffects see. */
+interface KnownMethod {
+  name: string;
+  effect: ToolEffect | "unknown";
+  policy: ToolEffect | "unknown";
+}
 
 /** A declaration's setting as written: literals as themselves, a list item by item, a name as its text. */
 export function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string | number): unknown {
@@ -132,6 +143,8 @@ export interface PlanOptions {
   authStatus?(connection: string): AuthStatus | undefined;
   /** For "expires in": now, in ms. */
   now?: number;
+  /** halo.lock's pinned tool list for an MCP declaration (`halo mcp lock`), if it has one. */
+  mcpLock?(tool: ToolDeclaration): McpLockEntry | undefined;
 }
 
 /** Scopes that ask for a refresh token or an identity, not access: never "wider than declared". */
@@ -183,10 +196,56 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
       return v?.provider === "Vault" && (literalArg(v, "kind") === "card" || literalArg(v, "secret") === true || literalArg(v, "ask") !== false);
     });
   };
-  const effectOf = (toolName: string, method: string): ToolEffect | "unknown" => methodsOf(toolName)?.find((m) => m.name === method)?.effect ?? "unknown";
   /** A method the service bills for each use (image generation): its cost is the run's, but isn't in the worst-case model cost. */
   const spendsNote = "costs money on every call, billed by its service (not counted in the worst-case model cost below)";
   const spendsOf = (toolName: string, method: string) => methodsOf(toolName)?.find((m) => m.name === method)?.spends === true;
+  /**
+   * An MCP tool's methods as far as they can be known without starting its server: the tools
+   * halo.lock pinned, else the patterns its read:/write:/external: name, plus "(others)" for the
+   * rest (unless other: "hide"). Undefined when it has neither: everything is unknown.
+   */
+  const mcpMethods = (tool: ToolDeclaration | undefined): KnownMethod[] | undefined => {
+    if (tool?.provider !== "MCP") return undefined;
+    const declared = declaredEffects((k) => literalArg(tool, k));
+    const other = declared?.other ?? "annotations";
+    const entry = options.mcpLock?.(tool);
+    if (entry) {
+      return Object.entries(entry.tools).flatMap(([name, t]): KnownMethod[] => {
+        if (MCP_BUILTINS.has(name)) return [];
+        const d = declaredEffectOf(declared, name);
+        if (d) return [{ name, effect: d, policy: d }];
+        if (other === "hide") return [];
+        // An undeclared tool under other: "unknown" is treated as external by AllowEffects and ApproveEffects.
+        if (other === "unknown") return [{ name, effect: "unknown", policy: "external" }];
+        return [{ name, effect: t.effect, policy: t.effect }];
+      });
+    }
+    if (!declared) return undefined;
+    const out = new Map<string, KnownMethod>();
+    for (const p of declared.patterns) {
+      const e = declaredEffectOf(declared, p.pattern) ?? p.effect;
+      out.set(p.pattern, { name: p.pattern, effect: e, policy: e });
+    }
+    if (other !== "hide") out.set("(others)", { name: "(others)", effect: "unknown", policy: other === "unknown" ? "external" : "unknown" });
+    return [...out.values()];
+  };
+  /** Why a pipeline's own call of an MCP tool's method can't run: hidden by other: "hide". */
+  const mcpHidden = (tool: ToolDeclaration, method: string): boolean => {
+    if (tool.provider !== "MCP" || MCP_BUILTINS.has(method)) return false;
+    const declared = declaredEffects((k) => literalArg(tool, k));
+    return declared?.other === "hide" && !declaredEffectOf(declared, method);
+  };
+  const effectOf = (toolName: string, method: string): ToolEffect | "unknown" => {
+    const tool = tools.get(toolName);
+    if (tool?.provider === "MCP") {
+      if (MCP_BUILTINS.has(method)) return "read";
+      const declared = declaredEffectOf(declaredEffects((k) => literalArg(tool, k)), method);
+      if (declared) return declared;
+      const locked = mcpMethods(tool)?.find((m) => m.name === method);
+      return locked && options.mcpLock?.(tool) ? locked.effect : "unknown";
+    }
+    return methodsOf(toolName)?.find((m) => m.name === method)?.effect ?? "unknown";
+  };
 
   // ── OAuth: which connection each tool acts through, and whether this machine has it ──
   const auths = new Map<string, PlanAuth>();
@@ -323,7 +382,11 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect: "external" }], notes: [`hosted by ${text("package")}: sends its inputs to ${host}${text("env") ? ` (key from ${text("env")})` : ""}`] });
         return;
       }
-      const unknownWhy = !methodsOf(tool.name) ? " (its server says what this does only at run time: effect unknown)" : " (effect not described)";
+      if (mcpHidden(tool, stage.method)) {
+        steps.push({ at, label: target, kind: "tool", times, effects: [], notes: [`MCP: no read:, write: or external: pattern names ${stage.method}, and the tool says other: "hide", so this call fails (TOOL_METHOD)`, ...(spendsOf(tool.name, stage.method) ? [spendsNote] : []), ...authNote(tool.name)] });
+        return;
+      }
+      const unknownWhy = tool.provider === "MCP" && options.mcpLock?.(tool) ? " (not in halo.lock: a tool the server adds is refused until it is locked)" : !methodsOf(tool.name) ? " (its server says what this does only at run time: effect unknown)" : " (effect not described)";
       steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect }], notes: [remoteSummary(tool) ?? `${tool.provider}${effect === "unknown" ? unknownWhy : ""}`, ...(spendsOf(tool.name, stage.method) ? [spendsNote] : []), ...authNote(tool.name)] });
       return;
     }
@@ -341,6 +404,17 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         const summary = remote ? remoteSummary(remote) : undefined;
         if (summary) step.notes.push(`${name}: ${summary}`);
         step.notes.push(...authNote(name));
+        const known = mcpMethods(remote);
+        if (known) {
+          const entry = remote ? options.mcpLock?.(remote) : undefined;
+          step.notes.push(entry ? `${name}'s methods are the ones halo.lock pinned on ${entry.lockedAt.slice(0, 10)}` : `${name}'s methods are named by its read:, write: and external: patterns; the server says which tools it has at run time`);
+          for (const m of known) {
+            const t = `${name}.${m.name}`;
+            const { hidden, approval } = decide(agent, t, m.policy);
+            if (!hidden) step.effects.push({ target: t, effect: m.effect, approval, via: agent.name });
+          }
+          continue;
+        }
         const methods = methodsOf(name);
         if (!methods) {
           // A rule that approves every method of the tool still applies, whatever they turn out to be.
