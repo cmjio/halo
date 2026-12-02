@@ -233,3 +233,142 @@ The rule: **every envelope is masked at one choke point, before it is stored, cl
 Why a pause's message and arguments are in `summary`: whoever may answer a pause must see what they're approving. The approval link page shows the message and the run's current value to anyone with the link today. `run.paused` at `summary` gives less than that page (no `current`), and only to someone who may see the run.
 
 What masking doesn't do (as `secret-mask.ts` says): it catches a known value echoed back, not a program that encodes it (base64, reversed, split). It doesn't know secrets the runtime never read: a password a user types into a run's input is ordinary data. That is what `summary` is for.
+
+### 7. Steering: answer, cancel, budget, input
+
+Every command is a call the REST API already has, or one added here to both.
+
+- **Answer.** On the stream, `pauseId` is required: a client answers the pause it showed, never a later one it hasn't seen (the guarantee signed links and Slack buttons already have). `POST /api/runs/<id>/signal` gains an optional `pauseId` (proposed) with the same meaning, so cards can be exact over REST too. A successful claim emits `pause.answered` with `by` (the caller's owner, `link`, or `slack:<user>`) and `via` (`api`, `stream`, `link`, `slack`), so watchers see who answered. A refused one (already answered, wrong pause) is a `CONFLICT` error to that client and no event.
+- **Fan-out pauses.** As [fanout-approvals.md](fanout-approvals.md) built it, a run waiting on several branches asks about one at a time (the lowest index). Each answer gives `pause.answered`, then either the next `run.paused` (a new `pauseId`, `branches.asking` moved on) or the stage's progress. A client treats each `run.paused` as replacing the previous one for that run. Answering a branch by index stays in that proposal's Not yet; `branches.waiting` lists them so a client can show the queue.
+- **Cancel a running run**: `rt.stop(runId, reason)`, as `POST …/stop` does: the stage in flight is aborted (every branch of a fan-out with it), the run fails with `stopped`, and with `@checkpoint` it can be resumed. `run.failed` says `reason: "stopped"`.
+- **Cancel a paused run** (new: today `/stop` answers 409 "reject it to end it", and rejecting an approval only tells the model no). `POST /api/runs/<id>/cancel` and the `cancel` message call `runtime.cancelPaused(runId, reason)` (proposed): `runStore.take` claims the snapshot, so a cancel and an answer race exactly as two answers do today and one wins; `runStore.finished`; the run's paused Docker snapshots (`snap.sandboxes`, pinned by `suspendRemoteSessions`) are removed through a new `discardSnapshots` (proposed; there is no such function today); `run` error with `stopped: true` is emitted, so telemetry and Studio show it ended; `run.failed` with `reason: "cancelled"`. Finished branches of a fan-out pause are dropped with the snapshot. The `@checkpoint` file stays, as after a stop, so `/resume` can start again from the last checkpoint.
+- **Budget**: `extendBudget` for a running run, the snapshot's `budgetAdded` for a paused one, as `/budget` does now. Both emit `run.budget` (the paused case emits nothing today; the server adds it).
+- **Input** (for `halo chat`): a run waiting at `|! yield` (`waitingFor: "yield"`) or `~> listen(T)` (`waitingFor: T`) takes `{text}` as `answerToEvent(text)` or `{payload}` as is, by `resumePaused` with that event and the pause id. It is refused for approvals and connections, so typed chat can't approve a tool call by saying "yes". A chat is then: start a `@thread` pipeline that yields for each turn, follow it, and send `input` on each `run.paused`.
+
+Only the process running a run can stop it or raise a live budget, as today (`runningIn`); another server answers 409 `CONFLICT` "not running on this server". Answers and cancels of paused runs work on any server sharing the run store, because `take` is atomic across processes.
+
+### 8. Clients
+
+**SDK.** `halo/client` (proposed export path), with no `node:*` imports so it runs in browsers, React Native and Workers:
+
+```ts
+const halo = new HaloClient({ url: "https://halo.example.com", token: process.env.HALO_SERVE_TOKEN });
+const { runId } = await halo.start("Triage", { ticket: 42 });
+for await (const e of halo.events(runId, { detail: "summary" })) {
+  if (e.type === "run.paused") await halo.answer(runId, e.data.pauseId, "approve");
+}
+```
+
+`events()` streams SSE over `fetch` with the header, reconnects with backoff (honouring `retry:`), resumes from the last `seq`, surfaces `stream.gap` and `stream.reset` as typed events, and ends after the run's last event. `HaloClient.socket()` gives the WebSocket form; `ticket()` mints one. `toHaloEvent` and the `HaloEvent` types come from the main package, for in-process use with `runtime.stream()`.
+
+**CLI** (proposed):
+
+- `halo attach <runId> --server <url>` (token from `HALO_SERVE_TOKEN`) follows a served run with `halo run`'s progress line and trace, and in a terminal asks the pause's question with the prompt `halo run` uses, answering with its `pauseId`. Ctrl-C detaches; `--cancel` on Ctrl-C cancels.
+- `halo run <file> --server <url> --follow` starts the run there and attaches.
+- `halo run --events ndjson` writes the envelopes of a local run to stdout, one per line, for piping into other tools.
+
+**Studio.** `RunView` loads `GET /api/runs/<id>` once, then streams `/api/runs/<id>/events?after=<eventSeq>&detail=full` with the token header, and adds each event to its trace. The trace builder (`studio/src/trace.ts`) reads telemetry rows, so the stream's events are turned into the same rows by a shared mapper. On `stream.gap` or `stream.reset` it reloads the snapshot. `App` subscribes to `/api/events?types=run.*` for the run list and keeps a 30 s poll as a backstop. If the stream answers 404 (an older server), Studio keeps polling as today.
+
+### 9. Webhooks out
+
+The first egress sink. It reads from the log, so it gets durability, ordering and stable ids for free.
+
+```json
+"stream": { "sinks": [ { "name": "app", "url": "https://app.example.com/halo/events", "secret": "Env.HALO_SINK_SECRET",
+  "types": ["run.*", "pause.*"], "detail": "summary", "mode": "binary" } ] }
+```
+
+- **Format**: CloudEvents HTTP binding. `binary` mode: `ce-id`, `ce-type`, `ce-source`, `ce-subject`, `ce-time`, `ce-specversion`, the extensions as `ce-halorun` and so on, and the body is `data`. `structured` mode: `Content-Type: application/cloudevents+json` and the whole envelope. Plus `Halo-Signature` (`signBody`, unchanged), `Halo-Event` (short type) and `Halo-Delivery` (the CloudEvents id).
+- **Outbox**: each sink keeps a cursor (the log `id` it has delivered up to) in `events.db`. Events are delivered in order **per run**, concurrently across runs (4 runs at a time per sink). A retry blocks only its own run's later events.
+- **Retries**: on a 5xx, 408, 429 or no answer in 15 s, as `callback` does today, then at 2 s, 10 s, 1 min, 10 min, 1 h, 6 h. Other 4xx are not retried. Each try is signed afresh, so a late one isn't stale.
+- **Dead letter**: after the last try the event goes to a `dead_letters` table with the last error. `GET /api/sinks/<name>/dead` lists them and `POST /api/sinks/<name>/dead/replay` sends them again (admin only). The sink then moves on, so one bad event can't stall a run's stream forever.
+- **Restart**: the cursor survives, so undelivered events are sent after a restart, which today's callbacks lose.
+- **Idempotency**: receivers deduplicate on `ce-id`; it is the same on every try and every restart.
+- The URL is the operator's, in `halo.json`; the API can't add sinks, so there is no SSRF through them.
+
+`notify.webhook` keeps its documented `RunCallback` body. A later step can deliver it through the same outbox (same body, now durable), with `Halo-Delivery` becoming the stable id.
+
+### 10. The transport interface, and bounding triggers
+
+A future NATS, Redis Streams or MQTT adapter implements this (proposed), and Halo uses it only for what its capabilities allow:
+
+```ts
+interface EventTransport {
+  readonly name: string;
+  readonly capabilities: {
+    durable: boolean;                                  // survives the broker restarting
+    ordered: "none" | "per-subject" | "total";
+    ack: boolean;                                      // a consumer acknowledges, else redelivery
+    replay: boolean;                                   // a subscriber can start from a past position
+    request: boolean;                                  // request/reply
+    maxBytes: number;                                  // the largest message it carries
+  };
+  publish(event: HaloEvent): Promise<void>;
+  subscribe?(filter: { types?: string[]; subjects?: string[]; after?: string },
+    handler: (event: HaloEvent, ack: () => Promise<void>) => Promise<void>): Promise<{ close(): Promise<void> }>;
+  request?(subject: string, body: unknown, options: { timeoutMs: number }): Promise<unknown>;
+  close(): Promise<void>;
+}
+```
+
+- **Egress** (publish) needs nothing: a sink is fed from the log, in order per run, as webhooks are. A transport without `per-subject` ordering is told so in `halo validate`'s output, since `run.paused` before `stage.completed` would mislead a consumer.
+- **Commands over a bus** (answer, cancel through `request`) need `request` and an authenticated principal per message. Not designed here; a bus is not a way around `mayAct`.
+- **Ingress triggers** (a bus starting pipelines) need `ack`. When they come, they must be bounded like this: dedupe on the CloudEvents `source` + `id` through `startOnce`'s idempotency slot; `concurrency` per trigger (like schedules' `overlap`); a token-bucket `rate`; a daily spend cap per trigger on top of each agent's `MaxSpend`; owner `service`. And loop protection: a run started by an event records the event's causation depth, events it publishes carry `halodepth` + 1, and a trigger refuses depth over 8, so a pipeline that publishes to what it consumes stops instead of storming. `System.Publish` (`onSystemEvent`) is the obvious producer and gets the same depth.
+
+The WebSocket and SSE servers are not transports in this sense: they are views onto the log, with Halo's auth.
+
+### 11. Several servers
+
+| Setup | Supported |
+|---|---|
+| One `halo serve` per state folder | Everything |
+| A deploy overlap with a state store (old and new server briefly together) | Streams to the old server end with `server.stopping`; clients reconnect to the new one. Its `events.db` may be up to 30 s behind (`state.every`), so a cursor ahead of it gets `stream.reset`, and the client reloads the run. Events the old server logged in that window can be lost from the log (the run's state is not) |
+| Several servers on one machine sharing the state folder (the case `scheduler.lock` handles) | Each writes to the shared `events.db`; `seq` stays correct. A server tails the table (every 250 ms) for runs it isn't running, so a client sees a run wherever it runs. Answers and cancels of paused runs work anywhere; stop and live budget only where the run is running |
+| Several machines, each its own folder | Each streams only its own runs. A run started on A isn't visible on B. Use sticky routing by run, or wait for a shared transport |
+| `events.db` on a network file system | Not supported (SQLite locking) |
+
+One-use tickets are spent per process, so with several servers a ticket could open one stream on each within its minute. That is accepted; tickets are short and scoped.
+
+## Contract
+
+What other proposals (cards, guard, learn-policy) and clients may rely on. Names marked proposed in the design are fixed here.
+
+**Endpoints**
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `GET /api/runs/<id>/events` | token or ticket | SSE for one run; `after`, `detail`, `types`, `Last-Event-ID` |
+| `GET /api/events` | token or ticket | SSE for every run the caller may see; `after=g<id>`, `types`, `pipeline` |
+| `GET /api/ws` | token or ticket | WebSocket, subprotocol `halo.v1` |
+| `POST /api/stream-tickets` | token | Mint a ticket: `{runId?, detail?, answer?}` |
+| `POST /api/runs/<id>/signal` | token, or ticket with `answer` | Existing; gains `pauseId` |
+| `POST /api/runs/<id>/cancel` | token | Cancel a paused run |
+| `GET /api/runs/<id>` | token | Existing; gains `eventSeq` |
+| `GET /api/sinks/<name>/dead`, `POST …/dead/replay` | admin token | Dead letters |
+
+**`run.paused` data** (what a decision card renders):
+
+```ts
+{
+  pauseId: string;                       // answer with this; a new id for every pause
+  waitingFor: string;                    // "approval" | "yield" | "connect:<Name>" | a listen target
+  kind: "approval" | "input" | "connect" | "listen";
+  message?: string;                      // the question, as the approval page shows it (forLog'd, masked, max 2000)
+  stage: { index: number; label: string };
+  request?: { agent: string; target: string; policy: string; args: unknown };   // approval of a tool call; args forLog'd + masked, max 4 KB
+  wallet?: true;                         // answerable only with a token, never a ticket or link
+  choices: Array<"approve" | "reject" | "custom">;   // what the approval page offers
+  branches?: { kind: "fanout" | "each" | "branch"; count?: number; asking?: number; waiting?: number[]; done?: number[] };
+  pauses: number;                        // how many times this run has paused, this one included
+  cost: number;                          // spent so far (meta.cost)
+  current?: unknown;                     // full detail, or a ticket that may answer this pause: the value the approval page shows
+}
+```
+
+The runtime's `paused` event gains `pauseId`, `message` and `branches`; `Pause` and `meta.paused` gain `request` (built in `ask` from `named`, with `args` through `forLog`), so `GET /api/runs/<id>`, the approval page and the event say the same thing. A pause does not expire; `run.failed` with `reason: "cancelled"` or the next `pause.answered` ends it.
+
+**`pause.answered` data**: `{ pauseId, by, via, outcome }` at `summary` (`outcome` from the payload's `approved`: `approved`, `declined`, or `answered` for a yield or listen), plus `answer` at `full`. learn-policy can read approvals and declines from this and `agent.tool`.
+
+**`policy.violation`** and **`agent.tool`** are where guard's decisions show; a new guard event is a new `RuntimeEvent` variant, which then can't compile until the catalogue maps it.
+
+**Close codes**: 4001 unauthenticated, 4003 not allowed, 4008 slow consumer (reason: last `seq`), 4009 too many streams, 4010 server stopping; 1009 frame too large.
