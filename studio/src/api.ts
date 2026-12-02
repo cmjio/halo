@@ -122,7 +122,19 @@ export interface RunDetail {
   running: boolean;
   /** Who started it (see RunSummary.owner). */
   owner?: string;
-  paused?: { waitingFor: string; message?: string; stage: number; approveUrl: string; /** Waiting for an OAuth connection (`connect:Google`): its name, and a fresh link to connect it (when this run may be offered one). */ connection?: string; connectUrl?: string };
+  paused?: {
+    waitingFor: string;
+    message?: string;
+    stage: number;
+    /** The pause this is; an answer sends it, so it can't land on a later one (missing from older servers). */
+    pauseId?: string;
+    /** A branch of a fan-out or each (asked one at a time), or a branch arm, whose agent waits for approval. */
+    branch?: { kind: "fanout" | "each"; index: number; of: number; waiting: number[] } | { kind: "branch"; arm: number };
+    approveUrl: string;
+    /** Waiting for an OAuth connection (`connect:Google`): its name, and a fresh link to connect it (when this run may be offered one). */
+    connection?: string;
+    connectUrl?: string;
+  };
   /** Missing from older servers. */
   controls?: RunControls;
   events: TelemetryEvent[];

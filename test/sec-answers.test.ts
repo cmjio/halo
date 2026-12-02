@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "../src/parser/index";
-import { FileRunStore, HaloRuntime, MemoryRunStore, type MockRequest, type RunStore } from "../src/runtime/runtime";
+import { FileRunStore, HaloRuntime, MemoryRunStore, useTool, type MockRequest, type RunStore } from "../src/runtime/runtime";
 import { startServer, type ServeOptions } from "../src/serve/server";
 
 const tmp = mkdtempSync(join(tmpdir(), "halo-sec-answers-"));
@@ -130,6 +130,93 @@ describe("raising a paused run's budget", () => {
       expect(s.calls.filter((c) => c === "publish")).toHaveLength(1);
     } finally {
       FileRunStore.prototype.load = load;
+      await s.stop();
+    }
+  });
+});
+
+const FANOUT = (ws: string) => `
+policy Careful : ApproveTools("Files.write")
+tool Files : Workspace("${ws}", write: true)
+agent Writer [openai/gpt-4o] equips Files requires Careful
+agent Other [openai/gpt-4o] equips Files requires Careful
+pipeline P(x: String) -> Result:
+  x |* { Writer.go(tools: [Files]), Other.go(tools: [Files]) }
+`;
+
+/** A mock model that asks to write `path`, then answers `done`. */
+const writer = (path: string, done: string) => (q: MockRequest) => ((q.step ?? 1) === 1 ? [useTool("Files.write", { path, content: path })] : done);
+
+async function serveFanout(extra: Partial<ServeOptions> = {}) {
+  const dir = mkdtempSync(join(tmp, "fan-"));
+  await Bun.write(join(dir, "flow.halo"), FANOUT(join(dir, "ws")));
+  const writes: string[] = [];
+  const server = await startServer({
+    files: [join(dir, "flow.halo")],
+    port: 0,
+    stateDir: join(dir, ".halo"),
+    scheduler: false,
+    logger: { log() {}, warn() {}, error() {} },
+    env: {},
+    onRuntime: (r) => r.mockAll({ "Writer.go": writer("a.md", "A done"), "Other.go": writer("b.md", "B done"), "Files.write": (q: MockRequest) => (writes.push(String(q.named.path ?? (q.args[0] as { path?: string } | undefined)?.path)), { written: true }) }),
+    ...extra,
+  });
+  return Object.assign(server, { writes });
+}
+
+type Detail = { paused?: { waitingFor: string; message: string; pauseId?: string; branch?: { kind: string; index: number; of: number; waiting: number[] } } };
+
+describe("answering a fan-out's approvals over the API", () => {
+  test("GET says which pause and branch; /signal answers only the pause it names", async () => {
+    const s = await serveFanout();
+    try {
+      const runId = s.start("P", { x: "hi" }, "test");
+      expect((await s.settled(runId))?.status).toBe("paused");
+      const first = (await (await fetch(`${s.url}/api/runs/${runId}`)).json()) as Detail;
+      expect(first.paused?.message).toContain("Writer");
+      expect(typeof first.paused?.pauseId).toBe("string");
+      expect(first.paused?.branch).toEqual({ kind: "fanout", index: 0, of: 2, waiting: [0, 1] });
+
+      // Without a pause id, an answer could land on whichever branch is asking by then: refused.
+      const bare = await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve" });
+      expect(bare.status).toBe(409);
+      expect(((await bare.json()) as { error: string }).error).toContain("pauseId");
+      expect(s.writes).toEqual([]);
+
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve", pauseId: first.paused!.pauseId })).status).toBe(202);
+      expect((await s.settled(runId))?.status).toBe("paused");
+      expect(s.writes).toEqual(["a.md"]);
+
+      // A second answer to the first pause (a stale tab) doesn't release the next branch.
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve", pauseId: first.paused!.pauseId })).status).toBe(409);
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve" })).status).toBe(409);
+      expect(s.writes).toEqual(["a.md"]);
+
+      const second = (await (await fetch(`${s.url}/api/runs/${runId}`)).json()) as Detail;
+      expect(second.paused?.message).toContain("Other");
+      expect(second.paused?.pauseId).not.toBe(first.paused!.pauseId);
+      expect(second.paused?.branch).toEqual({ kind: "fanout", index: 1, of: 2, waiting: [1] });
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve", pauseId: second.paused!.pauseId })).status).toBe(202);
+      const done = await s.settled(runId);
+      expect(done?.output).toEqual(["A done", "B done"]);
+      expect(s.writes).toEqual(["a.md", "b.md"]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("a single pause still takes an answer without a pause id, and refuses a wrong one", async () => {
+    const s = await serve();
+    try {
+      const runId = s.start("Draft", { topic: "t" }, "test");
+      await s.settled(runId);
+      const detail = (await (await fetch(`${s.url}/api/runs/${runId}`)).json()) as Detail;
+      expect(typeof detail.paused?.pauseId).toBe("string");
+      expect(detail.paused?.branch).toBeUndefined();
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve", pauseId: "an-old-pause" })).status).toBe(409);
+      expect((await post(`${s.url}/api/runs/${runId}/signal`, { answer: "approve", wait: true })).status).toBe(200);
+      expect(s.calls).toEqual(["draft", "publish"]);
+    } finally {
       await s.stop();
     }
   });

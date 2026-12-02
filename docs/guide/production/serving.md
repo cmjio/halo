@@ -273,8 +273,8 @@ Every `/api` request needs `Authorization: Bearer <token>` when a token is set (
 | `GET /api/pipelines` | Pipelines with their parameters, webhooks, and schedules: each one's `cron`, `tz`, `next` run, `lastSlot`, `lastRunId`, `lastStatus`, and how many runs were `skipped` and `missed` |
 | `POST /api/pipelines/<name>/runs` | Start a run. Body `{"args": {...}}`; returns `202 {"runId"}`. Add `"wait": true` to wait and get `status` and `output`, an `Idempotency-Key` header to [start it once](#starting-a-run-once), and `"dryRun": true` for a [dry run](#dry-runs) |
 | `GET /api/runs` | Recent runs: pipeline, status, duration, cost |
-| `GET /api/runs/<id>` | A run's events, and `paused` (`waitingFor`, `message`, `approveUrl`) while it waits |
-| `POST /api/runs/<id>/signal` | Resume a paused run. Body `{"answer": "approve"}`, or `{"payload": {...}, "event": "Slack.Reaction"}` |
+| `GET /api/runs/<id>` | A run's events, and `paused` (`waitingFor`, `message`, `pauseId`, `approveUrl`, and `branch` for a branch's approval: `{ kind, index, of, waiting }` in a fan-out or `each`, `{ kind: "branch", arm }` in a branch arm) while it waits |
+| `POST /api/runs/<id>/signal` | Resume a paused run. Body `{"answer": "approve"}`, or `{"payload": {...}, "event": "Slack.Reaction"}`. Add `"pauseId"` (from `GET /api/runs/<id>`) to answer only that pause: `409` once it has been answered. A fan-out's or `each`'s branch approval needs it |
 | `POST /api/runs/<id>/stop` | Stop a running run: the stage it's on is cut short and the run fails as stopped. Body `{"reason": "..."}` (optional). With `@checkpoint`, it can be resumed. See [Stopping, resuming and budgets](#stopping-resuming-and-budgets) |
 | `POST /api/runs/<id>/budget` | Raise every `MaxSpend` limit of a running or paused run, for that run only. Body `{"add": 1.00}` (USD) |
 | `POST /api/runs/<id>/resume` | Continue a failed, stopped or halted `@checkpoint` run from its last finished stage, as the same run. Body `{"addBudget": 1.00}` (optional), `"wait": true` to wait |

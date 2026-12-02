@@ -152,6 +152,8 @@ A run can pause for an approval when the agent is called by the pipeline that wa
 
 In a fan-out or `each`, a branch that waits doesn't stop the others. When every branch has finished or is waiting, the run pauses. The saved run keeps each finished branch's result, and each waiting branch's conversation. The pause asks about one waiting branch, the lowest-numbered. Answering it continues **only that branch**: finished branches aren't run again, their models aren't asked again, and their tools aren't called again. If other branches are still waiting, the run pauses again for the next one, with a new pause (and a new approval link). When none are left, the stage ends with every branch's result, in order, and the run goes on.
 
+Since each answer releases whichever branch the run is asking about, an answer has to say which pause it is for. Approval links and Slack buttons do. `POST /api/runs/<id>/signal` takes `pauseId` (`paused.pauseId` in `GET /api/runs/<id>`, which also gives the branch as `paused.branch`), and refuses with `409` an answer for a pause that's over, or a fan-out's or `each`'s branch approval sent without one, so a second click, or a tab left open, can't approve the next branch. `runtime.signal(runId, "approval", answer, { pauseId })` does the same in the library.
+
 ```halo
 pipeline Tidy(task: String) -> Result:
   task |* { Clerk.work(tools: [Files]), Clerk.review(tools: [Files]) }
