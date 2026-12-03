@@ -13,7 +13,7 @@ pipeline Build(task: String) -> Result:
   task |> Dev.work("Run it, and the tests, before you say it's done.")
 ```
 
-`sandbox: "auto"` gives `Dev` a computer of its own for each run: a Docker container if Docker is running here, otherwise an E2B or Daytona cloud sandbox if you've set `E2B_API_KEY` or `DAYTONA_API_KEY`. Nothing else needs declaring:
+`sandbox: "auto"` gives `Dev` a computer of its own for each run: a Docker container if Docker is running here, otherwise an E2B or Daytona cloud sandbox if you've set `E2B_API_KEY` or `DAYTONA_API_KEY`, and, only if you've installed the optional `unkernel` package and nothing above is available, Linux inside Halo itself. Nothing else needs declaring:
 
 - The agent gets a `Remote` tool named `DevSandbox` with `run`, `read`, `write`, `list` and the rest, and may call it without `tools:` on each call.
 - Its system prompt says the sandbox is there and to check its work in it.
@@ -23,17 +23,20 @@ The `Coder` preset is made for this: it reads before it writes, makes small chan
 
 ## Which sandbox
 
-| | Docker | E2B | Daytona |
-|---|---|---|---|
-| Needs | Docker running here | `E2B_API_KEY` | `DAYTONA_API_KEY` |
-| Costs | nothing | by usage | by usage |
-| Isolation | a container (shares this machine's kernel); `isolation: "vm"` with gVisor or Kata | its own VM | its own VM |
-| Your own image | any image you can pull or build (`image:`) | a template | a snapshot |
-| Allowed hosts (`hosts:`) | yes | no | no |
-| Forks, rewind, pauses without a running sandbox | yes | no | no |
-| Works on Fly, Render, Cloud Run | no: there's no Docker there | yes | yes |
+| | Docker | unkernel | E2B | Daytona |
+|---|---|---|---|---|
+| Needs | Docker running here | `bun add unkernel` and a Bun with JSPI (1.4) | `E2B_API_KEY` | `DAYTONA_API_KEY` |
+| Costs | nothing | nothing | by usage | by usage |
+| Isolation | a container (shares this machine's kernel); `isolation: "vm"` with gVisor or Kata | a WebAssembly sandbox: no host kernel shared, but it runs inside Halo's own process | its own VM | its own VM |
+| Your own image | any image you can pull or build (`image:`) | no `image:`: Alpine or Debian (`distro:`) | a template | a snapshot |
+| Speed | native | starts in about half a second, but CPU-bound work is 100x or more slower | native | native |
+| Allowed hosts (`hosts:`) | yes | yes (HTTPS only) | no | no |
+| `secrets:` | yes | no (refused) | no | no |
+| Forks, rewind, pauses without a running sandbox | yes | yes (snapshots are files of 20 to 50 MB) | no | no |
+| Works on Fly, Render, Cloud Run | no: there's no Docker there | probably, with a recent Bun and memory to spare; not tried | yes | yes |
+| Licence of what Halo uses | none to think about | the package's Linux kernel is GPL-2.0 (its SDK is MIT); Halo doesn't ship or require it | a service | a service |
 
-`"auto"` is a good default for something you'll run on a laptop, in CI and on a server: Docker where there is one, the cloud where there isn't. Name one (`"docker"`, `"e2b"`, `"daytona"`) when it matters. Each kind is described in [Remote Computers](../stdlib/remote.md).
+`"auto"` is a good default for something you'll run on a laptop, in CI and on a server: Docker where there is one, the cloud where there isn't. Name one (`"docker"`, `"unkernel"`, `"e2b"`, `"daytona"`) when it matters. `"unkernel"` is for when there is no Docker and you don't want a cloud account: it is the right choice for short edit-and-run loops and a poor one for builds, and it is not a wall to put code from strangers behind. `"auto"` picks it only last, and never for a declaration with `image:`, `secrets:` or `isolation: "vm"`. Each kind is described in [Remote Computers](../stdlib/remote.md).
 
 ## Giving it your project
 
@@ -56,7 +59,7 @@ tool Repo : Remote("auto", from: ".", hosts: ["pypi.org", "*.pythonhosted.org", 
 
 The sandbox gets no route out except through a proxy that allows those hosts, so `pip install` and `npm install` work, and the agent can't send your code anywhere else. A refused connection shows up in the command's result (`blocked: ["evil.example"]`) and in `context.meta.violations`. A program that ignores proxy settings can't get out at all.
 
-Allowed hosts are enforced by Docker sandboxes. If `"auto"` lands on E2B or Daytona, the run fails rather than quietly running without the allowlist. For an agent with `sandbox: "docker"` (one it owns), an `AllowHosts` policy does the same job and sits with its other policies; see [Allowed hosts](../stdlib/remote.md#allowed-hosts).
+Allowed hosts are enforced by Docker and unkernel sandboxes. If `"auto"` lands on E2B or Daytona, the run fails rather than quietly running without the allowlist. For an agent with `sandbox: "docker"` (one it owns), an `AllowHosts` policy does the same job and sits with its other policies; see [Allowed hosts](../stdlib/remote.md#allowed-hosts).
 
 ## Keeping your folder out of the agent's reach
 
@@ -166,7 +169,8 @@ Change `"yield"` to `{ "approved": false }` to check that a no stops the run bef
 - **Go back and try a different prompt.** With `@checkpoint` on the pipeline, `halo rewind` to a step restores the sandbox's files as they were after that step, so the new attempt starts from the same place. See [`halo rewind`](./plan-and-replay.md#halo-rewind).
 - **Replay without running anything.** `halo replay` feeds a recorded run's command results back, so you can rerun it with a changed prompt without starting a sandbox.
 - **Leftovers.** Sandboxes delete themselves when a run ends, or after `ttl_minutes` if Halo dies first. `@checkpoint` snapshots stay, for rewinding. `halo sandboxes` lists what's there and `halo sandboxes prune` removes it.
-- **Code you trust less.** A Docker container shares this machine's kernel. Use `isolation: "vm"` (with gVisor or Kata installed) or a cloud sandbox for code from strangers.
+- **Code you trust less.** A Docker container shares this machine's kernel, and an unkernel guest runs inside Halo's own process. Use `isolation: "vm"` (with gVisor or Kata installed) or a cloud sandbox for code from strangers.
+- **An unkernel command times out, or the first one is slow.** The guest is one emulated CPU: a loop or a build that takes a moment natively can take minutes. Give it a longer `timeout_ms`, keep the task small, or use Docker. The very first start also downloads the distro image.
 
 ## Next
 

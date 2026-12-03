@@ -4,7 +4,7 @@
  *   agent Dev [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "e2b"]       its own sandbox
  *   agent Dev [anthropic/claude-sonnet-4-5, sandbox: Lab]                         a Remote tool you declared
  *
- * With "e2b", "daytona" or "docker", the agent gets a Remote tool named `<Agent>Sandbox`: a fresh sandbox
+ * With "e2b", "daytona", "docker" or "unkernel", the agent gets a Remote tool named `<Agent>Sandbox`: a fresh sandbox
  * for each run, shared by that agent's calls in the run, deleted when the run ends. Naming a
  * declared Remote tool equips that tool instead, so a pipeline can put files in the same sandbox
  * before the agent works and take results out after (sandboxes are per tool and run).
@@ -12,9 +12,9 @@
  * Either way the agent may call it without `tools:` on each call (`tools: auto`, unless the
  * agent says otherwise), and its system prompt says the sandbox is there.
  *
- * `sandbox: "auto"` uses Docker when it's running, else E2B, else Daytona. Policies the agent
- * requires limit its own sandbox:
- *   AllowHosts("pypi.org", ...)    the hosts it may reach (hosts:; Docker only)
+ * `sandbox: "auto"` uses Docker when it's running, else E2B, else Daytona, else (as a last resort,
+ * when the unkernel package is installed) unkernel. Policies the agent requires limit its own sandbox:
+ *   AllowHosts("pypi.org", ...)    the hosts it may reach (hosts:; Docker and unkernel)
  *   AllowFiles("src/billing", ...) the project files it starts with and may write back (from: ".", files:)
  *   AllowSecrets("STRIPE_KEY", ...) the environment variables its commands get (secrets:; Docker only)
  */
@@ -22,7 +22,7 @@
 import type { Agent, PolicyDeclaration, ToolDeclaration, Value } from "../parser/types.js";
 import { scopePath } from "../parser/builtins.js";
 
-export const SANDBOX_SERVICES = ["e2b", "daytona", "docker", "auto"];
+export const SANDBOX_SERVICES = ["e2b", "daytona", "docker", "unkernel", "auto"];
 
 /** Whether every host `inner` matches is also matched by `outer` ("api.stripe.com" is within "*.stripe.com"). */
 export function hostWithin(inner: string, outer: string): boolean {
@@ -102,8 +102,9 @@ export function sandboxProblem(agent: Agent, tools: Map<string, ToolDeclaration>
   const rule = (k: string) => `Allow${k[0]!.toUpperCase()}${k.slice(1)}`;
   if (choice.kind === "service") {
     if (tools.has(choice.tool)) return `Agent "${agent.name}": sandbox: "${choice.service}" makes a tool named "${choice.tool}", but a tool of that name is already declared`;
-    const dockerOnly = named.filter((k) => k !== "files");
-    if (dockerOnly.length && (choice.service === "e2b" || choice.service === "daytona")) {
+    // hosts: Docker and unkernel enforce; secrets: only Docker does (an unkernel snapshot holds all of the guest's memory).
+    const dockerOnly = named.filter((k) => k !== "files" && !(k === "hosts" && choice.service === "unkernel"));
+    if (dockerOnly.length && (choice.service === "e2b" || choice.service === "daytona" || choice.service === "unkernel")) {
       return `Agent "${agent.name}": ${dockerOnly.map(rule).join(" and ")} ${dockerOnly.length > 1 ? "are" : "is"} enforced by Docker sandboxes; use sandbox: "docker" (or "auto"), or drop ${dockerOnly.length > 1 ? "them" : "it"}`;
     }
     return undefined;
@@ -113,7 +114,7 @@ export function sandboxProblem(agent: Agent, tools: Map<string, ToolDeclaration>
   }
   if (choice.kind === "tool") {
     const tool = tools.get(choice.tool);
-    if (!tool) return `Agent "${agent.name}": sandbox: ${choice.tool} is not "e2b", "daytona", "docker", "auto" or a declared Remote tool`;
+    if (!tool) return `Agent "${agent.name}": sandbox: ${choice.tool} is not "e2b", "daytona", "docker", "unkernel", "auto" or a declared Remote tool`;
     if (tool.provider !== "Remote") return `Agent "${agent.name}": sandbox: ${choice.tool} is a ${tool.provider} tool; it must be a Remote tool`;
   }
   return undefined;

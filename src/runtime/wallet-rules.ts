@@ -446,7 +446,7 @@ export function walletUnsafeTool(t: ToolDecl): string | undefined {
       return "runs git, which runs the repository's hooks and configured commands as you";
     case "Remote": {
       const spec = String(literal(argOf(t, 0)) ?? "").trim().toLowerCase();
-      if (!["docker", "e2b", "daytona", "auto"].includes(spec)) return "runs commands on a machine over SSH";
+      if (!["docker", "e2b", "daytona", "unkernel", "auto"].includes(spec)) return "runs commands on a machine over SSH";
       for (const k of ["from", "root"]) if (outside(argOf(t, k))) return `copies files from outside the project (${k}:)`;
       return undefined;
     }

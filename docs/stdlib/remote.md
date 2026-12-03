@@ -1,13 +1,14 @@
 # Remote Computers
 
-`Remote` gives an agent a computer somewhere else to run commands on and move files to. That can be a machine you already have, reached over SSH, or a fresh sandbox that exists only for one run and is deleted afterwards: in the cloud, or a Docker container on this machine.
+`Remote` gives an agent a computer somewhere else to run commands on and move files to. That can be a machine you already have, reached over SSH, or a fresh sandbox that exists only for one run and is deleted afterwards: in the cloud, a Docker container on this machine, or Linux running inside Halo's own process.
 
 ```halo
 tool Box : Remote("deploy@build.example.com")        // a machine you reach over SSH
 tool Lab : Remote("e2b")                              // a fresh cloud sandbox from E2B
 tool Lab : Remote("daytona", snapshot: "python")      // ... or from Daytona
 tool Lab : Remote("docker", image: "node:22")         // ... or a container on this machine
-tool Lab : Remote("auto")                             // Docker if it's running, else E2B, else Daytona
+tool Lab : Remote("unkernel")                         // ... or Linux in WebAssembly, inside Halo (no Docker, optional package)
+tool Lab : Remote("auto")                             // Docker if it's running, else E2B, else Daytona, else unkernel if installed
 ```
 
 Every kind has the same methods, so an agent or pipeline doesn't need to know which one it has:
@@ -23,7 +24,7 @@ Every kind has the same methods, so an agent or pipeline doesn't need to know wh
 | `info` | | `{ backend, host }` or `{ backend, id }` | read |
 | `diff` | `path` (only under it) | `{ files: [{ path, status }], patch }`: what changed since the sandbox started | read |
 | `apply` | `to` (local, default: the `from:` folder), `path` | `{ to, written, deleted }`: the changes, written back here | write |
-| `keep` | `fork` | `{ fork, snapshot }`: carry on from a fan-out branch's sandbox (Docker) | external |
+| `keep` | `fork` | `{ fork, snapshot }`: carry on from a fan-out branch's sandbox (Docker, unkernel) | external |
 
 - Commands run in a shell on the remote computer. Remote paths are relative to the home folder.
 - When stdout is JSON, it's also returned parsed, as `json`.
@@ -44,7 +45,7 @@ pipeline Build(task: String) -> Result:
   task |> Dev.work("Run it, and the tests, before you say it's done.")
 ```
 
-With `sandbox: "e2b"`, `sandbox: "daytona"` or `sandbox: "docker"`, nothing else needs declaring:
+With `sandbox: "e2b"`, `"daytona"`, `"docker"` or `"unkernel"`, nothing else needs declaring:
 
 - The agent gets a `Remote` tool named after itself (`DevSandbox`), with a fresh sandbox for each run.
 - Every call the agent makes in a run uses the same sandbox, so `Dev.work` can build something and a later `Dev.check` can test it. Agents never share one.
@@ -76,10 +77,46 @@ A run gets its sandbox on its first call to the tool. The same sandbox is used f
 | `"e2b"` | `E2B_API_KEY` | `template:` (default `"base"`), `ttl_minutes:` (30), `user:` (`"user"`), `apiUrl:` |
 | `"daytona"` | `DAYTONA_API_KEY` | `snapshot:`, `idle_minutes:` (15), `target:` (or `DAYTONA_TARGET`), `organization:` (or `DAYTONA_ORGANIZATION_ID`), `apiUrl:` (or `DAYTONA_API_URL`) |
 | `"docker"` | none (Docker running here) | `image:` (`"python:3.12-slim"`), `ttl_minutes:` (30), `network:` (`true`), `memory:` (`"2g"`), `cpus:` (2), `pids:` (512), `start_timeout_ms:` (300000), `docker:` (the docker program, e.g. `"podman"`) |
-
-| `"auto"` | whichever it picks | Docker when it's running (and has a VM runtime, with `isolation: "vm"`), else E2B with `E2B_API_KEY`, else Daytona with `DAYTONA_API_KEY`. The options of whichever it picks apply. One run never switches |
+| `"unkernel"` | none (the `unkernel` package, [below](#unkernel-linux-inside-halo)) | `distro:` (`"alpine"`), `memory:` (`"512m"`), `network:` (`false`), `start_timeout_ms:` (120000) |
+| `"auto"` | whichever it picks | Docker when it's running (and has a VM runtime, with `isolation: "vm"`), else E2B with `E2B_API_KEY`, else Daytona with `DAYTONA_API_KEY`, else, last of all, unkernel when its package is installed (and the declaration has no `image:`, `secrets:` or `isolation: "vm"`, which it can't give). The options of whichever it picks apply. One run never switches |
 
 `apiKey:` on the declaration overrides the environment variable. If Halo exits before it can delete a sandbox, the service deletes it: E2B after `ttl_minutes`, Daytona once it has been idle for `idle_minutes`. Daytona returns stdout and stderr together, in `stdout`.
+
+## unkernel: Linux inside Halo
+
+`Remote("unkernel")` runs a real Linux kernel, compiled to WebAssembly, inside Halo's own process, with Alpine (or Debian) on top. It needs no Docker, no account and no root, so it works where nothing else does: a CI runner without Docker, a laptop, a host that can only run Bun.
+
+```halo
+tool Lab : Remote("unkernel")
+tool Lab : Remote("unkernel", distro: "debian", memory: "1g", network: true)
+agent Dev [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "unkernel"]
+```
+
+It is an optional package. Halo never installs it and works without it:
+
+```bash
+bun add unkernel        # next to Halo (bun add -g unkernel for a global Halo)
+```
+
+Without it, `Remote("unkernel")` fails saying so. It also needs WebAssembly JSPI (JavaScript Promise Integration), which Bun 1.4 has (it was tried on 1.4.5); Halo checks first and says what's missing, before booting anything. The first start downloads the Alpine image (about 4 MB, 78 MB for Debian) into `~/.cache/unkernel`; after that it starts in about half a second.
+
+What to know before choosing it:
+
+- **It is slow for CPU-bound work.** The guest is one emulated aarch64 CPU, with a JIT. Starting a program, reading files and short scripts are fine (tens of milliseconds). A shell loop of 20,000 iterations took about 8 seconds and `seq 100000 | sort -r` about 12 on a 2019 laptop, against milliseconds natively; `apk add` of a package takes tens of seconds. Use it for small edits, short scripts and a few unit tests, not for builds or large test suites, and raise `timeout_ms` if you need to.
+- **Isolation is the WebAssembly engine, not a hypervisor.** The guest shares no kernel with this machine and has no files, devices or environment of yours, but it runs inside Halo's process, which holds your API keys. A bug in the engine is a way out into Halo. That is a different trade from a container or a cloud VM, and weaker than a cloud VM: for code from strangers, use E2B or Daytona.
+- **Alpine is small.** busybox only: no `bash`, `git` or Python until you `apk add` them (which needs `network: true`; with `hosts:` it needs the package mirror's name, `dl-cdn.alpinelinux.org`, and was not tried). Debian has `bash`. There is no `image:`: it can't run container images (`image:` and `isolation: "vm"` are errors).
+- **The guest has no network** unless you ask. `network: true` reaches the public internet through this machine's sockets, but never a private, loopback or link-local address (your LAN, `localhost`, a cloud's metadata service). Commands see no way out otherwise: a name doesn't resolve.
+- **Memory:** `memory:` is the guest's, from 64m to 2g. Each running guest also takes roughly 100 to 200 MB of Halo's own, and a snapshot of one, 20 to 50 MB of disk.
+- **One thread:** guests share Halo's thread, so branches of a fan-out take turns on CPU-bound work instead of running in parallel.
+- **Licence:** the package is `MIT AND GPL-2.0-only`: its SDK is MIT, and the Linux kernel inside is GPL-2.0. Halo doesn't ship it; if you ship Halo together with it, you ship a GPL-2.0 kernel and take on what that asks of you.
+
+Everything else works as in other sandboxes: `from:`, `files:`, `diff`, `apply`, `upload` and `download`, `read`, `write`, `list`, timeouts (the command and its background jobs are killed, and what it printed so far is returned), and a command's output over 8 MB is cut and the command stopped.
+
+**`hosts:`** works, and is enforced the way Docker's proxy does, without a proxy: the guest's network is Halo's own. A name resolves only if `hosts:` allows it, only to a public address; a connection goes only to an address one of those names resolved to, on port 443, and its TLS server name must be that name. Anything else (another host, a bare IP, port 80, a handshake for another site on the same address) is refused, listed as `blocked`, and recorded as an `AllowHosts` violation. Plain HTTP and other ports are not available with `hosts:`.
+
+**Forks, rewind and pauses** work: a snapshot of the guest's memory is a file in `~/.cache/halo/unkernel-snapshots` (`XDG_CACHE_HOME` moves it), each branch of a fan-out starts from the parent's and runs in its own guest, and `keep(fork: n)` carries one on. A `@checkpoint`'s and a pause's snapshots are kept until you delete them: `halo sandboxes` doesn't list unkernel's yet. A snapshot restores only into the same version of the package and, if it was taken with a network, a sandbox with one.
+
+**`secrets:` is refused** with unkernel (an error, not ignored): a snapshot holds all of the guest's memory, so Halo can't keep a secret out of it the way it does for Docker. `AllowSecrets` for a sandbox agent is refused too.
 
 ## Docker sandboxes
 
@@ -140,7 +177,7 @@ Paths are relative to the `from:` folder, with no leading `/` and no `..`. For a
 
 ## Forks
 
-In a Docker sandbox, each branch of a fan-out (`|* { ... }` or `|* each`) gets its own copy of the sandbox as it was when the fan-out started. Three attempts at a fix don't trip over each other, and each starts from the same files. After the fan-out, `keep(fork: n)` carries on with branch `n`'s sandbox:
+In a Docker or unkernel sandbox, each branch of a fan-out (`|* { ... }` or `|* each`) gets its own copy of the sandbox as it was when the fan-out started. Three attempts at a fix don't trip over each other, and each starts from the same files. After the fan-out, `keep(fork: n)` carries on with branch `n`'s sandbox:
 
 ```halo
 tool Lab : Remote("docker", from: ".")
@@ -156,7 +193,7 @@ pipeline BestOfThree(task: String) -> Result:
     |> Lab.diff()
 ```
 
-A branch that never used the sandbox has nothing to keep. The branches' containers stop when the fan-out ends; what they did is kept as snapshots (images) until the run ends. E2B and Daytona sandboxes don't fork: a fan-out's branches share the run's one sandbox.
+A branch that never used the sandbox has nothing to keep. The branches' containers stop when the fan-out ends; what they did is kept as snapshots (images) until the run ends. E2B and Daytona sandboxes don't fork: a fan-out's branches share the run's one sandbox. (An unkernel fork is a copy of the guest's memory, saved to a file: 20 to 50 MB and a second or two each.)
 
 ## Rewind and pauses
 
@@ -169,7 +206,7 @@ Snapshots are images named `halo-sandbox:...`, labelled `created-by=halo`. `halo
 
 ## Allowed hosts
 
-`hosts:` lets a Docker sandbox reach only those hosts. `"*.pythonhosted.org"` means that domain and its subdomains:
+`hosts:` lets a Docker or unkernel sandbox reach only those hosts (for unkernel, see [above](#unkernel-linux-inside-halo) for how). `"*.pythonhosted.org"` means that domain and its subdomains:
 
 ```halo
 tool Lab : Remote("docker", hosts: ["pypi.org", "*.pythonhosted.org", "registry.npmjs.org"])
@@ -194,7 +231,7 @@ agent Dev [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "docker"]
   requires Deps
 ```
 
-Several `AllowHosts` policies narrow, by pattern: `AllowHosts("*.stripe.com")` and `AllowHosts("api.stripe.com", "pypi.org")` together allow only `api.stripe.com`. `AllowHosts` needs a sandbox the agent owns (`sandbox: "docker"` or `"auto"`); for a `Remote` tool shared with the pipeline, put `hosts:` on its declaration. E2B and Daytona can't enforce it, so `hosts:` with them is an error rather than a promise Halo can't keep; `network: false` is the way to cut a Docker sandbox off entirely.
+Several `AllowHosts` policies narrow, by pattern: `AllowHosts("*.stripe.com")` and `AllowHosts("api.stripe.com", "pypi.org")` together allow only `api.stripe.com`. `AllowHosts` needs a sandbox the agent owns (`sandbox: "docker"` or `"auto"`); for a `Remote` tool shared with the pipeline, put `hosts:` on its declaration. Docker and [unkernel](#unkernel-linux-inside-halo) enforce it. E2B and Daytona can't, so `hosts:` with them is an error rather than a promise Halo can't keep; `network: false` is the way to cut a Docker sandbox off entirely.
 
 ## Secrets
 
@@ -209,7 +246,7 @@ tool Pay : Remote("docker", from: ".", files: ["src/billing"], secrets: ["STRIPE
 - File content that holds a secret's value doesn't leave the sandbox: a `read` that would come back as base64, a `download`, and an `apply` that includes such a file are refused (`apply` then writes nothing).
 - Masking catches accidents, not an agent set on getting a secret out: it can encode the value first. What stops that is `hosts:`, so the code holding the secret can reach only the service it's for.
 - A secret that isn't set is an error when the sandbox starts. Write names (`secrets: ["STRIPE_TEST_KEY"]`), not values (`Env.STRIPE_TEST_KEY`); the validator says so. Names that change how the shell or Docker runs (`PATH`, `HOME`, `LD_*`, `DOCKER_*`, `*_PROXY`…) can't be secrets.
-- Only Docker sandboxes take `secrets:`, as with `hosts:`. Give a secret to a sandbox with `hosts:` so the code that holds it can reach only the service it's for.
+- Only Docker sandboxes take `secrets:`; E2B, Daytona and unkernel refuse it. Give a secret to a sandbox with `hosts:` so the code that holds it can reach only the service it's for.
 
 ## Sandbox agents' limits
 
@@ -228,7 +265,7 @@ agent Payments [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "docker"]
   requires Billing
 ```
 
-Several policies narrow: each path, host and secret must be allowed by every rule of its kind. So a broad policy for a role and a narrow one for a task combine into the narrow one. For a `Remote` tool shared with the pipeline, put `hosts:`, `files:` and `secrets:` on its declaration instead; the policies are an error there. `AllowHosts` and `AllowSecrets` need Docker; `AllowFiles` works with every sandbox kind.
+Several policies narrow: each path, host and secret must be allowed by every rule of its kind. So a broad policy for a role and a narrow one for a task combine into the narrow one. For a `Remote` tool shared with the pipeline, put `hosts:`, `files:` and `secrets:` on its declaration instead; the policies are an error there. `AllowHosts` needs Docker or unkernel and `AllowSecrets` needs Docker; `AllowFiles` works with every sandbox kind.
 
 ## Isolation
 
@@ -239,7 +276,7 @@ tool Lab : Remote("docker", isolation: "vm")
 tool Lab : Remote("auto", isolation: "vm")       // a Docker VM runtime if there is one, else E2B or Daytona
 ```
 
-E2B and Daytona run each sandbox in its own VM already.
+E2B and Daytona run each sandbox in its own VM already. unkernel is not a hypervisor (see [above](#unkernel-linux-inside-halo)), so `isolation: "vm"` with it is an error.
 
 ## A machine over SSH
 

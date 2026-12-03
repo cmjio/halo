@@ -13,6 +13,7 @@ import { validate } from "../src/parser/validate";
 import { HaloRuntime, verifyTrace } from "../src/runtime/runtime";
 import { intersectFiles, intersectHosts, sandboxLimits, withSandbox } from "../src/runtime/sandbox-agents";
 import { chooseSandbox, closeRemoteSessions, dockerRunArgs, mask, pickVmRuntime, remote } from "../src/runtime/providers/remote";
+import { useUnkernelSdk } from "../src/runtime/providers/unkernel";
 import { compareTrees, credentialFile, hostAllowed, parseHashes, privateAddress, tarball, tlsServerName } from "../src/runtime/providers/sandbox-kit";
 import { HOST_PATTERN, RESERVED_SECRET } from "../src/parser/builtins";
 import type { ToolCall, ToolServices } from "../src/runtime/tools";
@@ -243,7 +244,10 @@ describe("Isolation and auto", () => {
     expect(await chooseSandbox({ docker: down, env: { E2B_API_KEY: "k" } })).toBe("e2b");
     expect(await chooseSandbox({ docker: down, env: { DAYTONA_API_KEY: "k" } })).toBe("daytona");
     expect(await chooseSandbox({ docker: down, env: {} })).toBeUndefined();
+    // As on a machine without the optional unkernel package, whether or not this one has it.
+    useUnkernelSdk("missing");
     await expect(remote(makeCall("info", {}, { 0: "auto", docker: down }, "auto1"), services())).rejects.toThrow(/found no sandbox/);
+    useUnkernelSdk(undefined);
     expect(await chooseSandbox({ docker, isolation: "vm", env: { E2B_API_KEY: "k" } })).toBe("e2b"); // the fake reports only runc
     const r = (await remote(makeCall("info", {}, { 0: "auto", docker }, "auto2"), services())) as any;
     expect(r.backend).toBe("docker");

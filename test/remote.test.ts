@@ -746,6 +746,6 @@ pipeline Go(t: String) -> Result:
   test("the editor completes sandbox:", () => {
     const src = `tool Lab : Remote("e2b")\nagent A [m/x, sandbox: `;
     const labels = getCompletions(src, { line: 1, character: 24 }).map((c) => c.label);
-    expect(labels).toEqual(['"e2b"', '"daytona"', '"docker"', '"auto"', "Lab"]);
+    expect(labels).toEqual(['"e2b"', '"daytona"', '"docker"', '"unkernel"', '"auto"', "Lab"]);
   });
 });

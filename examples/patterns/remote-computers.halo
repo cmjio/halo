@@ -21,7 +21,7 @@ tool Deps : Remote("docker", image: "python:3.12-slim", hosts: ["pypi.org", "*.p
 tool Box : Remote("deploy@build.example.com", connect_timeout: 10)
 
 // A sandbox agent: its own fresh sandbox for each run, with nothing else to declare.
-// "auto" is Docker when it's running, else E2B or Daytona.
+// "auto" is Docker when it's running, else E2B or Daytona, else (if installed) unkernel.
 agent Dev [anthropic/claude-sonnet-4-5, preset: Coder, sandbox: "auto"]
 
 // This one works in Lab, so the pipeline can put files in before and take them out after.

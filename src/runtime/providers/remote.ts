@@ -6,6 +6,7 @@
  *   tool Lab  : Remote("e2b")                             a fresh cloud sandbox from E2B (E2B_API_KEY)
  *   tool Lab  : Remote("daytona", snapshot: "python")     ... or from Daytona (DAYTONA_API_KEY)
  *   tool Lab  : Remote("docker", image: "node:22")        ... or a container on this machine (Docker)
+ *   tool Lab  : Remote("unkernel")                        ... or Linux in this process (WebAssembly; optional `unkernel` package)
  *
  *     run(command, cwd?, env?, timeout_ms?)  →  { command, stdout, stderr, exitCode, timedOut, json? }
  *     read(path)                             →  { path, content, bytes, encoding }
@@ -59,7 +60,8 @@ import { confine, workspaceRoot } from "./workspace.js";
 import { unifiedDiff } from "../../diff.js";
 import { mask, maskDeep, maskError } from "../secret-mask.js";
 import { inFiles, RESERVED_SECRET, scopePath, SECRET_NAME } from "../../parser/builtins.js";
-import { compareTrees, credentialFile, hashCommand, HOST_PATTERN, parseHashes, projectFiles, PROXY_SCRIPT, sha256Hex, tarball, type FileChange } from "./sandbox-kit.js";
+import { removeSnapshots, snapshotDir, unkernelMachine, unkernelOptions, unkernelUsable } from "./unkernel.js";
+import { compareTrees, credentialFile, hashCommand, HOST_PATTERN, parseHashes, prelude, projectFiles, PROXY_SCRIPT, sha256Hex, tarball, type FileChange } from "./sandbox-kit.js";
 
 const METHODS = ["run", "read", "write", "list", "upload", "download", "info", "diff", "apply", "keep"];
 const MAX_OUTPUT = 100_000;
@@ -86,7 +88,7 @@ export interface ExecOptions {
 
 /** One remote computer, whichever kind. */
 export interface Machine {
-  backend: "ssh" | "e2b" | "daytona" | "docker";
+  backend: "ssh" | "e2b" | "daytona" | "docker" | "unkernel";
   /** The host (ssh) or sandbox id. */
   id: string;
   /** ssh: who and where, and how the host's key is checked, for the audit trail. */
@@ -95,7 +97,7 @@ export interface Machine {
   /** timeoutMs: give up after this long; maxBytes: refuse a file bigger than this, without reading it all. */
   read(path: string, signal: AbortSignal, opts?: { timeoutMs?: number; maxBytes?: number; report?: ExecOptions["report"] }): Promise<Uint8Array>;
   write(path: string, bytes: Uint8Array, signal: AbortSignal, opts?: { timeoutMs?: number; report?: ExecOptions["report"] }): Promise<void>;
-  /** Save the sandbox's files as something a new sandbox can start from (Docker: an image). */
+  /** Save the sandbox's files as something a new sandbox can start from (Docker: an image; unkernel: a file). */
   snapshot?(): Promise<string>;
   close(): Promise<void>;
 }
@@ -117,13 +119,8 @@ function clip(text: string): string {
   return text.length > MAX_OUTPUT ? `${text.slice(0, MAX_OUTPUT)}\n… (cut at ${MAX_OUTPUT} characters)` : text;
 }
 
-/** A `cd` and `export`s in front of a command, every value quoted. */
-export function prelude(cwd: string | undefined, env: Record<string, string>): string {
-  let out = "";
-  for (const [k, v] of Object.entries(env)) out += `export ${k}=${q(v)}; `;
-  if (cwd) out += `cd -- ${q(cwd)} && `;
-  return out;
-}
+// prelude lives in sandbox-kit.ts, so the unkernel backend can use it without importing this file.
+export { prelude };
 
 // ── SSH ──
 
@@ -1144,7 +1141,11 @@ async function dropSnapshots(runId?: string): Promise<void> {
   for (const [ref] of drop) made.delete(ref);
   const byDocker = new Map<string, string[]>();
   for (const [ref, o] of drop) byDocker.set(o.docker, [...(byDocker.get(o.docker) ?? []), ref]);
-  for (const [docker, refs] of byDocker) await spawnProgram([docker, "rmi", ...refs], { timeoutMs: 60_000, signal: quiet() }).catch(() => {});
+  for (const [docker, refs] of byDocker) {
+    // An empty docker is an unkernel snapshot: a file, not an image.
+    if (!docker) removeSnapshots(refs);
+    else await spawnProgram([docker, "rmi", ...refs], { timeoutMs: 60_000, signal: quiet() }).catch(() => {});
+  }
 }
 
 async function dockerMachine(call: ToolCall, signal: AbortSignal, from?: string, secrets?: Map<string, string>): Promise<Machine> {
@@ -1305,7 +1306,7 @@ const seeds = new Map<string, Seed>();
 /** The sandboxes each branch of a fan-out ended with, for `keep(fork: n)`, by (tool, run, the fan-out's own branch). */
 const forks = new Map<string, Seed[]>();
 /** What `Remote("auto")` chose, by (tool, run), so a run doesn't switch backends halfway. */
-const autoChoices = new Map<string, Promise<"docker" | "e2b" | "daytona">>();
+const autoChoices = new Map<string, Promise<"docker" | "e2b" | "daytona" | "unkernel">>();
 
 const sKey = (tool: string, runId: string, branch = "") => `${tool}\0${runId}\0${branch}`;
 const parentBranch = (branch: string) => (branch.includes("/") ? branch.slice(0, branch.lastIndexOf("/")) : "");
@@ -1445,29 +1446,37 @@ export async function endRemoteScope(runId: string, branch: string): Promise<voi
   await Promise.all(own.map((s) => closeSession(sKey(s.tool, s.runId, s.branch))));
 }
 
-/** `Remote("auto")`: Docker when it's running (with a VM runtime, for isolation: "vm"), else E2B, else Daytona. */
-export async function chooseSandbox(opts: { docker: string; isolation?: unknown; env: Record<string, string | undefined>; apiKey?: unknown }): Promise<"docker" | "e2b" | "daytona" | undefined> {
+/**
+ * `Remote("auto")`: Docker when it's running (with a VM runtime, for isolation: "vm"), else E2B, else
+ * Daytona, and only then, as a last resort, unkernel: when `unkernel` says the package is installed and
+ * this runtime can run it. It is left out unless a caller passes it, and resolveBackend does not for a
+ * declaration it can't serve (image:, secrets:, isolation: "vm").
+ */
+export async function chooseSandbox(opts: { docker: string; isolation?: unknown; env: Record<string, string | undefined>; apiKey?: unknown; unkernel?: () => Promise<boolean> }): Promise<"docker" | "e2b" | "daytona" | "unkernel" | undefined> {
   if (await dockerAvailable(opts.docker)) {
     if (opts.isolation !== "vm" || pickVmRuntime(await dockerRuntimes(opts.docker))) return "docker";
   }
   if (opts.env.E2B_API_KEY) return "e2b";
   if (opts.env.DAYTONA_API_KEY) return "daytona";
+  if (opts.unkernel && (await opts.unkernel())) return "unkernel";
   return undefined;
 }
 
-async function resolveBackend(call: ToolCall, services: ToolServices): Promise<"ssh" | "e2b" | "daytona" | "docker"> {
+async function resolveBackend(call: ToolCall, services: ToolServices): Promise<"ssh" | "e2b" | "daytona" | "docker" | "unkernel"> {
   const backend = backendOf(call.config(0));
   if (!backend) throw configError(call, `needs a host or a sandbox service, e.g. Remote("deploy@build.example.com"), Remote("e2b") or Remote("docker")`);
   if (backend !== "auto") return backend;
   const key = `${call.tool.name}\0${call.runId ?? ""}`;
   let choice = autoChoices.get(key);
   if (!choice) {
-    choice = chooseSandbox({ docker: (call.config("docker") as string | undefined) ?? "docker", isolation: call.config("isolation"), env: services.env ?? process.env }).then((c) => {
+    // unkernel is a last resort, and only for a declaration it can honour: no image, no secrets, no hypervisor.
+    const lastResort = call.config("image") === undefined && call.config("secrets") === undefined && call.config("isolation") !== "vm";
+    choice = chooseSandbox({ docker: (call.config("docker") as string | undefined) ?? "docker", isolation: call.config("isolation"), env: services.env ?? process.env, unkernel: lastResort ? unkernelUsable : undefined }).then((c) => {
       if (c) return c;
       const vm = call.config("isolation") === "vm";
       throw configError(
         call,
-        `Remote("auto") found no sandbox to use: ${vm ? "Docker isn't running or has no VM runtime (gVisor or Kata)" : "Docker isn't running"}, and neither E2B_API_KEY nor DAYTONA_API_KEY is set`,
+        `Remote("auto") found no sandbox to use: ${vm ? "Docker isn't running or has no VM runtime (gVisor or Kata)" : "Docker isn't running"}, and neither E2B_API_KEY nor DAYTONA_API_KEY is set${lastResort ? ", and the unkernel package isn't installed (or this runtime can't run it)" : ""}`,
       );
     });
     autoChoices.set(key, choice);
@@ -1493,9 +1502,9 @@ async function session(call: ToolCall, services: ToolServices): Promise<Session>
   }
   if (call.config("reuse") !== undefined) throw configError(call, `reuse: shares a connection to a machine over SSH, and ${backend} is a sandbox`);
   const runId = call.runId ?? "";
-  // Only Docker sandboxes fork; a fan-out's branches share one E2B or Daytona sandbox, as they always
+  // Only Docker and unkernel sandboxes fork; a fan-out's branches share one E2B or Daytona sandbox, as they always
   // have, except that each `within` scope gets its own (never the run's, made without its limits).
-  const branch = backend === "docker" ? (call.branch ?? "") : scopeOf(call.branch ?? "");
+  const branch = backend === "docker" || backend === "unkernel" ? (call.branch ?? "") : scopeOf(call.branch ?? "");
   const key = sKey(call.tool.name, runId, branch);
   const existing = sessions.get(key);
   if (existing) return existing;
@@ -1521,12 +1530,23 @@ async function session(call: ToolCall, services: ToolServices): Promise<Session>
         if (b === "" || scopeBoundary(b)) break;
       }
     }
-    for (const k of ["hosts", "secrets"]) {
-      if (backend !== "docker" && call.config(k) !== undefined) throw configError(call, `${k}: is enforced by Docker sandboxes, and this one is ${backend}; use Remote("docker"), or drop ${k}:`);
+    if (backend !== "docker" && backend !== "unkernel" && call.config("hosts") !== undefined) throw configError(call, `hosts: is enforced by Docker and unkernel sandboxes, and this one is ${backend}; use Remote("docker"), or drop hosts:`);
+    if (backend !== "docker" && call.config("secrets") !== undefined) {
+      throw configError(call, backend === "unkernel" ? `secrets: is enforced by Docker sandboxes; an unkernel sandbox's snapshots hold all of its memory, so it can't promise to keep a secret out of them. Use Remote("docker"), or drop secrets:` : `secrets: is enforced by Docker sandboxes, and this one is ${backend}; use Remote("docker"), or drop secrets:`);
     }
     fileList(call); // check files: before starting anything
     s.secrets = secretValues(call, services);
-    const m = backend === "e2b" ? await e2bMachine(call, services, create) : backend === "daytona" ? await daytonaMachine(call, services, create) : await dockerMachine(call, create, seed?.image, s.secrets);
+    const m =
+      backend === "e2b"
+        ? await e2bMachine(call, services, create)
+        : backend === "daytona"
+          ? await daytonaMachine(call, services, create)
+          : backend === "unkernel"
+            ? await unkernelMachine(
+                { ...unkernelOptions(call, hostList(call)), tool: call.tool.name, dir: snapshotDir(services.env ?? process.env), from: seed?.image, onSnapshot: (ref) => made.set(ref, { docker: "", runId }) },
+                create,
+              )
+            : await dockerMachine(call, create, seed?.image, s.secrets);
     s.image = seed?.image;
     try {
       const from = call.config("from");
@@ -1633,7 +1653,7 @@ async function keep(call: ToolCall): Promise<unknown> {
   const branch = call.branch ?? "";
   const n = Number(call.named.fork ?? (call.implicitInput ? undefined : call.positional[0]));
   const kept = forks.get(sKey(call.tool.name, runId, branch));
-  if (!kept?.length) throw fail(call, `has no forks to keep: a Docker sandbox forks when the branches of a |* fan-out or each call it`, "TOOL_ARGUMENT");
+  if (!kept?.length) throw fail(call, `has no forks to keep: a Docker or unkernel sandbox forks when the branches of a |* fan-out or each call it`, "TOOL_ARGUMENT");
   if (!Number.isInteger(n) || !kept[n]) throw fail(call, `fork: must be the index of a branch that used the sandbox (0–${kept.length - 1}), got ${JSON.stringify(call.named.fork ?? call.positional[0])}`, "TOOL_ARGUMENT");
   const key = sKey(call.tool.name, runId, branch);
   await closeSession(key);

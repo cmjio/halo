@@ -9,6 +9,15 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { shellQuote as q } from "../shell.js";
+
+/** A `cd` and `export`s in front of a command, every value quoted. */
+export function prelude(cwd: string | undefined, env: Record<string, string>): string {
+  let out = "";
+  for (const [k, v] of Object.entries(env)) out += `export ${k}=${q(v)}; `;
+  if (cwd) out += `cd -- ${q(cwd)} && `;
+  return out;
+}
 
 // ── tar ──
 
