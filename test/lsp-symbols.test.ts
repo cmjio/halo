@@ -120,3 +120,17 @@ test("halo lsp answers over stdio", async () => {
   expect(out).toContain('"referencesProvider":true');
   expect(out).toContain('"documentSymbolProvider":true');
 }, 20000);
+
+test("hover knows typed-stage syntax: a pipeline's requires, and a schema that names a type", () => {
+  const src = `schema Severity = "low" | "high"
+policy Careful : MaxSpend(1.00)
+agent A [anthropic/claude-sonnet-4-5]
+pipeline P(x: String?) -> Severity requires Careful:
+  x |> A.run("go")
+`;
+  const alias = getHover(src, { line: 0, character: 8 });
+  expect(JSON.stringify(alias)).toContain('= `\\"low\\" | \\"high\\"`');
+  const pipe = JSON.stringify(getHover(src, { line: 3, character: 10 }));
+  expect(pipe).toContain("requires Careful");
+  expect(pipe).toContain("every agent call in it is also held to Careful");
+});

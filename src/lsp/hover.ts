@@ -59,10 +59,11 @@ function describe(ast: ParseResult, name: string, show: (s: string) => string = 
   if (policy) return `**policy ${show(policy.name)}**\n\n${policy.rules.map((r) => `- \`${r.name}(${r.args.map(show).join(", ")})\``).join("\n")}`;
   const pipeline = ast.pipelines.find((p) => p.name === name);
   if (pipeline) {
-    const sig = `${show(pipeline.name)}(${pipeline.params.map((p) => `${p.name}: ${show(p.type)}`).join(", ")})${pipeline.returnType ? ` -> ${show(pipeline.returnType)}` : ""}`;
-    return `**pipeline** \`${sig}\` — ${pipeline.pipeline.length} stage(s)`;
+    const sig = `${show(pipeline.name)}(${pipeline.params.map((p) => `${p.name}: ${show(p.type)}`).join(", ")})${pipeline.returnType ? ` -> ${show(pipeline.returnType)}` : ""}${pipeline.requires?.length ? ` requires ${pipeline.requires.join(", ")}` : ""}`;
+    return `**pipeline** \`${sig}\` — ${pipeline.pipeline.length} stage(s)${pipeline.requires?.length ? `; every agent call in it is also held to ${pipeline.requires.join(", ")}` : ""}`;
   }
   const schema = ast.schemas.find((s) => s.name === name);
+  if (schema?.alias) return `**schema ${show(schema.name)}** = \`${schema.alias}\``;
   if (schema) return `**schema ${show(schema.name)}**\n\n${schema.fields.map((f) => `- ${f.name}: \`${show(f.type)}\``).join("\n")}`;
   return undefined;
 }

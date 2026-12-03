@@ -50,9 +50,9 @@ module.exports = grammar({
     store_decl: ($) => seq("store", field("name", $.identifier), ":", field("provider", $.identifier), $.call_args),
 
     // === Schema ===
-    schema_decl: ($) => seq("schema", field("name", $.identifier), "{", repeat(seq($.schema_field, optional(","))), "}"),
+    schema_decl: ($) => seq("schema", field("name", $.identifier), choice(seq("{", repeat(seq($.schema_field, optional(","))), "}"), seq("=", $.type_expr))),
 
-    schema_field: ($) => seq(field("name", $._name), ":", $.type_ref),
+    schema_field: ($) => seq(field("name", $._name), ":", $.type_expr),
 
     // === Agent ===
     agent_decl: ($) =>
@@ -86,14 +86,20 @@ module.exports = grammar({
         "(",
         optional(commaSep1($.param)),
         ")",
-        optional(seq("->", $.type_ref)),
+        optional(seq("->", $.type_expr)),
+        optional(seq("requires", commaSep1($.identifier))),
         ":",
         $.pipeline,
       ),
 
-    param: ($) => seq(field("name", $.identifier), ":", field("type", $.type_ref)),
+    param: ($) => seq(field("name", $.identifier), ":", field("type", $.type_expr)),
 
-    type_ref: ($) => prec.right(seq($.identifier, repeat(seq(".", $.identifier)), optional(seq("<", commaSep1($.type_ref), ">")))),
+    // `String`, `Array<String>`, `String?`, `"low" | "high"`, `Approved | Rejected`
+    type_expr: ($) => seq($._type_term, repeat(seq("|", $._type_term)), optional("?")),
+
+    _type_term: ($) => choice($.type_ref, $.string),
+
+    type_ref: ($) => prec.right(seq($.identifier, repeat(seq(".", $.identifier)), optional(seq("<", commaSep1($.type_expr), ">")))),
 
     // === Pipeline ===
     pipeline: ($) => prec.right(choice(seq(field("head", $._expression), repeat($.pipeline_stage)), repeat1($.pipeline_stage))),
