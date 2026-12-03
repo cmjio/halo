@@ -1,5 +1,33 @@
 [
   {
+    "name": "@halo/aws",
+    "description": "AWS: S3, Lambda, CloudWatch Logs, DynamoDB, SQS and tagged-resource search, with signed requests (runs its own code)",
+    "latest": "1.0.0",
+    "keywords": [
+      "aws",
+      "amazon",
+      "s3",
+      "lambda",
+      "cloudwatch",
+      "dynamodb",
+      "sqs"
+    ],
+    "updatedAt": "2026-12-02T21:27:02.806Z"
+  },
+  {
+    "name": "@halo/azure",
+    "description": "Azure: resource groups, virtual machines, App Service, storage accounts, AKS, Container Apps and the activity log (runs its own code)",
+    "latest": "1.0.0",
+    "keywords": [
+      "azure",
+      "microsoft",
+      "arm",
+      "vm",
+      "app-service"
+    ],
+    "updatedAt": "2026-12-03T10:01:50.718Z"
+  },
+  {
     "name": "@halo/cloudflare",
     "description": "Cloudflare: Workers, KV, D1, R2, Pages and Queues in an account; DNS records, settings and cache purges in a zone",
     "latest": "1.0.0",
@@ -9,6 +37,19 @@
       "dns"
     ],
     "updatedAt": "2026-11-11T22:39:48.739Z"
+  },
+  {
+    "name": "@halo/gcp",
+    "description": "Google Cloud: Cloud Storage, Cloud Run, Compute Engine, Cloud Logging and BigQuery in one project",
+    "latest": "1.0.0",
+    "keywords": [
+      "gcp",
+      "google-cloud",
+      "cloud-run",
+      "bigquery",
+      "storage"
+    ],
+    "updatedAt": "2026-12-03T10:01:50.733Z"
   },
   {
     "name": "@halo/github-mcp",

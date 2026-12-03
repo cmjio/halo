@@ -1,0 +1,257 @@
+{
+  "name": "@halo/gcp",
+  "version": "1.0.0",
+  "description": "Google Cloud: Cloud Storage, Cloud Run, Compute Engine, Cloud Logging and BigQuery in one project",
+  "license": "MIT",
+  "homepage": "https://cloud.google.com/apis",
+  "keywords": [
+    "gcp",
+    "google-cloud",
+    "cloud-run",
+    "bigquery",
+    "storage"
+  ],
+  "providers": {
+    "GcpStorage": {
+      "kind": "http",
+      "description": "Google Cloud Storage: buckets and objects",
+      "baseUrl": "https://storage.googleapis.com/storage/v1",
+      "auth": { "type": "bearer", "env": "GCP_ACCESS_TOKEN" },
+      "methods": [
+        {
+          "name": "list_buckets",
+          "description": "List a project's Cloud Storage buckets.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/b" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "project": { "type": "string", "description": "Project id" },
+              "prefix": { "type": "string", "description": "Only buckets whose name starts with this" },
+              "maxResults": { "type": "integer" },
+              "pageToken": { "type": "string" }
+            },
+            "required": ["project"]
+          }
+        },
+        {
+          "name": "list_objects",
+          "description": "List objects in a bucket. With delimiter \"/\" it lists one folder level (folders come back as prefixes). Pass nextPageToken from the answer as pageToken for the next page.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/b/{bucket}/o" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "bucket": { "type": "string" },
+              "prefix": { "type": "string" },
+              "delimiter": { "type": "string" },
+              "maxResults": { "type": "integer" },
+              "pageToken": { "type": "string" }
+            },
+            "required": ["bucket"]
+          }
+        },
+        {
+          "name": "get_object",
+          "description": "An object's metadata (size, content type, timestamps, storage class), not its contents.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/b/{bucket}/o/{object}" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "bucket": { "type": "string" },
+              "object": { "type": "string", "description": "The full object name, slashes included" }
+            },
+            "required": ["bucket", "object"]
+          }
+        },
+        {
+          "name": "delete_object",
+          "description": "Delete an object. In a bucket without versioning it is gone for good.",
+          "effect": "external",
+          "http": { "method": "DELETE", "path": "/b/{bucket}/o/{object}" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "bucket": { "type": "string" },
+              "object": { "type": "string", "description": "The full object name, slashes included" }
+            },
+            "required": ["bucket", "object"]
+          }
+        }
+      ]
+    },
+    "GcpRun": {
+      "kind": "http",
+      "description": "Cloud Run services, revisions and jobs in one project and region (declare with project: and region:)",
+      "baseUrl": "https://run.googleapis.com/v2/projects/{{project}}/locations/{{region}}",
+      "auth": { "type": "bearer", "env": "GCP_ACCESS_TOKEN" },
+      "methods": [
+        {
+          "name": "list_services",
+          "description": "List the region's Cloud Run services: URL, latest revision, traffic split and conditions.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/services" },
+          "params": { "type": "object", "properties": { "pageSize": { "type": "integer" }, "pageToken": { "type": "string" } } }
+        },
+        {
+          "name": "get_service",
+          "description": "One Cloud Run service: its template (image, scaling, resources, and environment variables WITH their plain-text values), traffic and status conditions. Environment variable values can be secrets: don't pass this result to a model without removing them.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/services/{service}" }
+        },
+        {
+          "name": "list_revisions",
+          "description": "A service's revisions with their create times and conditions: use it to see what was deployed lately and which revision is failing. Sort by createTime yourself; the order isn't promised. Each revision includes its containers' environment variables WITH their plain-text values, which can be secrets.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/services/{service}/revisions" },
+          "params": {
+            "type": "object",
+            "properties": { "service": { "type": "string" }, "pageSize": { "type": "integer" }, "pageToken": { "type": "string" } },
+            "required": ["service"]
+          }
+        },
+        {
+          "name": "list_jobs",
+          "description": "List the region's Cloud Run jobs.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/jobs" },
+          "params": { "type": "object", "properties": { "pageSize": { "type": "integer" }, "pageToken": { "type": "string" } } }
+        },
+        {
+          "name": "list_executions",
+          "description": "A job's executions with their create times and counts of succeeded, failed and running tasks. Sort by createTime yourself; the order isn't promised.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/jobs/{job}/executions" },
+          "params": {
+            "type": "object",
+            "properties": { "job": { "type": "string" }, "pageSize": { "type": "integer" }, "pageToken": { "type": "string" } },
+            "required": ["job"]
+          }
+        },
+        {
+          "name": "run_job",
+          "description": "Start an execution of a Cloud Run job, which runs its container with whatever access that job has. Returns a long-running operation, before the job finishes.",
+          "effect": "external",
+          "http": { "method": "POST", "path": "/jobs/{job}:run" }
+        }
+      ]
+    },
+    "GcpCompute": {
+      "kind": "http",
+      "description": "Compute Engine virtual machines in one project (declare with project:)",
+      "baseUrl": "https://compute.googleapis.com/compute/v1/projects/{{project}}",
+      "auth": { "type": "bearer", "env": "GCP_ACCESS_TOKEN" },
+      "methods": [
+        {
+          "name": "list_instances",
+          "description": "List the project's VMs in every zone: name, zone, machine type, status and network addresses. filter takes expressions like \"status = RUNNING\" or \"labels.env = prod\".",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/aggregated/instances" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "filter": { "type": "string" },
+              "maxResults": { "type": "integer" },
+              "pageToken": { "type": "string" }
+            }
+          }
+        },
+        {
+          "name": "get_instance",
+          "description": "One VM: status, machine type, disks, network interfaces, labels, scheduling, and metadata (which includes any startup script, and can hold secrets).",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/zones/{zone}/instances/{instance}" }
+        },
+        {
+          "name": "start_instance",
+          "description": "Start a stopped VM. It begins billing for compute again. Returns an operation, before the VM is up.",
+          "effect": "external",
+          "http": { "method": "POST", "path": "/zones/{zone}/instances/{instance}/start" }
+        },
+        {
+          "name": "stop_instance",
+          "description": "Stop a running VM: everything running on it stops, and an ephemeral external IP is released. Returns an operation, before the VM has stopped.",
+          "effect": "external",
+          "http": { "method": "POST", "path": "/zones/{zone}/instances/{instance}/stop" }
+        }
+      ]
+    },
+    "GcpLogging": {
+      "kind": "http",
+      "description": "Cloud Logging: search log entries",
+      "baseUrl": "https://logging.googleapis.com/v2",
+      "auth": { "type": "bearer", "env": "GCP_ACCESS_TOKEN" },
+      "methods": [
+        {
+          "name": "list_entries",
+          "description": "Search log entries. resourceNames is a list like [\"projects/my-project\"]. filter uses the Logging query language, e.g. resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND severity>=ERROR AND timestamp>=\"2026-01-01T00:00:00Z\". Without a timestamp in the filter it searches only the last 24 hours. Pass nextPageToken from the answer as pageToken for the next page.",
+          "effect": "read",
+          "http": { "method": "POST", "path": "/entries:list" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "resourceNames": { "type": "array", "items": { "type": "string" } },
+              "filter": { "type": "string" },
+              "orderBy": { "type": "string", "description": "\"timestamp desc\" (newest first) or \"timestamp asc\"" },
+              "pageSize": { "type": "integer", "description": "Up to 1000" },
+              "pageToken": { "type": "string" }
+            },
+            "required": ["resourceNames"]
+          }
+        }
+      ]
+    },
+    "GcpBigQuery": {
+      "kind": "http",
+      "description": "BigQuery datasets, tables and queries in one project (declare with project:)",
+      "baseUrl": "https://bigquery.googleapis.com/bigquery/v2/projects/{{project}}",
+      "auth": { "type": "bearer", "env": "GCP_ACCESS_TOKEN" },
+      "methods": [
+        {
+          "name": "list_datasets",
+          "description": "List the project's BigQuery datasets.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/datasets" },
+          "params": { "type": "object", "properties": { "maxResults": { "type": "integer" }, "pageToken": { "type": "string" } } }
+        },
+        {
+          "name": "list_tables",
+          "description": "List a dataset's tables and views.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/datasets/{dataset}/tables" },
+          "params": {
+            "type": "object",
+            "properties": { "dataset": { "type": "string" }, "maxResults": { "type": "integer" }, "pageToken": { "type": "string" } },
+            "required": ["dataset"]
+          }
+        },
+        {
+          "name": "get_table",
+          "description": "A table's schema, row count, size and partitioning.",
+          "effect": "read",
+          "http": { "method": "GET", "path": "/datasets/{dataset}/tables/{table}" }
+        },
+        {
+          "name": "query",
+          "description": "Run GoogleSQL. It can change data (DML, DDL) and it bills for the bytes it scans, so it counts as external even for a SELECT. Send dryRun: true first to see totalBytesProcessed without running it, and set maximumBytesBilled (a number as a string, in bytes) to cap the cost. useLegacySql must be false.",
+          "effect": "external",
+          "http": { "method": "POST", "path": "/queries" },
+          "params": {
+            "type": "object",
+            "properties": {
+              "query": { "type": "string" },
+              "useLegacySql": { "type": "boolean", "enum": [false] },
+              "dryRun": { "type": "boolean" },
+              "maximumBytesBilled": { "type": "string", "description": "Bytes, as a string, e.g. \"1000000000\"" },
+              "maxResults": { "type": "integer", "description": "Rows in the first answer" },
+              "timeoutMs": { "type": "integer", "description": "How long to wait for it to finish" },
+              "location": { "type": "string", "description": "e.g. US, EU" }
+            },
+            "required": ["query", "useLegacySql"]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@halo/azure",
+  "version": "1.0.0",
+  "description": "Azure: resource groups, virtual machines, App Service, storage accounts, AKS, Container Apps and the activity log (runs its own code)",
+  "license": "MIT",
+  "homepage": "https://learn.microsoft.com/rest/api/resources/",
+  "keywords": [
+    "azure",
+    "microsoft",
+    "arm",
+    "vm",
+    "app-service"
+  ],
+  "providers": {
+    "Azure": {
+      "kind": "module",
+      "description": "One Azure subscription through Azure Resource Manager (declare with subscription:). Signs in with AZURE_ACCESS_TOKEN, or a service principal's AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET",
+      "entry": "index.ts"
+    }
+  }
+}

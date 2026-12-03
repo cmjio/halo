@@ -1,0 +1,60 @@
+{
+  "name": "@halo/gcp",
+  "description": "Google Cloud: Cloud Storage, Cloud Run, Compute Engine, Cloud Logging and BigQuery in one project",
+  "distTags": {
+    "latest": "1.0.0"
+  },
+  "versions": {
+    "1.0.0": {
+      "version": "1.0.0",
+      "sha256": "b8fb559cc5ed9569363611ef558b0af4a2b2f06a81c798ddda73d31e221d2599",
+      "size": 29554,
+      "file": "v1/files/@halo/gcp/1.0.0.halotool",
+      "publishedAt": "2026-12-03T10:01:50.733Z",
+      "dependencies": {},
+      "exports": {
+        "pipelines": [],
+        "agents": [],
+        "tools": [],
+        "stores": [],
+        "schemas": [],
+        "policies": [],
+        "providers": [
+          "GcpBigQuery",
+          "GcpCompute",
+          "GcpLogging",
+          "GcpRun",
+          "GcpStorage"
+        ],
+        "skills": []
+      },
+      "models": {},
+      "permissions": {
+        "network": [
+          "bigquery.googleapis.com",
+          "compute.googleapis.com",
+          "logging.googleapis.com",
+          "run.googleapis.com",
+          "storage.googleapis.com"
+        ],
+        "env": [
+          "GCP_ACCESS_TOKEN"
+        ],
+        "spawn": [],
+        "code": false,
+        "hosted": []
+      }
+    }
+  },
+  "updatedAt": "2026-12-03T10:01:50.733Z",
+  "keywords": [
+    "gcp",
+    "google-cloud",
+    "cloud-run",
+    "bigquery",
+    "storage"
+  ],
+  "license": "MIT",
+  "homepage": "https://cloud.google.com/apis",
+  "readme": "# @halo/gcp\n\nGoogle Cloud for agents: Cloud Storage, Cloud Run, Compute Engine, Cloud Logging and BigQuery.\n\n```halo\nuse \"@halo/gcp\" { GcpRun, GcpLogging }\n\ntool Run  : GcpRun(project: \"my-project\", region: \"europe-west1\")\ntool Logs : GcpLogging()\n\n// Look, don't touch: the agent is only shown the methods that read.\npolicy LookOnly : AllowEffects(read)\n\nagent Ops [anthropic/claude-sonnet-4-5]\n  system \"You investigate production problems on Google Cloud. Check revisions, then logs.\"\n  equips Run, Logs\n  requires LookOnly\n\npipeline Investigate(question: String) -> Result:\n  question |> Ops.investigate(tools: [Run, Logs])\n```\n\nEach service is its own provider, so a project can declare only the ones an agent needs: `GcpStorage`, `GcpRun`, `GcpCompute`, `GcpLogging`, `GcpBigQuery`.\n\n## Sign-in\n\nSet `GCP_ACCESS_TOKEN` to an OAuth access token. `gcloud auth print-access-token` prints one for you, and `gcloud auth print-access-token --impersonate-service-account=ops-reader@my-project.iam.gserviceaccount.com` prints one for a service account, good for about an hour. `GcpRun(apiKey: Env.OTHER)` reads another variable.\n\n**Give an agent a service account that can only do what you want it to do** (`roles/viewer` for looking, plus `roles/run.invoker`, `roles/logging.viewer` and so on as needed). What the token may do is the real limit; the effects below are a second one. A `project:` in a declaration chooses where requests go, but only IAM stops a token from reading another project: Cloud Logging's `resourceNames` and BigQuery's table names can name one.\n\n## Methods\n\n| Provider | Read | Changes things (effect `external`) |\n|---|---|---|\n| `GcpStorage` | `list_buckets`, `list_objects`, `get_object` (metadata only) | `delete_object` |\n| `GcpRun` | `list_services`, `get_service`, `list_revisions`, `list_jobs`, `list_executions` | `run_job` |\n| `GcpCompute` | `list_instances` (all zones), `get_instance` | `start_instance`, `stop_instance` |\n| `GcpLogging` | `list_entries` | |\n| `GcpBigQuery` | `list_datasets`, `list_tables`, `get_table` | `query` (bills for bytes scanned; can run DML) |\n\n`halo tools` lists them with their parameters. Lists page with `pageToken`: pass the answer's `nextPageToken` (or `pageToken` for Compute and BigQuery).\n\n## Limits\n\n- Nothing here reads an object's contents, and only named operations are offered. Secret Manager isn't included. But answers are what Google sends: **Cloud Run services, revisions and jobs include their containers' environment variables with plain-text values, and a Compute instance includes its metadata (startup scripts)**. A manifest package can't strip fields, so `AllowEffects(read)` does not keep these from a model. Pass an agent only the fields it needs (`Data.pick` in the pipeline, as `examples/engineering/cloud-run-investigator.halo` does), or don't give it those tools. Runs record the raw answers unless you pass `--no-record`.\n- Errors from Google are retried by `@retry` when they are 408, 429 or 5xx.\n- Not tested against a live project in this repository: the manifest is checked and each provider's requests are checked against a stand-in server. Try it on a sandbox project first.\n\n## Install\n\nAn http package: Halo builds each request from the manifest and nothing from the package runs, so it needs no `--trust`.\n\n```bash\nhalo add gcp\n```\n\n`halo add gcp` is short for `halo add @halo/gcp`.\n"
+}
