@@ -1,0 +1,48 @@
+{
+  "name": "@halo/azure",
+  "description": "Azure: resource groups, virtual machines, App Service, storage accounts, AKS, Container Apps and the activity log (runs its own code)",
+  "distTags": {
+    "latest": "1.0.0"
+  },
+  "versions": {
+    "1.0.0": {
+      "version": "1.0.0",
+      "sha256": "a0b29a0254cff8771fcad4b272c57bbf5cc9aa591539c4e0a40d6621846054a2",
+      "size": 28077,
+      "file": "v1/files/@halo/azure/1.0.0.halotool",
+      "publishedAt": "2026-12-03T10:01:50.718Z",
+      "dependencies": {},
+      "exports": {
+        "pipelines": [],
+        "agents": [],
+        "tools": [],
+        "stores": [],
+        "schemas": [],
+        "policies": [],
+        "providers": [
+          "Azure"
+        ],
+        "skills": []
+      },
+      "models": {},
+      "permissions": {
+        "network": [],
+        "env": [],
+        "spawn": [],
+        "code": true,
+        "hosted": []
+      }
+    }
+  },
+  "updatedAt": "2026-12-03T10:01:50.718Z",
+  "keywords": [
+    "azure",
+    "microsoft",
+    "arm",
+    "vm",
+    "app-service"
+  ],
+  "license": "MIT",
+  "homepage": "https://learn.microsoft.com/rest/api/resources/",
+  "readme": "# @halo/azure\n\nAzure for agents, through Azure Resource Manager: resource groups, virtual machines, App Service and Function apps, storage accounts, AKS, Container Apps, and the activity log, in one subscription.\n\n```halo\nuse \"@halo/azure\" { Azure }\n\ntool Cloud : Azure(subscription: \"00000000-0000-0000-0000-000000000000\")\n\n// Look first; a person approves anything that changes the subscription.\npolicy Careful : ApproveEffects(external)\n\nagent Ops [anthropic/claude-sonnet-4-5]\n  system \"You look after our Azure subscription. Read before you act, and say what you changed.\"\n  equips Cloud\n  requires Careful\n\npipeline Investigate(question: String) -> Result:\n  question |> Ops.investigate(tools: [Cloud])\n```\n\n## Sign-in\n\nEither of:\n\n- `AZURE_ACCESS_TOKEN`: a token for `https://management.azure.com`. `az account get-access-token --resource https://management.azure.com --query accessToken -o tsv` prints one, good for about an hour.\n- A service principal: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`. Halo fetches a token and renews it.\n\nThe subscription is the declaration's `subscription:`, else `AZURE_SUBSCRIPTION_ID`. `Azure(tenant: ..., clientId: Env.X, clientSecret: Env.Y, accessToken: ...)` read other variables.\n\n**Give an agent a service principal with the `Reader` role** (plus `Virtual Machine Contributor` on one resource group if it should start and stop machines). What the principal may do is the real limit; the effects below are a second one.\n\n## Methods\n\n| Method | Effect | What it does |\n|---|---|---|\n| `list_resource_groups`, `list_resources`, `list_group_resources` | read | What's in the subscription; filter with OData |\n| `list_vms`, `get_vm_status` | read | Virtual machines and their power state |\n| `start_vm`, `restart_vm`, `deallocate_vm` | external | Change a VM's state |\n| `list_web_apps` | read | App Service web apps and Function apps |\n| `restart_web_app` | external | Restart one |\n| `list_storage_accounts`, `list_aks_clusters`, `list_container_apps` | read | Those resources |\n| `activity_log` | read | Who did what to which resource, and whether it worked (up to 30 days back) |\n\nLists come back as `{ items, next_link }`; pass `next_link` to the same method for the next page.\n\n## Limits\n\n- There is no \"call any ARM URL\" method, no method is aimed at keys or secrets (Key Vault and storage keys aren't here), and a model can't choose the subscription or the host. Container Apps' environment variable values are redacted, since plain environment variables are where passwords end up; other answers are what Azure sends, so don't put secrets in resource tags or names. The one URL a model can pass, `next_link`, is refused unless it is under your subscription on `management.azure.com`.\n- Starting, restarting and deallocating return when Azure accepts the request, not when it finishes: `operation` in the answer is the URL Azure reports progress at.\n- Not tested against a live subscription in this repository: each method's request is checked against a stand-in server. Try it on a sandbox subscription first.\n\n## Install\n\nThis package runs code inside Halo, with access to every environment variable, so it needs your say-so:\n\n```bash\nhalo add azure --trust\n```\n\n`halo add azure` is short for `halo add @halo/azure`.\n"
+}

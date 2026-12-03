@@ -626,10 +626,10 @@ describe("installing", () => {
   test("the bundled registry's packages are all valid v2 packages", async () => {
     const client = new RegistryClient(DEFAULT_REGISTRY);
     const index = await client.index();
-    expect(index.map((p) => p.name)).toEqual(["@halo/cloudflare", "@halo/github-mcp", "@halo/jira", "@halo/notion", "@halo/sentry", "@halo/stripe", "@halo/world-time"]);
+    expect(index.map((p) => p.name)).toEqual(["@halo/aws", "@halo/azure", "@halo/cloudflare", "@halo/gcp", "@halo/github-mcp", "@halo/jira", "@halo/notion", "@halo/sentry", "@halo/stripe", "@halo/world-time"]);
     const root = project(Object.fromEntries(index.map((p) => [p.name, `^${p.latest}`])));
     const report = await installProject({ root, trust: true });
-    expect(report.packages.length).toBe(7);
+    expect(report.packages.length).toBe(10);
     for (const p of index) expect((await client.doc(p.name))!.readme).toContain(`# ${p.name}`);
   });
 });

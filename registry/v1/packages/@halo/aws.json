@@ -1,0 +1,50 @@
+{
+  "name": "@halo/aws",
+  "description": "AWS: S3, Lambda, CloudWatch Logs, DynamoDB, SQS and tagged-resource search, with signed requests (runs its own code)",
+  "distTags": {
+    "latest": "1.0.0"
+  },
+  "versions": {
+    "1.0.0": {
+      "version": "1.0.0",
+      "sha256": "5157a417373c439c2d6153cf1327580842b9587cc7c1c57bc2acbe9960f874d0",
+      "size": 43989,
+      "file": "v1/files/@halo/aws/1.0.0.halotool",
+      "publishedAt": "2026-12-02T21:27:02.806Z",
+      "dependencies": {},
+      "exports": {
+        "pipelines": [],
+        "agents": [],
+        "tools": [],
+        "stores": [],
+        "schemas": [],
+        "policies": [],
+        "providers": [
+          "AWS"
+        ],
+        "skills": []
+      },
+      "models": {},
+      "permissions": {
+        "network": [],
+        "env": [],
+        "spawn": [],
+        "code": true,
+        "hosted": []
+      }
+    }
+  },
+  "updatedAt": "2026-12-02T21:27:02.806Z",
+  "keywords": [
+    "aws",
+    "amazon",
+    "s3",
+    "lambda",
+    "cloudwatch",
+    "dynamodb",
+    "sqs"
+  ],
+  "license": "MIT",
+  "homepage": "https://docs.aws.amazon.com/",
+  "readme": "# @halo/aws\n\nAWS for agents: S3, Lambda, CloudWatch Logs, DynamoDB, SQS, tagged-resource search, and who you are signed in as. Requests are signed with Signature Version 4.\n\n```halo\nuse \"@halo/aws\" { AWS }\n\ntool Cloud : AWS(region: \"us-east-1\")\n\n// Look, don't touch: the agent is only shown the methods that read.\npolicy LookOnly : AllowEffects(read)\n\nagent Ops [anthropic/claude-sonnet-4-5]\n  system \"You investigate problems in our AWS account. Check whoami first.\"\n  equips Cloud\n  requires LookOnly\n\npipeline Investigate(question: String) -> Result:\n  question |> Ops.investigate(tools: [Cloud])\n```\n\n## Credentials\n\nSet `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for temporary credentials, as `aws sts assume-role` or SSO give you). The region is the declaration's `region:`, else `AWS_REGION`. To read other variables: `AWS(region: \"eu-west-1\", accessKeyId: Env.PROD_KEY_ID, secretAccessKey: Env.PROD_KEY, sessionToken: Env.PROD_TOKEN)`.\n\n**Give an agent a role that can only do what you want it to do.** What the credentials may do is the real limit; the effects below are a second one. A read-only role (`ReadOnlyAccess`, or `SecurityAudit`) makes the `external` methods fail harmlessly.\n\n## Methods\n\n| Method | Effect | What it does |\n|---|---|---|\n| `whoami` | read | Account id, ARN and region of the credentials |\n| `s3_list_buckets`, `s3_list_objects` | read | Buckets; objects under a prefix, with folders |\n| `s3_get_object` | read | The start of an object as text (100 KB by default, 1 MB at most) |\n| `s3_put_object`, `s3_delete_object` | external | Write or delete an object |\n| `lambda_list_functions`, `lambda_get_function` | read | Functions and their configuration. Environment variable **values are redacted** |\n| `lambda_invoke` | external | Run a function with a JSON payload |\n| `logs_describe_groups`, `logs_filter_events` | read | CloudWatch log groups; search events by pattern and time |\n| `dynamodb_list_tables`, `dynamodb_describe_table` | read | Tables and their keys, indexes and size |\n| `sqs_list_queues` | read | Queues |\n| `sqs_send_message` | external | Send a message (FIFO queues: the call's idempotency key is the deduplication id) |\n| `find_resources` | read | Resources of any service, by tag and type, with ARNs |\n\n`halo tools` lists them with their parameters.\n\n## Limits\n\n- There is no \"call any AWS API\" method, and no method returns secret values (Secrets Manager, Parameter Store, Lambda environment variables). A model can't choose the region or the host.\n- EC2, RDS, ECS, CloudFormation and IAM aren't here: they answer in XML shapes this package doesn't parse. `find_resources` still lists them by tag. For the rest, an AWS MCP server (`MCP(...)`) is the way.\n- Errors from AWS aren't retried by `@retry`.\n- Not tested against a live account in this repository: the signing is checked against AWS's published test vector, and each method's request is checked against a stand-in server. Try it on a sandbox account first.\n\n## Install\n\nThis package runs code inside Halo, with access to every environment variable, so it needs your say-so:\n\n```bash\nhalo add aws --trust\n```\n\n`halo add aws` is short for `halo add @halo/aws`.\n"
+}

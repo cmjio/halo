@@ -1,0 +1,23 @@
+{
+  "name": "@halo/aws",
+  "version": "1.0.0",
+  "description": "AWS: S3, Lambda, CloudWatch Logs, DynamoDB, SQS and tagged-resource search, with signed requests (runs its own code)",
+  "license": "MIT",
+  "homepage": "https://docs.aws.amazon.com/",
+  "keywords": [
+    "aws",
+    "amazon",
+    "s3",
+    "lambda",
+    "cloudwatch",
+    "dynamodb",
+    "sqs"
+  ],
+  "providers": {
+    "AWS": {
+      "kind": "module",
+      "description": "AWS in one region (declare with region:). Signs its requests with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY",
+      "entry": "index.ts"
+    }
+  }
+}
