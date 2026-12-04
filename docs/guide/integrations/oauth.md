@@ -1,6 +1,6 @@
 # OAuth
 
-Many services want OAuth, not an API key: Google Drive, Gmail, Microsoft 365, Slack, GitHub apps. Halo signs a tool in for you. You connect an account once, and every run uses it. Halo refreshes the token before it expires. A run never holds the token, and a model never sees it.
+Many services want OAuth, not an API key: Google Drive, Gmail, Microsoft 365, Slack, GitHub apps. Halo signs a tool in for you. You connect an account once, and every run uses it. Halo refreshes the token before it expires. A run never holds the token, and a model never sees it through a tool call or a result (but see [what a shell can reach](#what-a-shell-can-reach)).
 
 ## Declare a connection
 
@@ -31,7 +31,7 @@ Halo ships no client ids. Register an app with the provider and give its client 
 | `tenant:` | Your directory, for `provider: "microsoft"` (default `"common"`) |
 | `authorizeUrl:`, `tokenUrl:`, `deviceUrl:`, `revokeUrl:` | The provider's endpoints, for one Halo has no preset for. `https` only |
 | `issuer:` | The issuer a sign-in answer must come from, when the provider says (RFC 9207) |
-| `audience:`, `resource:` | Sent with the token request, for providers that use them |
+| `audience:`, `resource:` | Sent on the sign-in URL and every token request (code exchange, refresh, client credentials, device), for providers that use them |
 | `as:` | `"service"` (the default: one token every run shares) or `"invoker"` (each run uses the token of the person who started it; see [Each person's own account](#each-person-s-own-account)) |
 
 The authorization code grant always uses PKCE and a random `state`.
@@ -122,12 +122,18 @@ Never in the project. Not in `.halo/`, checkpoints, recordings, telemetry, Studi
 
 The file keeps who is connected, the scopes and the expiry for every connection, so `halo plan` and `halo auth list` don't need to unlock anything.
 
+If the file can't be read (cut short, or not Halo's format), Halo stops with a message naming it instead of treating it as empty, so the next sign-in can't save over every other connection. Fix or move it, then try again.
+
+### What a shell can reach
+
+A `Bash` command gets a private, empty `HOME` (since 1.12.1), so `~/.config/halo/credentials.json`, `~/.config/halo/trust.json` and `~/.ssh` aren't where it looks. That is not a sandbox. A command runs as you, so it can still read the file by its full path. If a model chooses `Bash` commands, keep tokens in the Keychain (the macOS default), or run Halo as its own user or in a container.
+
 A connection is stored for this project's folder. Another repo that declares a connection with the same name doesn't get yours. A changed `tokenUrl` or `clientId` is a new connection with nothing stored.
 
 ## How a token is used
 
 - Halo keeps the access token in memory and refreshes it 60 seconds before it expires.
-- When the provider sends a new refresh token, Halo stores it before using the new access token. Two runs refreshing at once take turns, so neither spends a token the other has replaced.
+- When the provider sends a new refresh token, Halo stores it before using the new access token. Two runs refreshing at once take turns, so neither spends a token the other has replaced. The turn is a lock file its holder keeps fresh while it works, and a token request gives up after 20 seconds, so a slow provider can't make another process think the lock was abandoned.
 - A `401` from the service refreshes the token once and sends the request once more. A second `401` means the connection needs signing in again.
 - The token is added as a header after the call's arguments are checked. A model can't set or see `auth:`. A redirect to another host is followed without the token.
 - A token a service echoes back shows as `[secret Google access token]`, as a value from `Env` does.
@@ -160,6 +166,7 @@ A paused run waiting for a connection gets a link to connect it: `/connect/<runI
 
 - The link is signed for that run, that pause, that connection and the person it was made for. It works once, for 10 minutes. Studio makes a new one each time it shows the run.
 - Opening it shows a page that names the provider and the scopes. Continuing sends you to the provider's sign-in. The callback checks the `state` and the PKCE verifier, stores the token, and resumes the run.
+- A link posted to a Slack channel (the announcement of an operator's run) can be read by everyone there. So its page asks for the server's token (`HALO_SERVE_TOKEN`) before it goes on, and a wrong one doesn't use the link up. Studio's links need no token: Studio already sent it.
 - Whoever opens the link chooses the account. So a link is offered only to the right person. For a service connection (the default), that's the operator or an admin, for a run a person started through the API, Studio or `/mcp`. For an `as: "invoker"` connection, it's the user who started the run, and the token is stored for them. A run a webhook, schedule or watch started gets no link: run `halo auth login Google` on the server, then press **Check again** in Studio.
 
 See [Serving pipelines](../production/serving.md#connecting-an-account).

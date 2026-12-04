@@ -34,15 +34,26 @@ function projectKey(root: string): string {
   }
 }
 
-function readAll(): Record<string, Record<string, string>> {
+type TrustShape = Record<string, Record<string, string>>;
+
+/**
+ * The whole trust file. Missing is empty. Unreadable (truncated, not JSON, not an object) is empty
+ * for `readTrust`, which then trusts nothing, but `strict` throws: a save must never read a broken
+ * file as empty and write back only this project's entry, dropping every other project's trust.
+ */
+function readAll(strict = false): TrustShape {
   const path = trustFile();
   if (!existsSync(path)) return {};
+  let all: unknown;
   try {
-    const all = JSON.parse(readFileSync(path, "utf8"));
-    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+    all = JSON.parse(readFileSync(path, "utf8"));
   } catch {
+    if (strict) throw new Error(`${path} can't be read (it isn't complete JSON). Halo won't overwrite it, since that would drop every project's trust: fix or move it, then try again`);
     return {};
   }
+  if (all && typeof all === "object" && !Array.isArray(all)) return all as TrustShape;
+  if (strict) throw new Error(`${path} isn't a trust file (it should be an object of projects). Halo won't overwrite it: fix or move it, then try again`);
+  return {};
 }
 
 /** Checksums this machine trusts to run code from, by package name, for the project at `root`. */
@@ -54,12 +65,12 @@ export function readTrust(root: string): Record<string, string> {
 /** Replace the project's trusted checksums. The file is written readable by this user only. */
 export function writeTrust(root: string, trust: Record<string, string>): void {
   const path = trustFile();
-  const all = readAll();
+  const all = readAll(true);
   const key = projectKey(root);
   if (Object.keys(trust).length) all[key] = trust;
   else delete all[key];
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const tmp = `${path}.${process.pid}.tmp`;
+  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   writeFileSync(tmp, JSON.stringify(all, null, 2) + "\n", { mode: 0o600 });
   renameSync(tmp, path);
   try {

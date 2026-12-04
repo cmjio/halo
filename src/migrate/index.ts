@@ -209,7 +209,8 @@ export const MIGRATIONS: Migration[] = [
     detail:
       'A Bash command used to inherit every variable Halo was started with, API keys included, so an agent with a shell could print them. It now sees only PATH, HOME, USER, LOGNAME, SHELL, LANG, LC_ALL, LC_CTYPE, TMPDIR, TZ and TERM. Pass on what its commands need by name: Bash(env: ["DATABASE_URL"]). A variable read only by a script the command runs can\'t be found here, so check those too.',
     find(project) {
-      const base = new Set<string>(BASH_BASE_ENV);
+      // HOME too: a command still gets one (a private one since 1.12.1, see bash-private-home).
+      const base = new Set<string>([...BASH_BASE_ENV, "HOME"]);
       const out: Finding[] = [];
       for (const file of project.files) {
         const tools = file.ast.tools.filter((t) => t.provider === "Bash" && !t.argList.some((a) => a.name === "env"));
@@ -587,6 +588,29 @@ export const MIGRATIONS: Migration[] = [
       for (const kind of ["schedules", "watches"] as const) {
         const list = Array.isArray(project.config[kind]) ? (project.config[kind] as Array<{ pipeline?: unknown }>) : [];
         for (const s of list) if (typeof s?.pipeline === "string") out.push({ file: "halo.json", message: `${kind === "schedules" ? "schedule" : "watch"} for ${s.pipeline}: its runs are the service's; a connection one pauses for is connected with halo auth login on the host` });
+      }
+      return out;
+    },
+  },
+  {
+    id: "bash-private-home",
+    since: "1.12.1",
+    title: "Bash commands get a private, empty HOME",
+    detail:
+      "A Bash command used to get Halo's own HOME, so a model choosing its command could read ~/.config/halo/credentials.json (OAuth tokens, when they aren't in the Keychain), rewrite ~/.config/halo/trust.json, or use ~/.ssh and other tools' saved logins. Now HOME is a new empty folder for each command, removed afterwards, as Code's is. A command that needs the real one (git with your ~/.gitconfig, gh, aws, ssh with your keys) needs Bash(env: [\"HOME\"]), which also gives it everything under it. A private HOME is not a sandbox: a command still runs as you and can read a file by its full path. Listed: Bash tools without HOME in env: whose commands name ~ or $HOME.",
+    find(project) {
+      const out: Finding[] = [];
+      for (const file of project.files) {
+        const tools = file.ast.tools.filter((t) => t.provider === "Bash");
+        if (!tools.length) continue;
+        const lines = readFileSync(join(project.root, file.path), "utf8").split("\n");
+        for (const tool of tools) {
+          const env = tool.argList.find((a) => a.name === "env")?.value;
+          if (env?.kind === "list" && env.items.some((v) => v.kind === "string" && v.value === "HOME")) continue;
+          const call = new RegExp(`\\b${tool.name}\\.\\w+\\s*\\(`);
+          const at = lines.findIndex((line) => call.test(line) && /(^|[\s"'=:(])~\/|\$\{?HOME\b/.test(line));
+          if (at >= 0) out.push({ file: file.path, line: at + 1, message: `${tool.name}'s commands use ~ or $HOME, which is now an empty folder; add env: ["HOME"] if they need yours` });
+        }
       }
       return out;
     },

@@ -141,13 +141,15 @@ A value that starts with `-` where a command reads options is refused too: `git 
 
 `halo validate` warns about each placeholder the run would refuse, about `... | sh`, and about any command that uses `eval` and has a placeholder at all: a value can still reach `eval` through a file or a command's output (`read -r v < {{x}}; eval "$v"`), which the run can't follow. It also warns about a `command:` that isn't written out (`command: context.data.cmd` runs whatever that value is). Other interpreters' code strings (`python -c`, `node -e`, an `awk` program) aren't checked: don't put a placeholder in them. Bash runs code hidden in array subscripts whenever it evaluates arithmetic, even from a quoted value, so in arithmetic spots (`$((…))`, `((…))`, `$[…]`, `[[ … -eq … ]]` and the other numeric tests, `let`, `declare -i`, `${a[…]}`, `${s:…}`) a value must be a whole number or a plain name, or the run fails. That check can't follow a value through a variable: `n={{x}}; echo $((n))` still runs code from `x`, so check values like that with a policy or a gate first. A value that ends a heredoc early (its end marker on a line of its own) or adds a line break inside a `# comment` is refused. So is a placeholder inside `` `backticks` `` (use `$(...)`) or right after a backslash (`\{{x}}`). Inside `"${v:-…}"` or a heredoc, a `}` in a value ends the `${…}` early; that changes the text but runs nothing. The result is `{ command, stdout, stderr, exitCode }`, plus `json` (stdout, parsed) when the command prints JSON, so `context.data.x.json.length` and `each(item in x.json)` work. A non-zero exit code is not an error, so you can check it with a gate or `|<> loop`. The default timeout is 120 seconds; `timeout_ms:` on the declaration changes it, and a call can ask for less with its own `timeout_ms:` but never more.
 
-A command doesn't see Halo's environment, so an agent with a shell can't print your API keys. It gets `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TMPDIR`, `TZ` and `TERM`, and whatever `env:` passes on:
+A command doesn't see Halo's environment, so an agent with a shell can't print your API keys. It gets `PATH`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TMPDIR`, `TZ` and `TERM`, a `HOME` of its own, and whatever `env:` passes on:
 
 ```halo
 tool Db : Bash(env: ["DATABASE_URL", "PGUSER"])
 ```
 
 The names are read from Halo's environment (or the runtime's `env`, in the [SDK](../guide/sdk.md)), and a name that isn't set is left out. They are written in quotes: `Env.DATABASE_URL` there would be the value, and `halo validate` says so. Before Halo 1.7.0 a command inherited everything; `halo migrate` lists each `Bash` tool with no `env:` (see [Upgrading](../guide/production/upgrading.md)).
+
+`HOME` is a new empty folder for each command, removed when it ends, so `~/.config/halo` (your OAuth tokens and package trust), `~/.ssh` and other tools' saved logins aren't where the command looks. A command that needs your own, such as git with your `~/.gitconfig`, `gh`, `aws` or ssh with your keys, needs `env: ["HOME"]`, which gives it everything under it. This isn't a sandbox: a command runs as you and can still read a file by its full path. Before 1.12.1 a command got Halo's `HOME`.
 
 ## `Browser`
 

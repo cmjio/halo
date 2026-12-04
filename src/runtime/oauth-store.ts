@@ -166,16 +166,23 @@ const alive = (pid: number) => {
   }
 };
 
-/** A lock file taken with O_EXCL, holding pid, host and start time. Stale after 30 seconds, or when its process is gone. */
+/**
+ * A lock file taken with O_EXCL, holding pid, host, a nonce and when it was last touched. Its holder
+ * touches it every `staleMs / 3` while `fn` runs, so it goes stale (30 seconds) only when the holder
+ * stopped touching it: a crashed or frozen process, or one on another host. A lock whose process is
+ * gone on this host is taken at once.
+ */
 export async function withFileLock<T>(path: string, fn: () => Promise<T>, opts: { staleMs?: number; waitMs?: number } = {}): Promise<T> {
   return inProcess(path, async () => {
     const staleMs = opts.staleMs ?? 30_000;
     const deadline = Date.now() + (opts.waitMs ?? 60_000);
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    const nonce = Math.random().toString(36).slice(2);
+    const stamp = () => JSON.stringify({ pid: process.pid, host: hostname(), nonce, at: Date.now() });
     for (;;) {
       try {
         const fd = openSync(path, "wx", 0o600);
-        writeSync(fd, JSON.stringify({ pid: process.pid, host: hostname(), at: Date.now() }));
+        writeSync(fd, stamp());
         closeSync(fd);
         break;
       } catch (e) {
@@ -195,11 +202,26 @@ export async function withFileLock<T>(path: string, fn: () => Promise<T>, opts: 
         await new Promise((r) => setTimeout(r, 25));
       }
     }
+    // Still ours (nobody judged it stale and took it): only then touch or remove it.
+    const ours = () => {
+      try {
+        return (JSON.parse(readFileSync(path, "utf8")) as { nonce?: string }).nonce === nonce;
+      } catch {
+        return false;
+      }
+    };
+    const heartbeat = setInterval(() => {
+      try {
+        if (ours()) writeFileSync(path, stamp(), { mode: 0o600 });
+      } catch {}
+    }, Math.max(10, Math.floor(staleMs / 3)));
+    heartbeat.unref?.();
     try {
       return await fn();
     } finally {
+      clearInterval(heartbeat);
       try {
-        unlinkSync(path);
+        if (ours()) unlinkSync(path);
       } catch {}
     }
   });
@@ -212,18 +234,32 @@ interface FileShape {
   entries: Record<string, TokenRecord>;
 }
 
+/** A credentials file that exists but can't be read as one: never treated as empty, so a save can't wipe it. */
+export class CorruptCredentialsError extends Error {
+  constructor(readonly path: string, why: string) {
+    super(`${path} can't be read (${why}). Halo won't overwrite it, since that would drop every stored connection: fix or move it, then try again`);
+    this.name = "CorruptCredentialsError";
+  }
+}
+
+/**
+ * The index. A missing file is empty; a file that is truncated, isn't JSON or has no `entries`
+ * throws CorruptCredentialsError, for reads too, so nothing reads it as empty and then saves over it.
+ */
 function readFile(path: string): FileShape {
   if (!existsSync(path)) return { version: 1, entries: {} };
+  const st = statSync(path);
+  // A file another user owns could have been planted: its tokens would be someone else's choice.
+  if (typeof process.getuid === "function" && st.uid !== process.getuid()) throw new Error(`${path} belongs to another user; Halo won't read tokens from it`);
+  let data: unknown;
   try {
-    const st = statSync(path);
-    // A file another user owns could have been planted: its tokens would be someone else's choice.
-    if (typeof process.getuid === "function" && st.uid !== process.getuid()) throw new Error(`${path} belongs to another user; Halo won't read tokens from it`);
-    const data = JSON.parse(readFileSync(path, "utf8"));
-    return data && typeof data === "object" && data.entries && typeof data.entries === "object" ? { version: 1, entries: data.entries } : { version: 1, entries: {} };
+    data = JSON.parse(readFileSync(path, "utf8"));
   } catch (e) {
-    if (e instanceof Error && /another user/.test(e.message)) throw e;
-    return { version: 1, entries: {} };
+    throw new CorruptCredentialsError(path, e instanceof SyntaxError ? "it isn't complete JSON" : e instanceof Error ? e.message : String(e));
   }
+  const entries = data && typeof data === "object" && !Array.isArray(data) ? (data as { entries?: unknown }).entries : undefined;
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) throw new CorruptCredentialsError(path, "it has no entries");
+  return { version: 1, entries: entries as Record<string, TokenRecord> };
 }
 
 /** Replace the file in one step: a temp file, fsync, rename. */

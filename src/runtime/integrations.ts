@@ -14,8 +14,9 @@
  * A token can also be written as a string: Slack("Env.SLACK_BOT_TOKEN").
  */
 
-import { mkdirSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { HaloError, HttpError } from "./errors.js";
 import { email } from "./mail/provider.js";
 import { redirectProblem } from "./redirect.js";
@@ -66,8 +67,12 @@ function unknownMethod(call: ToolCall, methods: string[]): never {
 
 // ── Bash ──
 
-/** What every Bash command sees from Halo's own environment: enough to run tools, nothing that is a key. */
-export const BASH_BASE_ENV = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TZ", "TERM"] as const;
+/**
+ * What every Bash command sees from Halo's own environment: enough to run tools, nothing that is a
+ * key. Not HOME: a command gets a fresh, empty home of its own (see `bash`), so `~/.config/halo`
+ * (OAuth tokens, package trust), `~/.ssh` and other tools' saved logins aren't where it looks.
+ */
+export const BASH_BASE_ENV = ["PATH", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TZ", "TERM"] as const;
 
 /**
  * The environment a Bash declaration's commands run with: BASH_BASE_ENV from Halo's process,
@@ -99,7 +104,8 @@ export function bashEnv(call: Pick<ToolCall, "tool" | "config">, environ: Record
  * command with {{...}} are shell-quoted by the runtime, so model output or user
  * input can't inject commands. A failing command is not an error: check
  * `exitCode` (e.g. with `|<> loop`). When stdout is JSON, it is also returned
- * parsed as `json`. The command sees only BASH_BASE_ENV and what `env:` passes on.
+ * parsed as `json`. The command sees only BASH_BASE_ENV and what `env:` passes on, with HOME a
+ * fresh empty folder (removed afterwards) unless `env:` passes HOME on.
  */
 export const bash: ToolProvider = async (call, services) => {
   const command = call.named.command;
@@ -112,7 +118,16 @@ export const bash: ToolProvider = async (call, services) => {
   const asked = call.named.timeout_ms === undefined ? limit : Number(call.named.timeout_ms);
   const timeoutMs = Number.isFinite(asked) && asked > 0 ? Math.min(asked, limit) : limit;
   const env = bashEnv(call, services?.env ?? process.env);
-  const proc = Bun.spawn(["bash", "-c", command], { cwd: (call.config("cwd") as string | undefined) ?? process.cwd(), env, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+  // A private HOME, as Code has, unless `env:` passes one on (env: ["HOME"] for the real one).
+  const home = env.HOME === undefined ? mkdtempSync(join(tmpdir(), "halo-bash-")) : undefined;
+  if (home) env.HOME = home;
+  let proc: ReturnType<typeof Bun.spawn<"ignore", "pipe", "pipe">>;
+  try {
+    proc = Bun.spawn(["bash", "-c", command], { cwd: (call.config("cwd") as string | undefined) ?? process.cwd(), env, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+  } catch (e) {
+    if (home) rmSync(home, { recursive: true, force: true });
+    throw e;
+  }
   const kill = () => proc.kill();
   call.signal.addEventListener("abort", kill, { once: true });
   const timer = setTimeout(kill, timeoutMs);
@@ -130,6 +145,7 @@ export const bash: ToolProvider = async (call, services) => {
   } finally {
     clearTimeout(timer);
     call.signal.removeEventListener("abort", kill);
+    if (home) rmSync(home, { recursive: true, force: true });
   }
 };
 

@@ -19,11 +19,14 @@
  * Discovery fetches URLs a server chose. They must be https (http only on loopback, for local
  * servers and tests), carry no credentials, follow no redirects, take at most 5 seconds and 64 KB,
  * and under `halo serve` must not reach private, link-local or metadata addresses (loopback only
- * when serve itself listens on loopback).
+ * when serve itself listens on loopback). Under serve a name is looked up once: the request goes to
+ * the address that was checked (the certificate still checked against the name), so a DNS server
+ * can't answer the check with a public address and the connection with a private one.
  */
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { checkServerIdentity } from "node:tls";
 import pkg from "../../package.json" with { type: "json" };
 import { HaloError } from "./errors.js";
 import { endpointProblem } from "./oauth-presets.js";
@@ -89,27 +92,55 @@ export function addressKind(ip: string): "loopback" | "private" | "public" {
 
 /** Refuse a discovery URL that isn't https (or http on loopback), carries credentials, or (under serve) reaches a private address. */
 export async function checkDiscoveryUrl(url: URL, guard?: DiscoveryGuard): Promise<void> {
+  await checkedAddress(url, guard);
+}
+
+/**
+ * checkDiscoveryUrl's checks. Returns the address a name resolved to and was checked as, when the
+ * guard looked one up, for the request to connect to (undefined: connect by the URL as it is).
+ */
+async function checkedAddress(url: URL, guard?: DiscoveryGuard): Promise<string | undefined> {
   const loopbackName = LOOPBACK_NAMES.has(url.hostname);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && loopbackName)) throw new DiscoveryError(`Discovery only follows https URLs, not ${url.origin}`);
   if (url.username || url.password) throw new DiscoveryError(`Discovery won't send credentials in a URL (${url.host})`);
-  if (!guard?.blockPrivate) return;
+  if (!guard?.blockPrivate) return undefined;
   const host = url.hostname.replace(/^\[|\]$/g, "");
   let addresses: string[];
+  let looked = false;
   if (isIP(host)) addresses = [host];
   else if (host === "localhost") addresses = ["127.0.0.1"];
   else {
     try {
       addresses = (await lookup(host, { all: true })).map((a) => a.address);
+      looked = true;
     } catch {
       throw new DiscoveryError(`Discovery couldn't resolve ${host}`);
     }
   }
+  if (!addresses.length) throw new DiscoveryError(`Discovery couldn't resolve ${host}`);
   for (const a of addresses) {
     const kind = addressKind(a);
     if (kind === "private" || (kind === "loopback" && !guard.allowLoopback)) {
       throw new DiscoveryError(`Discovery won't fetch ${url.origin}: it resolves to ${a}, a ${kind} address, and under halo serve a server mustn't make Halo reach inside the network`);
     }
   }
+  return looked ? addresses[0] : undefined;
+}
+
+/**
+ * The request for `url`, sent to `address` (already checked) instead of looking the name up again:
+ * the URL names the address, Host the name, and TLS sends the name (SNI) and checks the
+ * certificate against it.
+ */
+export function pinnedRequest(url: URL, address: string): { target: URL; headers: Record<string, string>; tls?: { serverName: string; checkServerIdentity: typeof checkServerIdentity } } {
+  const target = new URL(url);
+  target.hostname = isIP(address) === 6 ? `[${address}]` : address;
+  const name = url.hostname;
+  return {
+    target,
+    headers: { Host: url.host },
+    ...(url.protocol === "https:" ? { tls: { serverName: name, checkServerIdentity: (_host: string, cert: Parameters<typeof checkServerIdentity>[1]) => checkServerIdentity(name, cert) } } : {}),
+  };
 }
 
 /** One discovery request: checked target, no credentials, no redirects, 5 seconds, 64 KB. */
@@ -120,13 +151,16 @@ async function discoveryFetch(url: string, opts: { fetch?: typeof fetch; guard?:
   } catch {
     throw new DiscoveryError(`Discovery was pointed at "${url.slice(0, 200)}", which is not a URL`);
   }
-  await checkDiscoveryUrl(u, opts.guard);
+  const address = await checkedAddress(u, opts.guard);
+  // An injected fetch (tests, a proxy) does its own lookups: pinning is for the real network.
+  const pin = address && !opts.fetch ? pinnedRequest(u, address) : undefined;
   const signal = opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS);
   let res: Response;
   try {
-    res = await (opts.fetch ?? fetch)(u, {
+    res = await (opts.fetch ?? fetch)(pin?.target ?? u, {
       method: opts.method ?? "GET",
-      headers: { Accept: "application/json", "User-Agent": `halo/${pkg.version}`, ...(opts.body ? { "Content-Type": "application/json" } : {}) },
+      headers: { Accept: "application/json", "User-Agent": `halo/${pkg.version}`, ...(opts.body ? { "Content-Type": "application/json" } : {}), ...(pin?.headers ?? {}) },
+      ...(pin?.tls ? { tls: pin.tls } : {}),
       ...(opts.body ? { body: opts.body } : {}),
       redirect: "manual",
       credentials: "omit",

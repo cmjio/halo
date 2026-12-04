@@ -209,8 +209,7 @@ export function authorizationRequest(conn: OAuthConnection, redirectUri: string)
   p.set("state", state);
   p.set("code_challenge", challenge);
   p.set("code_challenge_method", "S256");
-  if (conn.resource) p.set("resource", conn.resource);
-  if (conn.audience) p.set("audience", conn.audience);
+  for (const [k, v] of Object.entries(indicators(conn))) p.set(k, v);
   // Google gives a refresh token only when asked for offline access, and again only with consent.
   if (conn.provider === "google") {
     p.set("access_type", "offline");
@@ -251,16 +250,29 @@ class TokenEndpointError extends HaloError {
   }
 }
 
+/**
+ * How long one token endpoint request may take, body included. Well under the store lock's 30
+ * seconds, so a refresh that hangs gives up before anything could judge its lock stale.
+ */
+export const TOKEN_REQUEST_MS = 20_000;
+
+/** `audience=` and `resource=` (RFC 8707), when declared: on every authorization and token request. */
+const indicators = (conn: OAuthConnection): Record<string, string> => ({ ...(conn.resource ? { resource: conn.resource } : {}), ...(conn.audience ? { audience: conn.audience } : {}) });
+
 async function postForm(conn: OAuthConnection, url: string, form: Record<string, string>, fetchImpl: typeof fetch, signal: AbortSignal | undefined, label: string): Promise<Record<string, unknown>> {
   const body = new URLSearchParams({ ...form, client_id: conn.clientId, ...(conn.clientSecret ? { client_secret: conn.clientSecret } : {}) });
+  const timeout = AbortSignal.timeout(TOKEN_REQUEST_MS);
+  const both = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let res: Response;
+  let raw: string;
   try {
-    res = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: body.toString(), signal, redirect: "manual" });
+    res = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: body.toString(), signal: both, redirect: "manual" });
+    raw = await res.text();
   } catch (e) {
     if (signal?.aborted) throw e;
+    if (timeout.aborted) throw new TokenEndpointError("timeout", `no answer within ${TOKEN_REQUEST_MS / 1000} seconds`, 0, label);
     throw new TokenEndpointError("unreachable", e instanceof Error ? e.message : String(e), 0, label);
   }
-  const raw = await res.text();
   let data: Record<string, unknown> = {};
   try {
     data = raw ? JSON.parse(raw) : {};
@@ -395,7 +407,7 @@ export class TokenBroker {
     }
     const label = `${conn.name} sign-in`;
     if (conn.grant === "client_credentials") {
-      const data = await postForm(conn, conn.tokenUrl, { grant_type: "client_credentials", ...(conn.scopes.length ? { scope: conn.scopes.join(" ") } : {}), ...(conn.resource ? { resource: conn.resource } : {}), ...(conn.audience ? { audience: conn.audience } : {}), ...(conn.tokenParams ?? {}) }, fetchImpl, opts.signal, label);
+      const data = await postForm(conn, conn.tokenUrl, { grant_type: "client_credentials", ...(conn.scopes.length ? { scope: conn.scopes.join(" ") } : {}), ...indicators(conn), ...(conn.tokenParams ?? {}) }, fetchImpl, opts.signal, label);
       const t = asTokens(data, label);
       return this.keep(conn, t, rec, undefined);
     }
@@ -410,7 +422,7 @@ export class TokenBroker {
     }
     let data: Record<string, unknown>;
     try {
-      data = await postForm(conn, conn.tokenUrl, { grant_type: "refresh_token", refresh_token: refresh, ...(conn.scopes.length && conn.provider !== "slack" && conn.provider !== "github" ? { scope: conn.scopes.join(" ") } : {}), ...(conn.tokenParams ?? {}) }, fetchImpl, opts.signal, label);
+      data = await postForm(conn, conn.tokenUrl, { grant_type: "refresh_token", refresh_token: refresh, ...(conn.scopes.length && conn.provider !== "slack" && conn.provider !== "github" ? { scope: conn.scopes.join(" ") } : {}), ...indicators(conn), ...(conn.tokenParams ?? {}) }, fetchImpl, opts.signal, label);
     } catch (e) {
       if (e instanceof TokenEndpointError && (e.error === "invalid_grant" || e.error === "invalid_token" || e.error === "token_revoked")) {
         const why = "the server no longer accepts its refresh token (revoked or expired)";
@@ -476,7 +488,7 @@ export class TokenBroker {
 
   /** Exchange an authorization code (with its PKCE verifier) and store the tokens. */
   async exchangeCode(conn: OAuthConnection, code: string, verifier: string, redirectUri: string, opts: { fetch?: typeof fetch; signal?: AbortSignal } = {}) {
-    const data = await postForm(conn, conn.tokenUrl, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri, ...(conn.resource ? { resource: conn.resource } : {}) }, this.opts.fetch ?? opts.fetch ?? fetch, opts.signal, `${conn.name} sign-in`);
+    const data = await postForm(conn, conn.tokenUrl, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri, ...indicators(conn) }, this.opts.fetch ?? opts.fetch ?? fetch, opts.signal, `${conn.name} sign-in`);
     return this.connect(conn, asTokens(data, `${conn.name} sign-in`));
   }
 
@@ -579,7 +591,7 @@ export interface DeviceStart {
 
 export async function startDevice(conn: OAuthConnection, opts: { fetch?: typeof fetch; signal?: AbortSignal } = {}): Promise<DeviceStart> {
   if (!conn.deviceUrl) throw new HaloError(`${conn.name} has no deviceUrl, so it can't sign in with a code`, { code: "TOOL_CONFIG" });
-  const d = await postForm(conn, conn.deviceUrl, { ...(conn.scopes.length ? { scope: conn.scopes.join(" ") } : {}), ...(conn.resource ? { resource: conn.resource } : {}) }, opts.fetch ?? fetch, opts.signal, `${conn.name} device sign-in`);
+  const d = await postForm(conn, conn.deviceUrl, { ...(conn.scopes.length ? { scope: conn.scopes.join(" ") } : {}), ...indicators(conn) }, opts.fetch ?? fetch, opts.signal, `${conn.name} device sign-in`);
   const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : undefined);
   const deviceCode = s("device_code");
   const userCode = s("user_code");
@@ -598,7 +610,7 @@ export async function pollDevice(broker: TokenBroker, conn: OAuthConnection, sta
     if (Date.now() > start.expiresAt) throw new HaloError(`${label}: the code expired before it was approved`, { code: "AUTH_DENIED" });
     await sleep(interval);
     try {
-      const data = await postForm(conn, conn.tokenUrl, { grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: start.deviceCode }, opts.fetch ?? fetch, opts.signal, label);
+      const data = await postForm(conn, conn.tokenUrl, { grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: start.deviceCode, ...indicators(conn) }, opts.fetch ?? fetch, opts.signal, label);
       return broker.connect(conn, asTokens(data, label));
     } catch (e) {
       if (!(e instanceof TokenEndpointError)) throw e;

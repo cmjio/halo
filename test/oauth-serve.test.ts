@@ -159,5 +159,22 @@ describe("/connect", () => {
     const buttons = message.blocks![1]!.elements!;
     expect(buttons.map((b) => b.text.text)).toEqual(["Approve", "Reject", "Connect Acme"]);
     expect(buttons[2]!.url).toContain(`/connect/${run.runId}/Acme?exp=`);
+
+    // Everyone in the channel can read that link: it's signed as posted, and going on needs the serve token.
+    const link = buttons[2]!.url!;
+    expect(link).toContain("&via=post&sig=");
+    const page = await (await fetch(link)).text();
+    expect(page).toContain('name="token"');
+    expect(page).toContain("posted to a channel");
+    // Without the token, or with a wrong one: refused, and the link isn't spent.
+    expect((await fetch(link, { method: "POST", redirect: "manual" })).status).toBe(403);
+    expect((await fetch(link, { method: "POST", redirect: "manual", body: new URLSearchParams({ token: "wrong" }) })).status).toBe(403);
+    // Dropping ?via=post breaks the signature, so the token can't be skipped that way.
+    expect((await fetch(link.replace("&via=post", ""), { method: "POST", redirect: "manual" })).status).toBe(403);
+    const go = await fetch(link, { method: "POST", redirect: "manual", body: new URLSearchParams({ token: TOKEN }) });
+    expect(go.status).toBe(303);
+    expect(go.headers.get("location")).toStartWith(`${t.fake.issuer}/authorize`);
+    // Studio's link, given to a caller who already sent the token, is not a posted one.
+    expect((await t.detail(run.runId)).paused!.connectUrl).not.toContain("via=post");
   });
 });

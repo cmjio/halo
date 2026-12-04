@@ -1126,12 +1126,16 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   // token it becomes. For a service connection (one token every run shares), an admin (the operator,
   // or a user with admin: true), for a run a person started: whoever opens the link chooses the
   // account. A run a webhook, schedule or watch started is connected with halo auth login on the host.
+  //
+  // A link posted to Slack (the announcement of an operator's run) is read by everyone in the
+  // channel, so it is signed as posted, and going on with one asks for HALO_SERVE_TOKEN: having the
+  // link isn't enough to choose the account every later run acts as.
   const CONNECT_MS = 10 * 60_000;
   const connectDir = join(stateDir, "connect");
-  /** The operator's links keep the 1.12.0 form; a user's name their user in the signature (and in ?as=). */
-  const signConnect = (runId: string, pauseId: string, connection: string, who: string, exp: number) =>
+  /** The operator's links keep the 1.12.0 form; a user's name their user in the signature (and in ?as=); a posted one says so (and ?via=post). */
+  const signConnect = (runId: string, pauseId: string, connection: string, who: string, exp: number, posted = false) =>
     createHmac("sha256", signingKey!)
-      .update(who === "operator" ? `connect:${runId}:${pauseId}:${connection}:${exp}` : `connect:${runId}:${pauseId}:${connection}:${who}:${exp}`)
+      .update(`${who === "operator" ? `connect:${runId}:${pauseId}:${connection}:${exp}` : `connect:${runId}:${pauseId}:${connection}:${who}:${exp}`}${posted ? ":posted" : ""}`)
       .digest("hex")
       .slice(0, 32);
   const waitingConnection = (snap: { waitingFor?: string } | undefined) => (snap?.waitingFor?.startsWith("connect:") ? snap.waitingFor.slice("connect:".length) : undefined);
@@ -1158,13 +1162,14 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     if (as === "service") return caller.admin && (owner === "operator" || !!owner?.startsWith("user:"));
     return false;
   };
-  const connectUrl = async (runId: string, caller: Caller | undefined): Promise<string | undefined> => {
+  /** A link to connect what the run waits for, for `caller`; `posted` for one that goes to a channel (spending it then needs the serve token). */
+  const connectUrl = async (runId: string, caller: Caller | undefined, posted = false): Promise<string | undefined> => {
     const snap = await runStore.load(runId);
     const connection = waitingConnection(snap);
     if (!snap || !connection || !caller || !connectOffered(snap, caller)) return undefined;
     const exp = Date.now() + CONNECT_MS;
     const as = caller.owner === "operator" ? "" : `&as=${encodeURIComponent(caller.owner)}`;
-    return `${(options.publicUrl ?? baseUrl).replace(/\/+$/, "")}/connect/${runId}/${encodeURIComponent(connection)}?exp=${exp}${as}&sig=${signConnect(runId, snap.meta.paused!.id!, connection, caller.owner, exp)}`;
+    return `${(options.publicUrl ?? baseUrl).replace(/\/+$/, "")}/connect/${runId}/${encodeURIComponent(connection)}?exp=${exp}${as}${posted ? "&via=post" : ""}&sig=${signConnect(runId, snap.meta.paused!.id!, connection, caller.owner, exp, posted)}`;
   };
   const connectRedirect = () => `${(options.publicUrl ?? baseUrl).replace(/\/+$/, "")}/connect/callback`;
   /** Discovery for a link under serve: the server's URLs mustn't reach inside the network (loopback only when serve itself is on loopback). */
@@ -1190,12 +1195,13 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     const exp = Number(url.searchParams.get("exp"));
     const sig = url.searchParams.get("sig") ?? "";
     const who = url.searchParams.get("as") ?? "operator";
+    const posted = url.searchParams.get("via") === "post";
     const snap = await runStore.load(runId);
     const pauseId = snap?.meta.paused?.id;
-    if (!snap || !pauseId || waitingConnection(snap) !== connection || !Number.isFinite(exp) || !safeEqual(sig, signConnect(runId, pauseId, connection, who, exp))) return { error: "This link is invalid, or the run is no longer waiting for it." };
+    if (!snap || !pauseId || waitingConnection(snap) !== connection || !Number.isFinite(exp) || !safeEqual(sig, signConnect(runId, pauseId, connection, who, exp, posted))) return { error: "This link is invalid, or the run is no longer waiting for it." };
     if (exp < Date.now()) return { error: "This link has expired. Open the run in Halo Studio for a new one." };
     if (!connectOffered(snap, callerOf(who))) return { error: "This run can't be connected from a link." };
-    return { snap, pauseId, sig, exp, who };
+    return { snap, pauseId, sig, exp, who, posted };
   };
   const connectPage = (title: string, body: string, status = 200, formTo?: string) =>
     new Response(
@@ -1206,7 +1212,9 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   async function connectRoute(req: Request, url: URL, runId: string, connection: string): Promise<Response> {
     const linked = await linkedConnect(runId, connection, url);
     if ("error" in linked) return connectPage("Can't connect", `<p>${escapeHtml(linked.error!)}</p>`, 403);
-    const { snap, pauseId, sig, exp, who } = linked;
+    const { snap, pauseId, sig, exp, who, posted } = linked;
+    // A posted link is for whoever also holds the serve token (with no token, anyone here is the operator).
+    const needsToken = posted && !!token;
     const rt = runtimeFor(entry(snap.pipeline), snap.meta.dryRun);
     // An MCP tool with auth: "discover": its server says where to sign in (fetched with the SSRF checks).
     let discover: ReturnType<HaloRuntime["discoverTarget"]>;
@@ -1231,16 +1239,30 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     if (req.method === "GET") {
       const note = person
         ? `This link is for ${escapeHtml(person)}. ${as === "invoker" ? `The account you sign in with is the one ${escapeHtml(person)}'s runs act as.` : "The account you sign in with is the one every run that uses it acts as."} It works once, until ${escapeHtml(new Date(exp).toISOString().slice(11, 16))} UTC.`
-        : `Whoever opens this link chooses the account this run acts as. Until Halo knows who you are, it is offered only for runs this server's operator started. It works once, until ${escapeHtml(new Date(exp).toISOString().slice(11, 16))} UTC.`;
+        : needsToken
+          ? `The account you sign in with is the one this run acts as. This link was posted to a channel, so going on asks for this server's token (HALO_SERVE_TOKEN). It works once, until ${escapeHtml(new Date(exp).toISOString().slice(11, 16))} UTC.`
+          : `Whoever opens this link chooses the account this run acts as. Until Halo knows who you are, it is offered only for runs this server's operator started. It works once, until ${escapeHtml(new Date(exp).toISOString().slice(11, 16))} UTC.`;
       return connectPage(
         `Connect ${connection}`,
         `<p>${escapeHtml(snap.pipeline)} is waiting for ${escapeHtml(connection)}${snap.meta.paused?.message ? `: ${escapeHtml(showHidden(snap.meta.paused.message))}` : "."}</p>
 <p>You'll sign in at <strong>${escapeHtml(shown.host)}</strong>${shown.scopes.length ? `, which will ask to allow: ${shown.scopes.map(escapeHtml).join(", ")}` : ""}.${discover ? ` ${escapeHtml(new URL(discover.url).host)} named it as its sign-in.` : ""}${shown.dynamic ? " Halo registers itself there as a new client (dynamic client registration)." : ""}</p>
 <p class="note">${note}</p>
-<form method="post" action="${escapeHtml(url.pathname + url.search)}"><button>Continue to ${escapeHtml(shown.host)}</button></form>`,
+<form method="post" action="${escapeHtml(url.pathname + url.search)}">${needsToken ? `<p><label>Server token <input type="password" name="token" autocomplete="off" required></label></p>` : ""}<button>Continue to ${escapeHtml(shown.host)}</button></form>`,
         200,
         shown.origin,
       );
+    }
+    // Checked before the link is spent, so a wrong guess doesn't use it up for the operator.
+    if (needsToken) {
+      let given = "";
+      try {
+        const form = await req.formData();
+        given = String(form.get("token") ?? "");
+      } catch {}
+      if (!given || !safeEqual(given, token!)) {
+        logger.warn(`[halo] run ${runId.slice(0, 8)}: a posted link to connect ${connection} was used without the server token; refused`);
+        return connectPage("Can't connect", "<p>This link was posted to a channel, so it needs this server's token. Go back and enter it, or open the run in Halo Studio.</p>", 403);
+      }
     }
     if (!spend(sig, exp)) return connectPage("Can't connect", "<p>This link was already used. Open the run in Halo Studio for a new one.</p>", 403);
     try {
@@ -1292,8 +1314,9 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     const what = snap.waitingFor === "yield" ? "a human" : snap.waitingFor;
     const link = snap.meta.paused?.id ? linkFor(runId, snap.meta.paused.id) : "(no link: resume it with the API)";
     const connection = waitingConnection(snap);
-    // A link in the announcement works for whoever has it: only for the operator's own runs.
-    const connect = connection && snap.meta.owner === "operator" ? await connectUrl(runId, OPERATOR) : undefined;
+    // A link in the announcement is read by the whole channel: only for the operator's own runs, and
+    // signed as posted, so going on with it asks for the serve token.
+    const connect = connection && snap.meta.owner === "operator" ? await connectUrl(runId, OPERATOR, true) : undefined;
     const text = `‖ ${snap.pipeline} is waiting for ${what}${snap.meta.paused?.message ? `: ${showHidden(snap.meta.paused.message)}` : ""}\nRespond: ${link}${connect ? `\nConnect: ${connect}` : ""}`;
     logger.log(`[halo] ${text.replace("\n", " · ")}`);
     if (!slackUrl) return;

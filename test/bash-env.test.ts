@@ -25,10 +25,44 @@ describe("Bash runs with a clean environment", () => {
     expect(seen.has("HALO_TEST_LEAK")).toBe(false);
     expect(out.stdout).not.toContain("sk-ant-not-for-commands");
     expect(seen.get("PATH")).toBe(process.env.PATH);
-    expect(seen.get("HOME")).toBe(process.env.HOME);
+    // HOME is a private empty folder, not Halo's.
+    expect(seen.get("HOME")).not.toBe(process.env.HOME);
+    expect(seen.get("HOME")).toContain("halo-bash-");
     // Nothing beyond the base list (bash adds PWD, SHLVL and _ itself).
     const allowed = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TZ", "TERM", "PWD", "OLDPWD", "SHLVL", "_"]);
     expect([...seen.keys()].filter((k) => !allowed.has(k))).toEqual([]);
+  });
+
+  test("~ is a private empty folder, removed afterwards: the stored tokens and trust aren't under it", async () => {
+    const real = mkdtempSync(join(tmpdir(), "halo-realhome-"));
+    const saved = process.env.HOME;
+    process.env.HOME = real;
+    try {
+      const cfg = join(real, ".config", "halo");
+      require("node:fs").mkdirSync(cfg, { recursive: true });
+      writeFileSync(join(cfg, "credentials.json"), JSON.stringify({ version: 1, entries: { x: { accessToken: "at-secret", refreshToken: "rt-secret" } } }));
+      writeFileSync(join(cfg, "trust.json"), "{}");
+      // The probe in a script, so its quoting is bash's alone.
+      const script = join(real, "probe.sh");
+      writeFileSync(script, ['printf "%s\\n" "$HOME"', "ls -A ~", "cat ~/.config/halo/credentials.json 2>/dev/null", "mkdir -p ~/.config/halo && echo '{\"/p\":{}}' > ~/.config/halo/trust.json", ""].join("\n"));
+      const out = await run(`tool Sh : Bash()\npipeline P(x: String) -> Result:\n  x |> Sh.run(command: "bash ${script}")`);
+      expect(out.stdout).not.toContain("at-secret");
+      expect(out.stdout).not.toContain("rt-secret");
+      const home = out.stdout.split("\n")[0]!;
+      expect(home).not.toBe(real);
+      // Empty when the command started (ls printed nothing), and gone after.
+      expect(out.stdout.trim()).toBe(home);
+      expect(require("node:fs").existsSync(home)).toBe(false);
+      expect(require("node:fs").readFileSync(join(cfg, "trust.json"), "utf8")).toBe("{}");
+    } finally {
+      process.env.HOME = saved;
+      rmSync(real, { recursive: true, force: true });
+    }
+  });
+
+  test('env: ["HOME"] passes the real HOME on', async () => {
+    const out = await run(`tool Sh : Bash(env: ["HOME"])\npipeline P(x: String) -> Result:\n  x |> Sh.run(command: "printf %s \\"$HOME\\"")`);
+    expect(out.stdout).toBe(process.env.HOME!);
   });
 
   test("env: by name passes a variable on from the runtime's environment", async () => {
@@ -111,5 +145,27 @@ pipeline P(x: String) -> Result:
     expect((await migrateProject(dir, { haloVersion: "1.7.0" })).results).toEqual([]);
     writeFileSync(join(dir, "halo.json"), JSON.stringify({ halo: "^1.6.0" }));
     expect((await migrateProject(dir, { haloVersion: "1.6.0" })).results).toEqual([]);
+  });
+});
+
+describe("halo migrate: bash-private-home", () => {
+  const dir = mkdtempSync(join(tmpdir(), "halo-bash-home-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("lists Bash tools whose commands use ~ or $HOME without passing HOME on", async () => {
+    writeFileSync(
+      join(dir, "main.halo"),
+      `tool Git : Bash()
+tool Mine : Bash(env: ["HOME"])
+tool Plain : Bash()
+pipeline P(x: String) -> Result:
+  x |> Git.run(command: "git -C ~/src/app log -1")
+    |> Mine.run(command: "cat $HOME/.netrc")
+    |> Plain.run(command: "ls ./src")
+`,
+    );
+    writeFileSync(join(dir, "halo.json"), JSON.stringify({ halo: "^1.12.0" }));
+    const report = await migrateProject(dir, { haloVersion: "1.12.1" });
+    expect(report.results.map((r) => [r.id, r.findings])).toEqual([["bash-private-home", [{ file: "main.halo", line: 5, message: `Git's commands use ~ or $HOME, which is now an empty folder; add env: ["HOME"] if they need yours` }]]]);
   });
 });
