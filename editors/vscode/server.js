@@ -34,7 +34,7 @@ var __toESM = (mod, isNodeMode, target) => {
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
 var __require = /* @__PURE__ */ createRequire(import.meta.url);
 
-// ../../node_modules/vscode-languageserver/lib/common/utils/is.js
+// node_modules/vscode-languageserver/lib/common/utils/is.js
 var require_is = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.thenable = exports.typedArray = exports.stringArray = exports.array = exports.func = exports.error = exports.number = exports.string = exports.boolean = undefined;
@@ -76,7 +76,7 @@ var require_is = __commonJS(function(exports) {
   exports.thenable = thenable;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/is.js
+// node_modules/vscode-jsonrpc/lib/common/is.js
 var require_is2 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.stringArray = exports.array = exports.func = exports.error = exports.number = exports.string = exports.boolean = undefined;
@@ -110,7 +110,7 @@ var require_is2 = __commonJS(function(exports) {
   exports.stringArray = stringArray;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/messages.js
+// node_modules/vscode-jsonrpc/lib/common/messages.js
 var require_messages = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Message = exports.NotificationType9 = exports.NotificationType8 = exports.NotificationType7 = exports.NotificationType6 = exports.NotificationType5 = exports.NotificationType4 = exports.NotificationType3 = exports.NotificationType2 = exports.NotificationType1 = exports.NotificationType0 = exports.NotificationType = exports.RequestType9 = exports.RequestType8 = exports.RequestType7 = exports.RequestType6 = exports.RequestType5 = exports.RequestType4 = exports.RequestType3 = exports.RequestType2 = exports.RequestType1 = exports.RequestType = exports.RequestType0 = exports.AbstractMessageSignature = exports.ParameterStructures = exports.ResponseError = exports.ErrorCodes = undefined;
@@ -370,7 +370,7 @@ var require_messages = __commonJS(function(exports) {
   })(Message || (exports.Message = Message = {}));
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/linkedMap.js
+// node_modules/vscode-jsonrpc/lib/common/linkedMap.js
 var require_linkedMap = __commonJS(function(exports) {
   var _a;
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -739,7 +739,7 @@ var require_linkedMap = __commonJS(function(exports) {
   exports.LRUCache = LRUCache;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/disposable.js
+// node_modules/vscode-jsonrpc/lib/common/disposable.js
 var require_disposable = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Disposable = undefined;
@@ -754,7 +754,7 @@ var require_disposable = __commonJS(function(exports) {
   })(Disposable || (exports.Disposable = Disposable = {}));
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/ral.js
+// node_modules/vscode-jsonrpc/lib/common/ral.js
 var require_ral = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var _ral;
@@ -776,7 +776,7 @@ var require_ral = __commonJS(function(exports) {
   exports.default = RAL;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/events.js
+// node_modules/vscode-jsonrpc/lib/common/events.js
 var require_events = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Emitter = exports.Event = undefined;
@@ -894,7 +894,7 @@ var require_events = __commonJS(function(exports) {
   Emitter._noop = function() {};
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/cancellation.js
+// node_modules/vscode-jsonrpc/lib/common/cancellation.js
 var require_cancellation = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CancellationTokenSource = exports.CancellationToken = undefined;
@@ -982,7 +982,7 @@ var require_cancellation = __commonJS(function(exports) {
   exports.CancellationTokenSource = CancellationTokenSource;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js
+// node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js
 var require_sharedArrayCancellation = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SharedArrayReceiverStrategy = exports.SharedArraySenderStrategy = undefined;
@@ -1059,7 +1059,7 @@ var require_sharedArrayCancellation = __commonJS(function(exports) {
   exports.SharedArrayReceiverStrategy = SharedArrayReceiverStrategy;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/semaphore.js
+// node_modules/vscode-jsonrpc/lib/common/semaphore.js
 var require_semaphore = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.Semaphore = undefined;
@@ -1125,7 +1125,7 @@ var require_semaphore = __commonJS(function(exports) {
   exports.Semaphore = Semaphore;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/messageReader.js
+// node_modules/vscode-jsonrpc/lib/common/messageReader.js
 var require_messageReader = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ReadableStreamMessageReader = exports.AbstractMessageReader = exports.MessageReader = undefined;
@@ -1313,7 +1313,7 @@ ${JSON.stringify(Object.fromEntries(headers))}`));
   exports.ReadableStreamMessageReader = ReadableStreamMessageReader;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/messageWriter.js
+// node_modules/vscode-jsonrpc/lib/common/messageWriter.js
 var require_messageWriter = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WriteableStreamMessageWriter = exports.AbstractMessageWriter = exports.MessageWriter = undefined;
@@ -1425,7 +1425,7 @@ var require_messageWriter = __commonJS(function(exports) {
   exports.WriteableStreamMessageWriter = WriteableStreamMessageWriter;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/messageBuffer.js
+// node_modules/vscode-jsonrpc/lib/common/messageBuffer.js
 var require_messageBuffer = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.AbstractMessageBuffer = undefined;
@@ -1574,7 +1574,7 @@ ${header}`);
   exports.AbstractMessageBuffer = AbstractMessageBuffer;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/connection.js
+// node_modules/vscode-jsonrpc/lib/common/connection.js
 var require_connection = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.createMessageConnection = exports.ConnectionOptions = exports.MessageStrategy = exports.CancellationStrategy = exports.CancellationSenderStrategy = exports.CancellationReceiverStrategy = exports.RequestCancellationReceiverStrategy = exports.IdCancellationReceiverStrategy = exports.ConnectionStrategy = exports.ConnectionError = exports.ConnectionErrors = exports.LogTraceNotification = exports.SetTraceNotification = exports.TraceFormat = exports.TraceValues = exports.Trace = exports.NullLogger = exports.ProgressType = exports.ProgressToken = undefined;
@@ -2703,7 +2703,7 @@ ${JSON.stringify(message, null, 4)}`);
   exports.createMessageConnection = createMessageConnection;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/common/api.js
+// node_modules/vscode-jsonrpc/lib/common/api.js
 var require_api = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ProgressType = exports.ProgressToken = exports.createMessageConnection = exports.NullLogger = exports.ConnectionOptions = exports.ConnectionStrategy = exports.AbstractMessageBuffer = exports.WriteableStreamMessageWriter = exports.AbstractMessageWriter = exports.MessageWriter = exports.ReadableStreamMessageReader = exports.AbstractMessageReader = exports.MessageReader = exports.SharedArrayReceiverStrategy = exports.SharedArraySenderStrategy = exports.CancellationToken = exports.CancellationTokenSource = exports.Emitter = exports.Event = exports.Disposable = exports.LRUCache = exports.Touch = exports.LinkedMap = exports.ParameterStructures = exports.NotificationType9 = exports.NotificationType8 = exports.NotificationType7 = exports.NotificationType6 = exports.NotificationType5 = exports.NotificationType4 = exports.NotificationType3 = exports.NotificationType2 = exports.NotificationType1 = exports.NotificationType0 = exports.NotificationType = exports.ErrorCodes = exports.ResponseError = exports.RequestType9 = exports.RequestType8 = exports.RequestType7 = exports.RequestType6 = exports.RequestType5 = exports.RequestType4 = exports.RequestType3 = exports.RequestType2 = exports.RequestType1 = exports.RequestType0 = exports.RequestType = exports.Message = exports.RAL = undefined;
@@ -2902,7 +2902,7 @@ var require_api = __commonJS(function(exports) {
   exports.RAL = ral_1.default;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/node/ril.js
+// node_modules/vscode-jsonrpc/lib/node/ril.js
 var require_ril = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var util_1 = __require("util");
@@ -3058,7 +3058,7 @@ var require_ril = __commonJS(function(exports) {
   exports.default = RIL;
 });
 
-// ../../node_modules/vscode-jsonrpc/lib/node/main.js
+// node_modules/vscode-jsonrpc/lib/node/main.js
 var require_main = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -3325,7 +3325,7 @@ var require_main = __commonJS(function(exports) {
   exports.createMessageConnection = createMessageConnection;
 });
 
-// ../../node_modules/vscode-languageserver-types/lib/umd/main.js
+// node_modules/vscode-languageserver-types/lib/umd/main.js
 var require_main2 = __commonJS(function(exports, module) {
   (function(factory) {
     if (typeof module === "object" && typeof module.exports === "object") {
@@ -4828,7 +4828,7 @@ var require_main2 = __commonJS(function(exports, module) {
   });
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/messages.js
+// node_modules/vscode-languageserver-protocol/lib/common/messages.js
 var require_messages2 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ProtocolNotificationType = exports.ProtocolNotificationType0 = exports.ProtocolRequestType = exports.ProtocolRequestType0 = exports.RegistrationType = exports.MessageDirection = undefined;
@@ -4876,7 +4876,7 @@ var require_messages2 = __commonJS(function(exports) {
   exports.ProtocolNotificationType = ProtocolNotificationType;
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/utils/is.js
+// node_modules/vscode-languageserver-protocol/lib/common/utils/is.js
 var require_is3 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.objectLiteral = exports.typedArray = exports.stringArray = exports.array = exports.func = exports.error = exports.number = exports.string = exports.boolean = undefined;
@@ -4918,7 +4918,7 @@ var require_is3 = __commonJS(function(exports) {
   exports.objectLiteral = objectLiteral;
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js
 var require_protocol_implementation = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ImplementationRequest = undefined;
@@ -4931,7 +4931,7 @@ var require_protocol_implementation = __commonJS(function(exports) {
   })(ImplementationRequest || (exports.ImplementationRequest = ImplementationRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js
 var require_protocol_typeDefinition = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TypeDefinitionRequest = undefined;
@@ -4944,7 +4944,7 @@ var require_protocol_typeDefinition = __commonJS(function(exports) {
   })(TypeDefinitionRequest || (exports.TypeDefinitionRequest = TypeDefinitionRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js
 var require_protocol_workspaceFolder = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DidChangeWorkspaceFoldersNotification = exports.WorkspaceFoldersRequest = undefined;
@@ -4963,7 +4963,7 @@ var require_protocol_workspaceFolder = __commonJS(function(exports) {
   })(DidChangeWorkspaceFoldersNotification || (exports.DidChangeWorkspaceFoldersNotification = DidChangeWorkspaceFoldersNotification = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js
 var require_protocol_configuration = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ConfigurationRequest = undefined;
@@ -4976,7 +4976,7 @@ var require_protocol_configuration = __commonJS(function(exports) {
   })(ConfigurationRequest || (exports.ConfigurationRequest = ConfigurationRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js
 var require_protocol_colorProvider = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ColorPresentationRequest = exports.DocumentColorRequest = undefined;
@@ -4995,7 +4995,7 @@ var require_protocol_colorProvider = __commonJS(function(exports) {
   })(ColorPresentationRequest || (exports.ColorPresentationRequest = ColorPresentationRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js
 var require_protocol_foldingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.FoldingRangeRefreshRequest = exports.FoldingRangeRequest = undefined;
@@ -5014,7 +5014,7 @@ var require_protocol_foldingRange = __commonJS(function(exports) {
   })(FoldingRangeRefreshRequest || (exports.FoldingRangeRefreshRequest = FoldingRangeRefreshRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js
 var require_protocol_declaration = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DeclarationRequest = undefined;
@@ -5027,7 +5027,7 @@ var require_protocol_declaration = __commonJS(function(exports) {
   })(DeclarationRequest || (exports.DeclarationRequest = DeclarationRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js
 var require_protocol_selectionRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SelectionRangeRequest = undefined;
@@ -5040,7 +5040,7 @@ var require_protocol_selectionRange = __commonJS(function(exports) {
   })(SelectionRangeRequest || (exports.SelectionRangeRequest = SelectionRangeRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js
 var require_protocol_progress = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WorkDoneProgressCancelNotification = exports.WorkDoneProgressCreateRequest = exports.WorkDoneProgress = undefined;
@@ -5068,7 +5068,7 @@ var require_protocol_progress = __commonJS(function(exports) {
   })(WorkDoneProgressCancelNotification || (exports.WorkDoneProgressCancelNotification = WorkDoneProgressCancelNotification = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js
 var require_protocol_callHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CallHierarchyOutgoingCallsRequest = exports.CallHierarchyIncomingCallsRequest = exports.CallHierarchyPrepareRequest = undefined;
@@ -5093,7 +5093,7 @@ var require_protocol_callHierarchy = __commonJS(function(exports) {
   })(CallHierarchyOutgoingCallsRequest || (exports.CallHierarchyOutgoingCallsRequest = CallHierarchyOutgoingCallsRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js
 var require_protocol_semanticTokens = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SemanticTokensRefreshRequest = exports.SemanticTokensRangeRequest = exports.SemanticTokensDeltaRequest = exports.SemanticTokensRequest = exports.SemanticTokensRegistrationType = exports.TokenFormat = undefined;
@@ -5136,7 +5136,7 @@ var require_protocol_semanticTokens = __commonJS(function(exports) {
   })(SemanticTokensRefreshRequest || (exports.SemanticTokensRefreshRequest = SemanticTokensRefreshRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js
 var require_protocol_showDocument = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ShowDocumentRequest = undefined;
@@ -5149,7 +5149,7 @@ var require_protocol_showDocument = __commonJS(function(exports) {
   })(ShowDocumentRequest || (exports.ShowDocumentRequest = ShowDocumentRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js
 var require_protocol_linkedEditingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.LinkedEditingRangeRequest = undefined;
@@ -5162,7 +5162,7 @@ var require_protocol_linkedEditingRange = __commonJS(function(exports) {
   })(LinkedEditingRangeRequest || (exports.LinkedEditingRangeRequest = LinkedEditingRangeRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js
 var require_protocol_fileOperations = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WillDeleteFilesRequest = exports.DidDeleteFilesNotification = exports.DidRenameFilesNotification = exports.WillRenameFilesRequest = exports.DidCreateFilesNotification = exports.WillCreateFilesRequest = exports.FileOperationPatternKind = undefined;
@@ -5210,7 +5210,7 @@ var require_protocol_fileOperations = __commonJS(function(exports) {
   })(WillDeleteFilesRequest || (exports.WillDeleteFilesRequest = WillDeleteFilesRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js
 var require_protocol_moniker = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.MonikerRequest = exports.MonikerKind = exports.UniquenessLevel = undefined;
@@ -5237,7 +5237,7 @@ var require_protocol_moniker = __commonJS(function(exports) {
   })(MonikerRequest || (exports.MonikerRequest = MonikerRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js
 var require_protocol_typeHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TypeHierarchySubtypesRequest = exports.TypeHierarchySupertypesRequest = exports.TypeHierarchyPrepareRequest = undefined;
@@ -5262,7 +5262,7 @@ var require_protocol_typeHierarchy = __commonJS(function(exports) {
   })(TypeHierarchySubtypesRequest || (exports.TypeHierarchySubtypesRequest = TypeHierarchySubtypesRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js
 var require_protocol_inlineValue = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineValueRefreshRequest = exports.InlineValueRequest = undefined;
@@ -5281,7 +5281,7 @@ var require_protocol_inlineValue = __commonJS(function(exports) {
   })(InlineValueRefreshRequest || (exports.InlineValueRefreshRequest = InlineValueRefreshRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js
 var require_protocol_inlayHint = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlayHintRefreshRequest = exports.InlayHintResolveRequest = exports.InlayHintRequest = undefined;
@@ -5306,7 +5306,7 @@ var require_protocol_inlayHint = __commonJS(function(exports) {
   })(InlayHintRefreshRequest || (exports.InlayHintRefreshRequest = InlayHintRefreshRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js
 var require_protocol_diagnostic = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DiagnosticRefreshRequest = exports.WorkspaceDiagnosticRequest = exports.DocumentDiagnosticRequest = exports.DocumentDiagnosticReportKind = exports.DiagnosticServerCancellationData = undefined;
@@ -5348,7 +5348,7 @@ var require_protocol_diagnostic = __commonJS(function(exports) {
   })(DiagnosticRefreshRequest || (exports.DiagnosticRefreshRequest = DiagnosticRefreshRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js
 var require_protocol_notebook = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DidCloseNotebookDocumentNotification = exports.DidSaveNotebookDocumentNotification = exports.DidChangeNotebookDocumentNotification = exports.NotebookCellArrayChange = exports.DidOpenNotebookDocumentNotification = exports.NotebookDocumentSyncRegistrationType = exports.NotebookDocument = exports.NotebookCell = exports.ExecutionSummary = exports.NotebookCellKind = undefined;
@@ -5534,7 +5534,7 @@ var require_protocol_notebook = __commonJS(function(exports) {
   })(DidCloseNotebookDocumentNotification || (exports.DidCloseNotebookDocumentNotification = DidCloseNotebookDocumentNotification = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js
 var require_protocol_inlineCompletion = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineCompletionRequest = undefined;
@@ -5547,7 +5547,7 @@ var require_protocol_inlineCompletion = __commonJS(function(exports) {
   })(InlineCompletionRequest || (exports.InlineCompletionRequest = InlineCompletionRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/protocol.js
+// node_modules/vscode-languageserver-protocol/lib/common/protocol.js
 var require_protocol = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WorkspaceSymbolRequest = exports.CodeActionResolveRequest = exports.CodeActionRequest = exports.DocumentSymbolRequest = exports.DocumentHighlightRequest = exports.ReferencesRequest = exports.DefinitionRequest = exports.SignatureHelpRequest = exports.SignatureHelpTriggerKind = exports.HoverRequest = exports.CompletionResolveRequest = exports.CompletionRequest = exports.CompletionTriggerKind = exports.PublishDiagnosticsNotification = exports.WatchKind = exports.RelativePattern = exports.FileChangeType = exports.DidChangeWatchedFilesNotification = exports.WillSaveTextDocumentWaitUntilRequest = exports.WillSaveTextDocumentNotification = exports.TextDocumentSaveReason = exports.DidSaveTextDocumentNotification = exports.DidCloseTextDocumentNotification = exports.DidChangeTextDocumentNotification = exports.TextDocumentContentChangeEvent = exports.DidOpenTextDocumentNotification = exports.TextDocumentSyncKind = exports.TelemetryEventNotification = exports.LogMessageNotification = exports.ShowMessageRequest = exports.ShowMessageNotification = exports.MessageType = exports.DidChangeConfigurationNotification = exports.ExitNotification = exports.ShutdownRequest = exports.InitializedNotification = exports.InitializeErrorCodes = exports.InitializeRequest = exports.WorkDoneProgressOptions = exports.TextDocumentRegistrationOptions = exports.StaticRegistrationOptions = exports.PositionEncodingKind = exports.FailureHandlingKind = exports.ResourceOperationKind = exports.UnregistrationRequest = exports.RegistrationRequest = exports.DocumentSelector = exports.NotebookCellTextDocumentFilter = exports.NotebookDocumentFilter = exports.TextDocumentFilter = undefined;
@@ -6180,7 +6180,7 @@ var require_protocol = __commonJS(function(exports) {
   })(ApplyWorkspaceEditRequest || (exports.ApplyWorkspaceEditRequest = ApplyWorkspaceEditRequest = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/connection.js
+// node_modules/vscode-languageserver-protocol/lib/common/connection.js
 var require_connection2 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.createProtocolConnection = undefined;
@@ -6194,7 +6194,7 @@ var require_connection2 = __commonJS(function(exports) {
   exports.createProtocolConnection = createProtocolConnection;
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/common/api.js
+// node_modules/vscode-languageserver-protocol/lib/common/api.js
 var require_api2 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -6237,7 +6237,7 @@ var require_api2 = __commonJS(function(exports) {
   })(LSPErrorCodes || (exports.LSPErrorCodes = LSPErrorCodes = {}));
 });
 
-// ../../node_modules/vscode-languageserver-protocol/lib/node/main.js
+// node_modules/vscode-languageserver-protocol/lib/node/main.js
 var require_main3 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -6270,7 +6270,7 @@ var require_main3 = __commonJS(function(exports) {
   exports.createProtocolConnection = createProtocolConnection;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/utils/uuid.js
+// node_modules/vscode-languageserver/lib/common/utils/uuid.js
 var require_uuid = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.generateUuid = exports.parse = exports.isUUID = exports.v4 = exports.empty = undefined;
@@ -6360,7 +6360,7 @@ var require_uuid = __commonJS(function(exports) {
   exports.generateUuid = generateUuid;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/progress.js
+// node_modules/vscode-languageserver/lib/common/progress.js
 var require_progress = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.attachPartialResult = exports.ProgressFeature = exports.attachWorkDone = undefined;
@@ -6516,7 +6516,7 @@ var require_progress = __commonJS(function(exports) {
   exports.attachPartialResult = attachPartialResult;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/configuration.js
+// node_modules/vscode-languageserver/lib/common/configuration.js
 var require_configuration = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ConfigurationFeature = undefined;
@@ -6550,7 +6550,7 @@ var require_configuration = __commonJS(function(exports) {
   exports.ConfigurationFeature = ConfigurationFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/workspaceFolder.js
+// node_modules/vscode-languageserver/lib/common/workspaceFolder.js
 var require_workspaceFolder = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WorkspaceFoldersFeature = undefined;
@@ -6593,7 +6593,7 @@ var require_workspaceFolder = __commonJS(function(exports) {
   exports.WorkspaceFoldersFeature = WorkspaceFoldersFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/callHierarchy.js
+// node_modules/vscode-languageserver/lib/common/callHierarchy.js
 var require_callHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CallHierarchyFeature = undefined;
@@ -6626,7 +6626,7 @@ var require_callHierarchy = __commonJS(function(exports) {
   exports.CallHierarchyFeature = CallHierarchyFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/semanticTokens.js
+// node_modules/vscode-languageserver/lib/common/semanticTokens.js
 var require_semanticTokens = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.SemanticTokensBuilder = exports.SemanticTokensDiff = exports.SemanticTokensFeature = undefined;
@@ -6773,7 +6773,7 @@ var require_semanticTokens = __commonJS(function(exports) {
   exports.SemanticTokensBuilder = SemanticTokensBuilder;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/showDocument.js
+// node_modules/vscode-languageserver/lib/common/showDocument.js
 var require_showDocument = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.ShowDocumentFeature = undefined;
@@ -6788,7 +6788,7 @@ var require_showDocument = __commonJS(function(exports) {
   exports.ShowDocumentFeature = ShowDocumentFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/fileOperations.js
+// node_modules/vscode-languageserver/lib/common/fileOperations.js
 var require_fileOperations = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.FileOperationsFeature = undefined;
@@ -6830,7 +6830,7 @@ var require_fileOperations = __commonJS(function(exports) {
   exports.FileOperationsFeature = FileOperationsFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/linkedEditingRange.js
+// node_modules/vscode-languageserver/lib/common/linkedEditingRange.js
 var require_linkedEditingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.LinkedEditingRangeFeature = undefined;
@@ -6847,7 +6847,7 @@ var require_linkedEditingRange = __commonJS(function(exports) {
   exports.LinkedEditingRangeFeature = LinkedEditingRangeFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/typeHierarchy.js
+// node_modules/vscode-languageserver/lib/common/typeHierarchy.js
 var require_typeHierarchy = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TypeHierarchyFeature = undefined;
@@ -6880,7 +6880,7 @@ var require_typeHierarchy = __commonJS(function(exports) {
   exports.TypeHierarchyFeature = TypeHierarchyFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/inlineValue.js
+// node_modules/vscode-languageserver/lib/common/inlineValue.js
 var require_inlineValue = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineValueFeature = undefined;
@@ -6904,7 +6904,7 @@ var require_inlineValue = __commonJS(function(exports) {
   exports.InlineValueFeature = InlineValueFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/foldingRange.js
+// node_modules/vscode-languageserver/lib/common/foldingRange.js
 var require_foldingRange = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.FoldingRangeFeature = undefined;
@@ -6929,7 +6929,7 @@ var require_foldingRange = __commonJS(function(exports) {
   exports.FoldingRangeFeature = FoldingRangeFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/inlayHint.js
+// node_modules/vscode-languageserver/lib/common/inlayHint.js
 var require_inlayHint = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlayHintFeature = undefined;
@@ -6958,7 +6958,7 @@ var require_inlayHint = __commonJS(function(exports) {
   exports.InlayHintFeature = InlayHintFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/diagnostic.js
+// node_modules/vscode-languageserver/lib/common/diagnostic.js
 var require_diagnostic = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.DiagnosticFeature = undefined;
@@ -6987,7 +6987,7 @@ var require_diagnostic = __commonJS(function(exports) {
   exports.DiagnosticFeature = DiagnosticFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/textDocuments.js
+// node_modules/vscode-languageserver/lib/common/textDocuments.js
 var require_textDocuments = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.TextDocuments = undefined;
@@ -7093,7 +7093,7 @@ var require_textDocuments = __commonJS(function(exports) {
   exports.TextDocuments = TextDocuments;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/notebook.js
+// node_modules/vscode-languageserver/lib/common/notebook.js
 var require_notebook = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.NotebookDocuments = exports.NotebookSyncFeature = undefined;
@@ -7339,7 +7339,7 @@ var require_notebook = __commonJS(function(exports) {
   exports.NotebookDocuments = NotebookDocuments;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/moniker.js
+// node_modules/vscode-languageserver/lib/common/moniker.js
 var require_moniker = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.MonikerFeature = undefined;
@@ -7361,7 +7361,7 @@ var require_moniker = __commonJS(function(exports) {
   exports.MonikerFeature = MonikerFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/server.js
+// node_modules/vscode-languageserver/lib/common/server.js
 var require_server = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.createConnection = exports.combineFeatures = exports.combineNotebooksFeatures = exports.combineLanguagesFeatures = exports.combineWorkspaceFeatures = exports.combineWindowFeatures = exports.combineClientFeatures = exports.combineTracerFeatures = exports.combineTelemetryFeatures = exports.combineConsoleFeatures = exports._NotebooksImpl = exports._LanguagesImpl = exports.BulkUnregistration = exports.BulkRegistration = exports.ErrorMessageTracker = undefined;
@@ -8083,7 +8083,7 @@ var require_server = __commonJS(function(exports) {
   exports.createConnection = createConnection;
 });
 
-// ../../node_modules/vscode-languageserver/lib/node/files.js
+// node_modules/vscode-languageserver/lib/node/files.js
 var require_files = __commonJS(function(exports) {
   var __filename = "/Users/cmj/projects/oneshots/halo/node_modules/vscode-languageserver/lib/node/files.js";
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -8309,7 +8309,7 @@ var require_files = __commonJS(function(exports) {
   exports.resolveModulePath = resolveModulePath;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/inlineCompletion.proposed.js
+// node_modules/vscode-languageserver/lib/common/inlineCompletion.proposed.js
 var require_inlineCompletion_proposed = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.InlineCompletionFeature = undefined;
@@ -8330,7 +8330,7 @@ var require_inlineCompletion_proposed = __commonJS(function(exports) {
   exports.InlineCompletionFeature = InlineCompletionFeature;
 });
 
-// ../../node_modules/vscode-languageserver/lib/common/api.js
+// node_modules/vscode-languageserver/lib/common/api.js
 var require_api3 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -8378,7 +8378,7 @@ var require_api3 = __commonJS(function(exports) {
   })(ProposedFeatures || (exports.ProposedFeatures = ProposedFeatures = {}));
 });
 
-// ../../node_modules/vscode-languageserver/lib/node/main.js
+// node_modules/vscode-languageserver/lib/node/main.js
 var require_main4 = __commonJS(function(exports) {
   var __createBinding = exports && exports.__createBinding || (Object.create ? function(o, m, k, k2) {
     if (k2 === undefined)
@@ -8635,7 +8635,7 @@ ${stack}`);
 // src/lsp/server.ts
 var import_node7 = __toESM(require_main4(), 1);
 
-// ../../node_modules/vscode-languageserver-textdocument/lib/esm/main.js
+// node_modules/vscode-languageserver-textdocument/lib/esm/main.js
 class FullTextDocument {
   constructor(uri, languageId, version, content) {
     this._uri = uri;
@@ -8863,7 +8863,7 @@ function getWellformedEdit(textEdit) {
 var import_vscode_languageserver2 = __toESM(require_main4(), 1);
 import { relative as relative3, resolve as resolve7 } from "node:path";
 
-// ../../node_modules/antlr4ng/dist/index.mjs
+// node_modules/antlr4ng/dist/index.mjs
 var __defProp2 = Object.defineProperty;
 var __name = (target, value) => __defProp2(target, "name", { value, configurable: true });
 var IntStream;
@@ -37626,6 +37626,8 @@ var TOOL_PROVIDERS = [
   "Images",
   "OAuth",
   "Index",
+  "Halo",
+  "A2A",
   "Rerank"
 ];
 var BLOCK_CATEGORIES = ["Profanity", "DestructiveOps", "PromptInjection", "PII", "SSN", "CreditCard", "Email", "Phone", "APIKey", "IPAddress", "Markdown"];
@@ -37871,7 +37873,7 @@ class HttpError extends HaloError {
   }
 }
 
-// ../../node_modules/re2js/build/index.js
+// node_modules/re2js/build/index.js
 /*!
 * re2js
 * RE2JS is the JavaScript port of RE2, a regular expression engine that provides linear time matching
@@ -46903,6 +46905,19 @@ function effectOverlaps(d) {
   return out;
 }
 
+// src/remote/types.ts
+function remoteKey(remote) {
+  if (remote.remote)
+    return remote.remote;
+  const url = (remote.url ?? "").trim().replace(/\/+$/, "");
+  return url.toLowerCase();
+}
+
+// src/a2a/types.ts
+var TERMINAL_STATES = new Set(["TASK_STATE_COMPLETED", "TASK_STATE_FAILED", "TASK_STATE_CANCELED", "TASK_STATE_REJECTED"]);
+var INTERRUPTED_STATES = new Set(["TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED"]);
+var a2aKey = (url) => url.trim().replace(/\/+$/, "").toLowerCase();
+
 // src/runtime/oauth-presets.ts
 var OAUTH_GRANTS = ["authorization_code", "client_credentials", "device"];
 var OAUTH_SETTINGS = ["provider", "clientId", "clientSecret", "scopes", "grant", "authorizeUrl", "tokenUrl", "deviceUrl", "revokeUrl", "issuer", "tenant", "audience", "resource", "as"];
@@ -47040,6 +47055,10 @@ class Validator {
         this.checkBashEnv(t);
       if (t.provider === "MCP")
         this.checkMcp(t);
+      if (t.provider === "Halo")
+        this.checkHalo(t);
+      if (t.provider === "A2A")
+        this.checkA2A(t);
       if (t.provider === "OAuth")
         this.checkOAuth(t);
       if (t.provider === "Key")
@@ -47648,6 +47667,224 @@ class Validator {
     if (other === "hide" && !declared.patterns.length)
       this.add("warning", `${where}: other: "hide" with no read:, write: or external: hides every tool the server has`, t.loc, "other");
   }
+  haloKey(t) {
+    const url = t.argList.find((a) => !a.name || a.name === "url")?.value;
+    const remote = t.argList.find((a) => a.name === "remote")?.value;
+    if (remote?.kind === "string")
+      return remoteKey({ remote: remote.value });
+    if (url?.kind === "string" && !/^Env\.\w+$/.test(url.value))
+      return remoteKey({ url: url.value });
+    return;
+  }
+  haloFilter(t) {
+    const v = t.argList.find((a) => a.name === "pipelines")?.value;
+    if (!v)
+      return;
+    return (v.kind === "list" ? v.items : [v]).flatMap((i) => i.kind === "string" ? [i.value] : []);
+  }
+  checkHalo(t) {
+    const KNOWN = ["url", "remote", "apiKey", "pipelines", "maxCost", "timeout_ms", "max_ms", "hold_ms", "poll_ms", "pin", "insecure"];
+    const error = (message, token) => this.add("error", `Tool "${t.name}": ${message}`, t.loc, token);
+    const setting = (name) => t.argList.find((a) => a.name === name)?.value;
+    const positional = t.argList.filter((a) => !a.name);
+    if (positional.length > 1)
+      error(`Halo takes one address as its first argument; the others would be ignored`);
+    if (positional.length && setting("url"))
+      error(`Halo takes its address once: either as the first argument or as url:`);
+    const url = positional[0]?.value ?? setting("url");
+    const remote = setting("remote");
+    if (url && remote)
+      error(`Halo takes url: or remote:, not both`);
+    else if (!url && !remote)
+      error(`Halo needs an instance: remote: "finance" (a name from halo.json remotes) or url: "https://finance.corp.example"`);
+    for (const a of t.argList) {
+      if (!a.name || KNOWN.includes(a.name))
+        continue;
+      const near = didYouMean(a.name, KNOWN);
+      error(`Halo has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, a.name);
+    }
+    if (url && url.kind !== "ref") {
+      if (url.kind !== "string" || !/^https?:\/\//i.test(url.value)) {
+        if (!(url.kind === "string" && /^Env\.\w+$/.test(url.value)))
+          error(`url: must be an address starting with https://, or Env.NAME for one read from the environment`, "url");
+      } else {
+        let host;
+        try {
+          host = new URL(url.value).hostname;
+        } catch {}
+        const insecure = setting("insecure");
+        if (host === undefined)
+          error(`url: "${url.value}" isn't a web address`, "url");
+        else if (/^http:/i.test(url.value) && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(host) && !(insecure?.kind === "bool" && insecure.value)) {
+          error(`url: ${url.value} is plain http, which would send the token in the clear: use https (insecure: true allows http on a network you trust)`, "url");
+        }
+      }
+    }
+    if (remote && remote.kind !== "string")
+      error(`remote: is a name in quotes, like remote: "finance"`, "remote");
+    else if (remote?.kind === "string" && this.options.remotes && !this.options.remotes.names.includes(remote.value)) {
+      const near = didYouMean(remote.value, this.options.remotes.names);
+      error(`remote "${remote.value}" isn't in halo.json remotes${near ? `; did you mean ${near}?` : this.options.remotes.names.length ? ` (it has ${this.options.remotes.names.join(", ")})` : ` (it has none: \`halo remote add ${remote.value}\`)`}`, remote.value);
+    }
+    const key = setting("apiKey");
+    if (key && key.kind !== "ref" && key.kind !== "string")
+      error(`apiKey: is a token, usually apiKey: Env.NAME`, "apiKey");
+    const list = setting("pipelines");
+    if (list && !(list.kind === "string" || list.kind === "list" && list.items.every((i) => i.kind === "string")))
+      error(`pipelines: lists pipeline names in quotes, like pipelines: ["CheckClause"]`, "pipelines");
+    for (const name of ["maxCost", "timeout_ms", "max_ms", "hold_ms", "poll_ms"]) {
+      const v = setting(name);
+      if (!v)
+        continue;
+      if (v.kind !== "number" && v.kind !== "ref")
+        error(`${name}: must be a number${name === "maxCost" ? " of US dollars, e.g. maxCost: 0.50" : " of milliseconds"}`, name);
+      else if (v.kind === "number" && !(name === "hold_ms" || name === "maxCost" ? v.value >= 0 : v.value > 0))
+        error(`${name}: must be ${name === "hold_ms" || name === "maxCost" ? "0 or more" : "more than 0"}`, name);
+    }
+    for (const name of ["pin", "insecure"]) {
+      const v = setting(name);
+      if (v && v.kind !== "bool")
+        error(`${name}: must be true or false`, name);
+    }
+    const pinSetting = setting("pin");
+    const at = this.haloKey(t);
+    if (this.options.remotes && at && !(pinSetting?.kind === "bool" && !pinSetting.value)) {
+      const pin = this.options.remotes.pins[at];
+      if (!pin)
+        this.add("warning", `Tool "${t.name}": ${at} isn't pinned: run \`halo remote lock\` (its calls are typed, planned and checked against the pin in halo.lock)`, t.loc);
+      else {
+        for (const name of this.haloFilter(t) ?? []) {
+          if (!(name in pin.pipelines))
+            this.add("warning", `Tool "${t.name}": pipelines: names ${name}, which ${pin.instance ?? at} doesn't offer (pinned: ${Object.keys(pin.pipelines).join(", ") || "none"})`, t.loc, name);
+        }
+      }
+    }
+  }
+  checkHaloCall(tool, call, where) {
+    const at = this.haloKey(tool);
+    const pin = at ? this.options.remotes?.pins[at] : undefined;
+    const pinSetting = tool.argList.find((a) => a.name === "pin")?.value;
+    if (!pin || !call.method || pinSetting?.kind === "bool" && !pinSetting.value)
+      return;
+    const filter = this.haloFilter(tool);
+    const may = Object.entries(pin.pipelines).filter(([name]) => !filter || filter.includes(name));
+    const found = may.find(([name]) => name === call.method)?.[1];
+    const target = `${call.callee}.${call.method}`;
+    if (!found) {
+      const near = didYouMean(call.method, may.map(([name]) => name));
+      this.add("error", `${where}: ${target} isn't a pipeline ${tool.name} can call${near ? `; did you mean ${near}?` : ` (${may.map(([name]) => name).join(", ") || "none"}${filter ? `, from pipelines: ${filter.join(", ")}` : ""} of ${pin.instance ?? at}'s pinned pipelines)`}`, call.loc, call.method);
+      return;
+    }
+    const params = found.params;
+    const signature = `${target}(${params.map((p) => `${p.name}: ${p.type}`).join(", ")})`;
+    const positional = call.argList.filter((a) => !a.name).length;
+    if (positional > params.length)
+      this.add("error", `${where}: ${target} takes ${params.length} argument${params.length === 1 ? "" : "s"}, but ${positional} are given: ${signature}`, call.loc);
+    for (const a of call.argList) {
+      if (a.name && !params.some((p) => p.name === a.name))
+        this.add("error", `${where}: ${target} has no parameter "${a.name}": ${signature}`, call.loc, a.name);
+    }
+    const missing = params.filter((p, i) => i >= positional && !(positional === 0 && i === 0) && !call.argList.some((a) => a.name === p.name) && !isOptionalType(p.type));
+    if (missing.length)
+      this.add("error", `${where}: ${target}(...) needs ${missing.map((p) => `"${p.name}"`).join(", ")}: ${signature}`, call.loc);
+  }
+  checkA2A(t) {
+    const KNOWN = ["url", "skill", "effects", "maxCost", "apiKey", "pin", "timeout_ms", "max_ms", "hold_ms", "poll_ms", "idempotent", "insecure"];
+    const error = (message, token) => this.add("error", `Tool "${t.name}": ${message}`, t.loc, token);
+    const warn = (message, token) => this.add("warning", `Tool "${t.name}": ${message}`, t.loc, token);
+    const setting = (name) => t.argList.find((a) => a.name === name)?.value;
+    const positional = t.argList.filter((a) => !a.name);
+    if (positional.length > 1)
+      error(`A2A takes one address as its first argument; the others would be ignored`);
+    if (positional.length && setting("url"))
+      error(`A2A takes its address once: either as the first argument or as url:`);
+    const url = positional[0]?.value ?? setting("url");
+    if (!url)
+      error(`A2A needs the agent's address: url: "https://hr-agents.corp.example"`);
+    for (const a of t.argList) {
+      if (!a.name || KNOWN.includes(a.name))
+        continue;
+      const near = didYouMean(a.name, KNOWN);
+      error(`A2A has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, a.name);
+    }
+    if (url && url.kind !== "ref") {
+      if (url.kind !== "string" || !/^https?:\/\//i.test(url.value)) {
+        if (!(url.kind === "string" && /^Env\.\w+$/.test(url.value)))
+          error(`url: must be an address starting with https://, or Env.NAME for one read from the environment`, "url");
+      } else {
+        let host;
+        try {
+          host = new URL(url.value).hostname;
+        } catch {}
+        const insecure = setting("insecure");
+        if (host === undefined)
+          error(`url: "${url.value}" isn't a web address`, "url");
+        else if (/^http:/i.test(url.value) && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(host) && !(insecure?.kind === "bool" && insecure.value)) {
+          error(`url: ${url.value} is plain http, which would send the token in the clear: use https (insecure: true allows http on a network you trust)`, "url");
+        }
+      }
+    }
+    const effects = setting("effects");
+    if (!effects)
+      error(`effects: is required, one of ${TOOL_EFFECTS.map((e) => `"${e}"`).join(", ")}: Halo can't see what a remote agent does, so the declaration says what a call may do`);
+    else if (effects.kind !== "string" || !includes(TOOL_EFFECTS, effects.value)) {
+      const near = effects.kind === "string" ? didYouMean(effects.value, TOOL_EFFECTS) : undefined;
+      error(`effects: is one of ${TOOL_EFFECTS.map((e) => `"${e}"`).join(", ")}, written in quotes in the file (not read from the environment)${near ? `; did you mean "${near}"?` : ""}`, "effects");
+    }
+    const skill = setting("skill");
+    if (skill && skill.kind !== "string")
+      error(`skill: is the id of one of the agent's skills, in quotes`, "skill");
+    const key = setting("apiKey");
+    if (key && key.kind !== "ref" && key.kind !== "string")
+      error(`apiKey: is a token, usually apiKey: Env.NAME`, "apiKey");
+    else if (key?.kind === "string" && !/^Env\.\w+$/.test(key.value))
+      warn(`apiKey is written in the file; read it from the environment (apiKey: Env.${t.name.toUpperCase()}_TOKEN)`, "apiKey");
+    for (const name of ["maxCost", "timeout_ms", "max_ms", "hold_ms", "poll_ms"]) {
+      const v = setting(name);
+      if (!v)
+        continue;
+      if (v.kind !== "number" && v.kind !== "ref")
+        error(`${name}: must be a number${name === "maxCost" ? " of US dollars, e.g. maxCost: 0.25" : " of milliseconds"}`, name);
+      else if (v.kind === "number" && !(name === "hold_ms" || name === "maxCost" ? v.value >= 0 : v.value > 0))
+        error(`${name}: must be ${name === "hold_ms" || name === "maxCost" ? "0 or more" : "more than 0"}`, name);
+    }
+    for (const name of ["pin", "insecure", "idempotent"]) {
+      const v = setting(name);
+      if (v && v.kind !== "bool")
+        error(`${name}: must be true or false`, name);
+    }
+    if (!setting("maxCost"))
+      warn(`the plan can't bound this call's cost: add maxCost: (what you accept one call to cost; the agent reports no cost, so Halo can't enforce it)`, "maxCost");
+    const pinSetting = setting("pin");
+    const at = this.a2aPinKey(t);
+    if (this.options.remotes?.a2a && at && !(pinSetting?.kind === "bool" && !pinSetting.value)) {
+      const pin = this.options.remotes.a2a[at];
+      if (!pin)
+        warn(`${at} isn't pinned: run \`halo a2a lock\` (calls are refused if the agent's card changes from the pin in halo.lock)`);
+      else if (skill?.kind === "string" && pin.skills.length && !pin.skills.some((s) => s.id === skill.value)) {
+        warn(`skill: names ${skill.value}, which ${pin.name} doesn't list (pinned: ${pin.skills.map((s) => s.id).join(", ")})`, skill.value);
+      }
+    }
+  }
+  a2aPinKey(t) {
+    const url = t.argList.find((a) => !a.name || a.name === "url")?.value;
+    return url?.kind === "string" && !/^Env\.\w+$/.test(url.value) ? a2aKey(url.value) : undefined;
+  }
+  checkA2ACall(tool, call, where) {
+    const target = `${call.callee}.${call.method}`;
+    if (call.method && !["ask", "send"].includes(call.method)) {
+      const near = didYouMean(call.method, ["ask", "send"]);
+      this.add("error", `${where}: ${tool.name} is an A2A agent, which has ask and send (the same method), not ${call.method}${near ? `; did you mean ${near}?` : ""}`, call.loc, call.method);
+      return;
+    }
+    const takes = ["message", "data", "skill", "context"];
+    for (const a of call.argList) {
+      if (a.name && !takes.includes(a.name))
+        this.add("error", `${where}: ${target} has no argument "${a.name}" (it takes ${takes.join(", ")})`, call.loc, a.name);
+    }
+    if (call.argList.filter((a) => !a.name).length > 1)
+      this.add("error", `${where}: ${target} takes the message as its one positional argument; pass the rest by name`, call.loc);
+  }
   checkBashEnv(t) {
     const arg = t.argList.find((a) => a.name === "env");
     if (!arg || arg.value.kind !== "list")
@@ -48206,6 +48443,10 @@ class Validator {
         this.add("error", `${where}: ${call.callee} is an OAuth connection, not a tool to call: call a tool that has auth: ${call.callee}`, call.loc);
       if (tool.provider === "Bash")
         this.checkShell(call, where);
+      if (tool.provider === "Halo")
+        this.checkHaloCall(tool, call, where);
+      if (tool.provider === "A2A")
+        this.checkA2ACall(tool, call, where);
       if (PARAMETERISED_SQL_PROVIDERS.has(tool.provider))
         this.checkSql(tool, call, where, true);
       return;
@@ -50149,8 +50390,12 @@ function readAnyLock(root) {
   } catch (err) {
     throw new Error(`${path} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (raw?.lockfileVersion === 2)
-    return { version: 2, lock: { lockfileVersion: 2, packages: raw.packages ?? {} } };
+  if (raw?.lockfileVersion === 2) {
+    const section = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : undefined;
+    const remotes = section(raw.remotes);
+    const a2a = section(raw.a2a);
+    return { version: 2, lock: { lockfileVersion: 2, packages: raw.packages ?? {}, ...remotes ? { remotes } : {}, ...a2a ? { a2a } : {} } };
+  }
   if (raw?.tools && typeof raw.tools === "object")
     return { version: 1, lock: { tools: raw.tools } };
   if (raw?.lockfileVersion !== undefined)
@@ -50400,7 +50645,7 @@ var package_default = {
   name: "halo",
   version: "1.13.0-next.1",
   description: "Halo: a declarative language for AI workflows",
-  license: "MIT",
+  license: "Apache-2.0",
   homepage: "https://halolang.com",
   repository: {
     type: "git",

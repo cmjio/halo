@@ -1,6 +1,6 @@
 # Examples
 
-172 examples, every one real Halo: it validates, and `test/examples.test.ts` runs every pipeline in it with mocks.
+174 examples, every one real Halo: it validates, and `test/examples.test.ts` runs every pipeline in it with mocks.
 
 Start with **`learn/`**, which teaches one idea per file and is numbered so you can read it in order. **`patterns/`** shows features in context. Every other folder is a domain, so jump to whichever looks like your problem.
 
