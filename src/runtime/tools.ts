@@ -160,6 +160,13 @@ export interface ToolMethod {
   spends?: boolean;
   /** The kind of file its result holds. An agent whose policies don't allow that kind is refused the call, before anything is spent. */
   produces?: "image";
+  /**
+   * For a method that runs a pipeline on another Halo instance: the most (USD, worst case) one call
+   * costs there, or null when that instance can't say. `halo plan` adds it to the run's worst case.
+   */
+  maxCost?: number | null;
+  /** The call can stop for a person on the other side, so `halo plan` counts it as needing approval. A string says who asks (default: "a person on the other instance"). */
+  pauses?: boolean | string;
 }
 
 /** Context for listing a tool's methods: its declaration args, and services. */
@@ -224,6 +231,12 @@ export interface ToolServices {
   mcpLock?(tool: ToolDeclaration): McpLockEntry | undefined;
   /** Record a violation of a tool's own rule for the run (an MCP tool that drifted, under drift: "warn"). */
   violation?(v: { policy: string; rule: string; message: string }): void;
+  /**
+   * The run making the call, for a tool that calls another Halo instance (see remote/provider.ts):
+   * the chain of instances this run was reached through, what it may still spend if its caller
+   * capped it, whether it is a rehearsal, and the name this instance gives itself.
+   */
+  runInfo?(): { runId: string; pipeline: string; callChain: string[]; budgetLeft?: number; dryRun: boolean; instance?: string };
 }
 
 export type ToolProvider = (call: ToolCall, services: ToolServices) => Promise<unknown>;

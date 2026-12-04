@@ -24,7 +24,8 @@ import { isOptionalType, parseTypeExpr, type TypeExpr, type TypeTerm } from "../
 export type McpToolAnnotations = NonNullable<McpToolInfo["annotations"]>;
 
 export interface McpPipelineSource {
-  list(): Array<{ name: string; description?: string; params: Array<{ name: string; type: string }>; annotations?: McpToolAnnotations }>;
+  /** The tools `caller` may see and call (everyone's, unless the source limits some callers: a peer sees only what is exposed to it). */
+  list(caller?: string): Array<{ name: string; description?: string; params: Array<{ name: string; type: string }>; annotations?: McpToolAnnotations }>;
   /** `caller` is who sent the request, as handleHttp was given it. */
   call(name: string, args: Record<string, unknown>, signal?: AbortSignal, caller?: string): Promise<{ status: string; output?: unknown; runId: string; error?: string; waitingFor?: string; approveUrl?: string }>;
 }
@@ -163,7 +164,7 @@ export function createMcpServer(source: McpPipelineSource, info: { name: string;
   async function callTool(id: Id, params: any, signal: AbortSignal | undefined, caller: string): Promise<object> {
     const name = params?.name;
     if (typeof name !== "string") return fail(id, INVALID_PARAMS, "tools/call needs a tool name");
-    if (!source.list().some((p) => p.name === name)) return fail(id, INVALID_PARAMS, `Unknown tool: ${name}`);
+    if (!source.list(caller).some((p) => p.name === name)) return fail(id, INVALID_PARAMS, `Unknown tool: ${name}`);
     const args = params.arguments ?? {};
     if (typeof args !== "object" || Array.isArray(args)) return fail(id, INVALID_PARAMS, "tools/call arguments must be an object");
     const controller = new AbortController();
@@ -229,7 +230,7 @@ export function createMcpServer(source: McpPipelineSource, info: { name: string;
           return ok(id, {});
         case "tools/list":
           return ok(id, {
-            tools: source.list().map((p) => ({
+            tools: source.list(caller).map((p) => ({
               name: p.name,
               description: p.description ?? describePipelineTool(p),
               inputSchema: inputSchema(p.params),

@@ -40,7 +40,7 @@ export const SYSTEM_EVENTS = ["ResolveIncident", "Publish", "Distribute", "Trigg
 
 export const TOOL_PROVIDERS = [
   "REST", "GET", "POST", "VectorStore", "PostgreSQL", "SQL", "Bash", "Browser", "File", "Slack", "Email", "Handoff", "GitHub", "Linear", "Figma",
-  "MCP", "Chrome", "Vault", "Key", "Workspace", "KV", "SQLite", "Code", "Documents", "Clock", "Calc", "Data", "Git", "WebSearch", "Skills", "Remote", "Transcribe", "SMS", "Images", "OAuth", "Index", "Rerank",
+  "MCP", "Chrome", "Vault", "Key", "Workspace", "KV", "SQLite", "Code", "Documents", "Clock", "Calc", "Data", "Git", "WebSearch", "Skills", "Remote", "Transcribe", "SMS", "Images", "OAuth", "Index", "Halo", "A2A", "Rerank",
 ] as const;
 
 /** Content categories detectable by `Block(...)`. */

@@ -46,7 +46,7 @@ test("every built-in provider with a fixed set of methods lists them", () => {
   for (const p of TOOL_PROVIDERS) {
     const src = `tool T : ${p}("x")\n\npipeline P(a: String) -> Result:\n  a\n    |> T.`;
     const items = getCompletions(src, at(src));
-    if (p === "MCP" || p === "Skills" || p === "OAuth") expect(items).toEqual([]); // listed by the server / skills folder at run time; a connection has none
+    if (p === "MCP" || p === "Skills" || p === "OAuth" || p === "Halo" || p === "A2A") expect(items).toEqual([]); // listed by the server / skills folder at run time (Halo: the pins in halo.lock; A2A: its effects: setting); a connection has none
     else expect(items.length).toBeGreaterThan(0);
   }
 });

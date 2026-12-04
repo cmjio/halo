@@ -179,7 +179,7 @@ export function buildLlms({ root, version, sidebar, examples, components = {} }:
     "",
     "> A declarative language for AI workflows. A `.halo` file declares agents, tools, policies and schemas, then wires them into pipelines with pipe operators, with gates, branches, loops, parallel calls and human approval built in. The runtime checks every tool call an agent makes against its policies before it runs.",
     "",
-    `Current version: ${version}. Install with \`curl -fsSL ${ORIGIN}/install.sh | sh\` (macOS, Linux), \`irm ${ORIGIN}/install.ps1 | iex\` (Windows), or \`npx @halolang/halo\`. \`halo test\` runs a pipeline offline with every model call mocked; \`halo plan\` shows what a run could do before it starts; \`halo replay\` reruns what it did. Halo runs on Bun and is MIT licensed. Source: https://github.com/cmjio/halo.`,
+    `Current version: ${version}. Install with \`curl -fsSL ${ORIGIN}/install.sh | sh\` (macOS, Linux), \`irm ${ORIGIN}/install.ps1 | iex\` (Windows), or \`npx @halolang/halo\`. \`halo test\` runs a pipeline offline with every model call mocked; \`halo plan\` shows what a run could do before it starts; \`halo replay\` reruns what it did. Halo runs on Bun and is Apache 2.0 licensed. Source: https://github.com/cmjio/halo.`,
     "",
     `Every link below is a page's Markdown. ${ORIGIN}/llms-full.txt is all of them in one file.`,
     "",

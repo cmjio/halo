@@ -32,6 +32,8 @@ Declare a tool with `tool Name : Provider(args)`. A pipeline can call it directl
 | `Skills` | A library of instructions an agent loads when it needs them (see [Skills](./skills.md)) |
 | `Remote` | A remote computer: a server over SSH, or a sandbox (E2B, Daytona, or a local Docker container) for the run (see [Remote Computers](./remote.md)) |
 | `MCP` | Any Model Context Protocol server's tools (see [MCP](../guide/integrations/mcp.md)) |
+| `Halo` | The pipelines of another Halo instance, typed and checked from a pin in `halo.lock` (see [Halo to Halo](../guide/integrations/halo-to-halo.md)) |
+| `A2A` | An agent that speaks A2A 1.0, with the effect you declare for it (see [A2A](../guide/integrations/a2a.md)) |
 | `Slack`, `Email`, `GitHub`, `Linear`, `Figma` | API clients for those services |
 | `Handoff` | Hands an item to your own app, signed, to act on (see [Handoff](#handoff)) |
 

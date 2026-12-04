@@ -59,6 +59,8 @@ import { KEY_ENV_PREFIX, KEY_SETTINGS, keyDeclProblems, keyEnvName } from "../ru
 import { reparseChecks } from "../runtime/shell.js";
 import { HOSTED_PROVIDER } from "../linker/hosted.js";
 import { declaredEffects, effectOverlaps, MCP_DRIFT, MCP_EFFECT_SETTINGS, MCP_OTHER, MCP_PATTERN } from "../runtime/mcp-effects.js";
+import { remoteKey, type RemotesLock } from "../remote/types.js";
+import { a2aKey, type A2aPins } from "../a2a/types.js";
 import { endpointProblem, MCP_DISCOVER, OAUTH_AS, OAUTH_EMAIL_SERVICES, OAUTH_GRANTS, OAUTH_PRESET_NAMES, OAUTH_PRESETS, OAUTH_SETTINGS, OAUTH_TOOL_PROVIDERS } from "../runtime/oauth-presets.js";
 
 /** The calls a stage makes (a fan-out's, an each's, every branch arm's). */
@@ -99,6 +101,8 @@ export interface ValidateOptions {
   oauthProviders?: string[];
   /** Pipelines halo.json's schedules, webhooks or watches start: they run as the service, so they can't use an `as: "invoker"` connection. */
   serviceStarted?: string[];
+  /** What halo.json and halo.lock say about other Halo instances, for `Halo(...)` tools: when given, their names and calls are checked against it. */
+  remotes?: { names: string[]; environments?: string[]; pins: RemotesLock; /** The pins of A2A agents (halo.lock `a2a`), for `A2A(...)` tools: when given, their addresses are checked against it. */ a2a?: A2aPins };
 }
 
 export function validate(ast: ParseResult, options: ValidateOptions = {}): Diagnostic[] {
@@ -177,6 +181,8 @@ class Validator {
       }
       if (t.provider === "Bash") this.checkBashEnv(t);
       if (t.provider === "MCP") this.checkMcp(t);
+      if (t.provider === "Halo") this.checkHalo(t);
+      if (t.provider === "A2A") this.checkA2A(t);
       if (t.provider === "OAuth") this.checkOAuth(t);
       if (t.provider === "Key") this.checkKey(t);
       this.checkKeyEnv(t);
@@ -740,6 +746,205 @@ class Validator {
     if (other === "hide" && !declared.patterns.length) this.add("warning", `${where}: other: "hide" with no read:, write: or external: hides every tool the server has`, t.loc, "other");
   }
 
+  /** The key a `Halo(...)` tool is pinned under, when its address is written in the file (not read from the environment). */
+  private haloKey(t: ParseResult["tools"][number]): string | undefined {
+    const url = t.argList.find((a) => !a.name || a.name === "url")?.value;
+    const remote = t.argList.find((a) => a.name === "remote")?.value;
+    if (remote?.kind === "string") return remoteKey({ remote: remote.value });
+    if (url?.kind === "string" && !/^Env\.\w+$/.test(url.value)) return remoteKey({ url: url.value });
+    return undefined;
+  }
+
+  /** The pipelines a `Halo(...)` tool's `pipelines:` lets it call, or undefined for all of them. */
+  private haloFilter(t: ParseResult["tools"][number]): string[] | undefined {
+    const v = t.argList.find((a) => a.name === "pipelines")?.value;
+    if (!v) return undefined;
+    return (v.kind === "list" ? v.items : [v]).flatMap((i) => (i.kind === "string" ? [i.value] : []));
+  }
+
+  /** `Halo(...)`: exactly one of url: and remote:, known settings of the right type, a name halo.json knows, and a pin to type its calls against. */
+  private checkHalo(t: ParseResult["tools"][number]) {
+    const KNOWN = ["url", "remote", "apiKey", "pipelines", "maxCost", "timeout_ms", "max_ms", "hold_ms", "poll_ms", "pin", "insecure"];
+    const error = (message: string, token?: string) => this.add("error", `Tool "${t.name}": ${message}`, t.loc, token);
+    const setting = (name: string) => t.argList.find((a) => a.name === name)?.value;
+    const positional = t.argList.filter((a) => !a.name);
+    if (positional.length > 1) error(`Halo takes one address as its first argument; the others would be ignored`);
+    if (positional.length && setting("url")) error(`Halo takes its address once: either as the first argument or as url:`);
+    const url = positional[0]?.value ?? setting("url");
+    const remote = setting("remote");
+    if (url && remote) error(`Halo takes url: or remote:, not both`);
+    else if (!url && !remote) error(`Halo needs an instance: remote: "finance" (a name from halo.json remotes) or url: "https://finance.corp.example"`);
+    for (const a of t.argList) {
+      if (!a.name || KNOWN.includes(a.name)) continue;
+      const near = didYouMean(a.name, KNOWN);
+      error(`Halo has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, a.name);
+    }
+    if (url && url.kind !== "ref") {
+      if (url.kind !== "string" || !/^https?:\/\//i.test(url.value)) {
+        if (!(url.kind === "string" && /^Env\.\w+$/.test(url.value))) error(`url: must be an address starting with https://, or Env.NAME for one read from the environment`, "url");
+      } else {
+        let host: string | undefined;
+        try {
+          host = new URL(url.value).hostname;
+        } catch {}
+        const insecure = setting("insecure");
+        if (host === undefined) error(`url: "${url.value}" isn't a web address`, "url");
+        else if (/^http:/i.test(url.value) && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(host) && !(insecure?.kind === "bool" && insecure.value)) {
+          error(`url: ${url.value} is plain http, which would send the token in the clear: use https (insecure: true allows http on a network you trust)`, "url");
+        }
+      }
+    }
+    if (remote && remote.kind !== "string") error(`remote: is a name in quotes, like remote: "finance"`, "remote");
+    else if (remote?.kind === "string" && this.options.remotes && !this.options.remotes.names.includes(remote.value)) {
+      const near = didYouMean(remote.value, this.options.remotes.names);
+      error(`remote "${remote.value}" isn't in halo.json remotes${near ? `; did you mean ${near}?` : this.options.remotes.names.length ? ` (it has ${this.options.remotes.names.join(", ")})` : ` (it has none: \`halo remote add ${remote.value}\`)`}`, remote.value);
+    }
+    const key = setting("apiKey");
+    if (key && key.kind !== "ref" && key.kind !== "string") error(`apiKey: is a token, usually apiKey: Env.NAME`, "apiKey");
+    const list = setting("pipelines");
+    if (list && !(list.kind === "string" || (list.kind === "list" && list.items.every((i) => i.kind === "string")))) error(`pipelines: lists pipeline names in quotes, like pipelines: ["CheckClause"]`, "pipelines");
+    for (const name of ["maxCost", "timeout_ms", "max_ms", "hold_ms", "poll_ms"]) {
+      const v = setting(name);
+      if (!v) continue;
+      if (v.kind !== "number" && v.kind !== "ref") error(`${name}: must be a number${name === "maxCost" ? " of US dollars, e.g. maxCost: 0.50" : " of milliseconds"}`, name);
+      else if (v.kind === "number" && !(name === "hold_ms" || name === "maxCost" ? v.value >= 0 : v.value > 0)) error(`${name}: must be ${name === "hold_ms" || name === "maxCost" ? "0 or more" : "more than 0"}`, name);
+    }
+    for (const name of ["pin", "insecure"]) {
+      const v = setting(name);
+      if (v && v.kind !== "bool") error(`${name}: must be true or false`, name);
+    }
+    // A call is typed and checked against what was pinned; without a pin, nothing can be.
+    const pinSetting = setting("pin");
+    const at = this.haloKey(t);
+    if (this.options.remotes && at && !(pinSetting?.kind === "bool" && !pinSetting.value)) {
+      const pin = this.options.remotes.pins[at];
+      if (!pin) this.add("warning", `Tool "${t.name}": ${at} isn't pinned: run \`halo remote lock\` (its calls are typed, planned and checked against the pin in halo.lock)`, t.loc);
+      else {
+        for (const name of this.haloFilter(t) ?? []) {
+          if (!(name in pin.pipelines)) this.add("warning", `Tool "${t.name}": pipelines: names ${name}, which ${pin.instance ?? at} doesn't offer (pinned: ${Object.keys(pin.pipelines).join(", ") || "none"})`, t.loc, name);
+        }
+      }
+    }
+  }
+
+  /** A call to a pipeline on another instance: it must be one the pin lists (and `pipelines:` allows), with the arguments it takes. */
+  private checkHaloCall(tool: ParseResult["tools"][number], call: CallStage, where: string) {
+    const at = this.haloKey(tool);
+    const pin = at ? this.options.remotes?.pins[at] : undefined;
+    const pinSetting = tool.argList.find((a) => a.name === "pin")?.value;
+    if (!pin || !call.method || (pinSetting?.kind === "bool" && !pinSetting.value)) return;
+    const filter = this.haloFilter(tool);
+    const may = Object.entries(pin.pipelines).filter(([name]) => !filter || filter.includes(name));
+    const found = may.find(([name]) => name === call.method)?.[1];
+    const target = `${call.callee}.${call.method}`;
+    if (!found) {
+      const near = didYouMean(call.method, may.map(([name]) => name));
+      this.add("error", `${where}: ${target} isn't a pipeline ${tool.name} can call${near ? `; did you mean ${near}?` : ` (${may.map(([name]) => name).join(", ") || "none"}${filter ? `, from pipelines: ${filter.join(", ")}` : ""} of ${pin.instance ?? at}'s pinned pipelines)`}`, call.loc, call.method);
+      return;
+    }
+    const params = found.params;
+    const signature = `${target}(${params.map((p) => `${p.name}: ${p.type}`).join(", ")})`;
+    const positional = call.argList.filter((a) => !a.name).length;
+    if (positional > params.length) this.add("error", `${where}: ${target} takes ${params.length} argument${params.length === 1 ? "" : "s"}, but ${positional} are given: ${signature}`, call.loc);
+    for (const a of call.argList) {
+      if (a.name && !params.some((p) => p.name === a.name)) this.add("error", `${where}: ${target} has no parameter "${a.name}": ${signature}`, call.loc, a.name);
+    }
+    // With no positional argument, the flowing value fills the first parameter. A parameter written `T?` may be left out.
+    const missing = params.filter((p, i) => i >= positional && !(positional === 0 && i === 0) && !call.argList.some((a) => a.name === p.name) && !isOptionalType(p.type));
+    if (missing.length) this.add("error", `${where}: ${target}(...) needs ${missing.map((p) => `"${p.name}"`).join(", ")}: ${signature}`, call.loc);
+  }
+
+  /**
+   * `A2A(...)`: the agent's address, the effect a call may have (required: a remote agent can't say what
+   * it does, so the declaration does), known settings of the right type, a pin for its agent card, and
+   * a cost the plan can count.
+   */
+  private checkA2A(t: ParseResult["tools"][number]) {
+    const KNOWN = ["url", "skill", "effects", "maxCost", "apiKey", "pin", "timeout_ms", "max_ms", "hold_ms", "poll_ms", "idempotent", "insecure"];
+    const error = (message: string, token?: string) => this.add("error", `Tool "${t.name}": ${message}`, t.loc, token);
+    const warn = (message: string, token?: string) => this.add("warning", `Tool "${t.name}": ${message}`, t.loc, token);
+    const setting = (name: string) => t.argList.find((a) => a.name === name)?.value;
+    const positional = t.argList.filter((a) => !a.name);
+    if (positional.length > 1) error(`A2A takes one address as its first argument; the others would be ignored`);
+    if (positional.length && setting("url")) error(`A2A takes its address once: either as the first argument or as url:`);
+    const url = positional[0]?.value ?? setting("url");
+    if (!url) error(`A2A needs the agent's address: url: "https://hr-agents.corp.example"`);
+    for (const a of t.argList) {
+      if (!a.name || KNOWN.includes(a.name)) continue;
+      const near = didYouMean(a.name, KNOWN);
+      error(`A2A has no setting "${a.name}"${near ? `; did you mean ${near}?` : ` (it has ${KNOWN.join(", ")})`}`, a.name);
+    }
+    if (url && url.kind !== "ref") {
+      if (url.kind !== "string" || !/^https?:\/\//i.test(url.value)) {
+        if (!(url.kind === "string" && /^Env\.\w+$/.test(url.value))) error(`url: must be an address starting with https://, or Env.NAME for one read from the environment`, "url");
+      } else {
+        let host: string | undefined;
+        try {
+          host = new URL(url.value).hostname;
+        } catch {}
+        const insecure = setting("insecure");
+        if (host === undefined) error(`url: "${url.value}" isn't a web address`, "url");
+        else if (/^http:/i.test(url.value) && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(host) && !(insecure?.kind === "bool" && insecure.value)) {
+          error(`url: ${url.value} is plain http, which would send the token in the clear: use https (insecure: true allows http on a network you trust)`, "url");
+        }
+      }
+    }
+    const effects = setting("effects");
+    if (!effects) error(`effects: is required, one of ${TOOL_EFFECTS.map((e) => `"${e}"`).join(", ")}: Halo can't see what a remote agent does, so the declaration says what a call may do`);
+    else if (effects.kind !== "string" || !includes(TOOL_EFFECTS, effects.value)) {
+      const near = effects.kind === "string" ? didYouMean(effects.value, TOOL_EFFECTS) : undefined;
+      error(`effects: is one of ${TOOL_EFFECTS.map((e) => `"${e}"`).join(", ")}, written in quotes in the file (not read from the environment)${near ? `; did you mean "${near}"?` : ""}`, "effects");
+    }
+    const skill = setting("skill");
+    if (skill && skill.kind !== "string") error(`skill: is the id of one of the agent's skills, in quotes`, "skill");
+    const key = setting("apiKey");
+    if (key && key.kind !== "ref" && key.kind !== "string") error(`apiKey: is a token, usually apiKey: Env.NAME`, "apiKey");
+    else if (key?.kind === "string" && !/^Env\.\w+$/.test(key.value)) warn(`apiKey is written in the file; read it from the environment (apiKey: Env.${t.name.toUpperCase()}_TOKEN)`, "apiKey");
+    for (const name of ["maxCost", "timeout_ms", "max_ms", "hold_ms", "poll_ms"]) {
+      const v = setting(name);
+      if (!v) continue;
+      if (v.kind !== "number" && v.kind !== "ref") error(`${name}: must be a number${name === "maxCost" ? " of US dollars, e.g. maxCost: 0.25" : " of milliseconds"}`, name);
+      else if (v.kind === "number" && !(name === "hold_ms" || name === "maxCost" ? v.value >= 0 : v.value > 0)) error(`${name}: must be ${name === "hold_ms" || name === "maxCost" ? "0 or more" : "more than 0"}`, name);
+    }
+    for (const name of ["pin", "insecure", "idempotent"]) {
+      const v = setting(name);
+      if (v && v.kind !== "bool") error(`${name}: must be true or false`, name);
+    }
+    // A remote agent reports no cost: only the declaration can give `halo plan` a worst case.
+    if (!setting("maxCost")) warn(`the plan can't bound this call's cost: add maxCost: (what you accept one call to cost; the agent reports no cost, so Halo can't enforce it)`, "maxCost");
+
+    const pinSetting = setting("pin");
+    const at = this.a2aPinKey(t);
+    if (this.options.remotes?.a2a && at && !(pinSetting?.kind === "bool" && !pinSetting.value)) {
+      const pin = this.options.remotes.a2a[at];
+      if (!pin) warn(`${at} isn't pinned: run \`halo a2a lock\` (calls are refused if the agent's card changes from the pin in halo.lock)`);
+      else if (skill?.kind === "string" && pin.skills.length && !pin.skills.some((s) => s.id === skill.value)) {
+        warn(`skill: names ${skill.value}, which ${pin.name} doesn't list (pinned: ${pin.skills.map((s) => s.id).join(", ")})`, skill.value);
+      }
+    }
+  }
+
+  /** The key an `A2A(...)` tool is pinned under, when its address is written in the file (not read from the environment). */
+  private a2aPinKey(t: ParseResult["tools"][number]): string | undefined {
+    const url = t.argList.find((a) => !a.name || a.name === "url")?.value;
+    return url?.kind === "string" && !/^Env\.\w+$/.test(url.value) ? a2aKey(url.value) : undefined;
+  }
+
+  /** A call to an `A2A(...)` tool: `ask` or `send`, with the arguments they take. */
+  private checkA2ACall(tool: ParseResult["tools"][number], call: CallStage, where: string) {
+    const target = `${call.callee}.${call.method}`;
+    if (call.method && !["ask", "send"].includes(call.method)) {
+      const near = didYouMean(call.method, ["ask", "send"]);
+      this.add("error", `${where}: ${tool.name} is an A2A agent, which has ask and send (the same method), not ${call.method}${near ? `; did you mean ${near}?` : ""}`, call.loc, call.method);
+      return;
+    }
+    const takes = ["message", "data", "skill", "context"];
+    for (const a of call.argList) {
+      if (a.name && !takes.includes(a.name)) this.add("error", `${where}: ${target} has no argument "${a.name}" (it takes ${takes.join(", ")})`, call.loc, a.name);
+    }
+    if (call.argList.filter((a) => !a.name).length > 1) this.add("error", `${where}: ${target} takes the message as its one positional argument; pass the rest by name`, call.loc);
+  }
+
   /** A Bash env: list names variables to pass on; Env.X there would be the value, not a name. */
   private checkBashEnv(t: ParseResult["tools"][number]) {
     const arg = t.argList.find((a) => a.name === "env");
@@ -1274,6 +1479,8 @@ class Validator {
     if (tool) {
       if (tool.provider === "OAuth") this.add("error", `${where}: ${call.callee} is an OAuth connection, not a tool to call: call a tool that has auth: ${call.callee}`, call.loc);
       if (tool.provider === "Bash") this.checkShell(call, where);
+      if (tool.provider === "Halo") this.checkHaloCall(tool, call, where);
+      if (tool.provider === "A2A") this.checkA2ACall(tool, call, where);
       if (PARAMETERISED_SQL_PROVIDERS.has(tool.provider)) this.checkSql(tool, call, where, true);
       return;
     }

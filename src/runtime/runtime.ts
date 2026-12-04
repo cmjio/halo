@@ -75,6 +75,8 @@ import { constrain, shownParams, ToolRuleViolation } from "./tool-rules.js";
 import { BUILTIN_PROVIDERS, declArgs, type ProviderInfo, type RemoteAudit, type ToolApprovalRequest, type ToolMethod, type ToolProvider, type ToolServices, type WalletEvent } from "./tools.js";
 import { captureWalletEnv, dotenvWithWallet, walletItem, walletLimits, walletNames, walletProgramProblem, type WalletItem, type WalletLimits } from "./wallet.js";
 import { HOSTED_PROVIDER, HOSTED_PROVIDER_INFO, hostedProvider } from "./hosted.js";
+import { createRemoteProvider, HALO_PROVIDER, type RemoteProviderOptions } from "../remote/provider.js";
+import { A2A_PROVIDER, createA2AProvider, type A2AProviderOptions } from "../a2a/provider.js";
 import { MEDIA_INFO, MEDIA_PROVIDER, MEDIA_TOOL, mediaProvider, type Transcriber } from "./providers/media-files.js";
 import { clock, isService, TRANSCRIBE_KEYS, TRANSCRIBE_SERVICES, transcriptionCost, transcriptText } from "./providers/transcribe.js";
 import { aKind, kinds } from "./media-ref.js";
@@ -219,6 +221,13 @@ export interface RunMeta {
   idempotencyKey?: string;
   /** A rehearsal: models and tools answered from mocks, so nothing was sent anywhere. */
   dryRun?: boolean;
+  /**
+   * Set when another Halo instance started this run (`Halo(...)`): the instances and pipelines it
+   * was reached through, `instance/Pipeline` each, so a call that comes back round is refused.
+   */
+  callChain?: string[];
+  /** What that instance allows this run to spend in all (USD): the run stops when it has. */
+  budgetCap?: number;
   /** The images and documents this run was given or made: the only ones it may send to a model or a tool. */
   media?: MediaRef[];
   pipeline: string;
@@ -560,6 +569,12 @@ export interface RuntimeConfig {
    * first time an MCP tool is used. `false`: no checks.
    */
   mcpLock?: McpLock | false;
+  /** The name this instance gives itself to others (halo.json discovery.instance.name): each hop of a call chain carries it. */
+  instance?: string;
+  /** What `Halo(...)` tools need: the pins in halo.lock, halo.json `remotes`, and the environment this instance runs in. */
+  remotes?: Omit<RemoteProviderOptions, "env">;
+  /** What `A2A(...)` tools need: the pins in halo.lock. */
+  a2a?: Omit<A2AProviderOptions, "env">;
 }
 
 // ── Internals ─────
@@ -878,6 +893,14 @@ export class HaloRuntime {
     this.blobs = config.blobs ?? new MemoryBlobStore();
     this.router = new LLMRouter(config.router);
     this.routerEnabled = config.router !== undefined;
+    // `tool X : Halo(...)` calls a pipeline on another Halo instance, typed from the pins in halo.lock.
+    const remote = createRemoteProvider({ ...config.remotes, env: config.env });
+    this.providers.set(HALO_PROVIDER, remote.provider);
+    this.providerInfo.set(HALO_PROVIDER, remote.info);
+    // `tool X : A2A(...)` calls an agent over A2A, with the effects and cost its declaration states.
+    const a2a = createA2AProvider({ ...config.a2a, env: config.env });
+    this.providers.set(A2A_PROVIDER, a2a.provider);
+    this.providerInfo.set(A2A_PROVIDER, a2a.info);
     // Wallet values in the environment move into the wallet now, before anything can read them.
     captureWalletEnv(process.env);
     if (this.env !== process.env) captureWalletEnv(this.env);
@@ -1058,7 +1081,7 @@ export class HaloRuntime {
    * hosts, secrets, budget, isolation), e.g. a tenant's. Every `within` in the run must fit in it.
    * It's checked against what the pipeline can reach before anything runs, and kept with the run.
    */
-  async run(pipelineName: string, args: Record<string, unknown> = {}, options: { signal?: AbortSignal; runId?: string; idempotencyKey?: string; dryRun?: boolean; media?: MediaTrust; owner?: string; scope?: Record<string, unknown> } = {}): Promise<RunResult> {
+  async run(pipelineName: string, args: Record<string, unknown> = {}, options: { signal?: AbortSignal; runId?: string; idempotencyKey?: string; dryRun?: boolean; media?: MediaTrust; owner?: string; callChain?: string[]; budgetCap?: number; scope?: Record<string, unknown> } = {}): Promise<RunResult> {
     const pipeline = this.pipelines.get(pipelineName);
     if (!pipeline) throw new HaloError(`Pipeline "${pipelineName}" not found`, { code: "PIPELINE_NOT_FOUND" });
     this.refuseTemplate(pipeline);
@@ -1073,6 +1096,8 @@ export class HaloRuntime {
     if (options.idempotencyKey) ctx.meta.idempotencyKey = options.idempotencyKey;
     if (options.dryRun) ctx.meta.dryRun = true;
     if (options.owner) ctx.meta.owner = options.owner;
+    if (options.callChain?.length) ctx.meta.callChain = [...options.callChain];
+    if (options.budgetCap !== undefined && Number.isFinite(options.budgetCap) && options.budgetCap >= 0) ctx.meta.budgetCap = options.budgetCap;
     this.walletFolders(ctx);
     await this.adoptArgs(ctx, options.media);
     return this.runTop(ctx, 0);
@@ -2353,6 +2378,22 @@ export class HaloRuntime {
     }
   }
 
+  /**
+   * A run another Halo instance started under a budget (`Halo-Budget`) stops when it has spent it,
+   * whatever its own MaxSpend rules say: the instance that called it may not be charged more.
+   */
+  private checkCallerBudget(ctx: ExecutionContext): void {
+    const top = this.topMeta(ctx);
+    if (top.budgetCap === undefined) return;
+    const spent = this.spent(ctx);
+    if (spent < top.budgetCap) return;
+    const message = `Budget exceeded: spent $${spent.toFixed(4)} of the $${top.budgetCap.toFixed(2)} the calling instance allows`;
+    const v: Violation = { policy: "Halo-Budget", rule: "MaxSpend", message, phase: "budget" };
+    top.violations.push(v);
+    this.emit({ type: "violation", runId: top.runId, ...v });
+    throw new PolicyViolation(message, v.policy, v.rule);
+  }
+
   /** Spend of the whole run so far, counting calls in flight at their estimate. */
   private spent(ctx: ExecutionContext): number {
     const top = this.topMeta(ctx);
@@ -2568,6 +2609,7 @@ export class HaloRuntime {
     const system = this.withSkills(agent, String(callSystem ?? agent.system ?? agent.params.system ?? agent.params.role ?? "") || undefined, callOptions, ctx);
     const options: LLMOptions = { ...llmOptions(agent.params, callOptions), ...(media.length ? { media } : {}) };
 
+    this.checkCallerBudget(ctx);
     this.guard.checkBudget(agent, hooks);
     this.checkScopeBudgets(ctx);
     this.guard.checkMedia(agent, media, hooks);
@@ -3451,6 +3493,17 @@ export class HaloRuntime {
         };
       },
       secret: (name, value) => this.envSecrets.add(name, value),
+      runInfo: () => {
+        const top = this.topMeta(ctx);
+        return {
+          runId: top.runId,
+          pipeline: this.displayName(ctx.pipeline.name),
+          callChain: top.callChain ?? [],
+          ...(top.budgetCap !== undefined ? { budgetLeft: Math.max(0, top.budgetCap - this.spent(ctx)) } : {}),
+          dryRun: top.dryRun === true,
+          ...(this.config.instance ? { instance: this.config.instance } : {}),
+        };
+      },
       media: async (ref) => {
         const label = isMediaRef(ref) ? mediaLabel(ref) : `#${String(ref.sha256).slice(0, 6)}`;
         if (!this.holds(ctx, ref.sha256)) throw new MediaError(`${label} is not a file this run was given or made`, "MEDIA_UNKNOWN");

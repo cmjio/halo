@@ -13,6 +13,7 @@
  *   halo plan <file.halo>              (what a run could do, before it runs)
  *   halo mcp <files or folders>        (serve pipelines as MCP tools over stdio)
  *   halo mcp lock | diff [Tool ...]    (pin MCP servers' tool definitions in halo.lock)
+ *   halo remote lock | diff | show | list | add   (other Halo instances: src/remote/cli.ts)
  *   halo add | remove | install | outdated | update | search | info | pack | publish | ...   (packages: src/registry/cli.ts)
  */
 
@@ -63,6 +64,9 @@ import { Progress, progressWanted, seconds } from "./progress.js";
 import { installedProviderNames, loadPackageInfo, loadPackageProviders, type LoadedProvider } from "./registry/resolver.js";
 import { PACKAGE_COMMANDS, PACKAGE_HELP, runPackageCommand } from "./registry/cli.js";
 import { MigrateError, migrateProject, migrationHint } from "./migrate/index.js";
+import { REMOTE_HELP, remoteValidateOptions, runRemoteCommand } from "./remote/cli.js";
+import { remoteRuntimeConfig } from "./remote/project.js";
+import { A2A_HELP, runA2aCommand } from "./a2a/cli.js";
 
 const HELP = `
 Halo CLI - AI Workflow Language
@@ -166,6 +170,10 @@ FILES AND use:
   file and line.
 
 ${PACKAGE_HELP}
+
+${REMOTE_HELP}
+
+${A2A_HELP}
 
 RUN OPTIONS:
   --pipeline, -p <name>  Pipeline to run (default: the file's entry pipeline)
@@ -386,7 +394,7 @@ async function installed(): Promise<LoadedProvider[]> {
 }
 
 // Checking a file only needs the names of installed providers: no package code is loaded for it.
-const validateOptions = async () => ({ canHandleModel, toolProviders: installedProviderNames(process.cwd()), oauthProviders: oauthPackageProviders(), serviceStarted: serviceStartedPipelines() });
+const validateOptions = async () => ({ canHandleModel, toolProviders: installedProviderNames(process.cwd()), oauthProviders: oauthPackageProviders(), serviceStarted: serviceStartedPipelines(), remotes: remoteValidateOptions(process.cwd()) });
 
 /** The pipelines halo.json's schedules, webhooks and watches start (as the service, with no person to act as). */
 function serviceStartedPipelines(): string[] {
@@ -647,6 +655,7 @@ async function cmdRun(flags: Flags, debug: boolean, resumeRun?: string, replayRu
     return turn;
   };
   const rt = new HaloRuntime({
+    ...remoteRuntimeConfig(process.cwd()),
     recorder: recorder?.record,
     apiKey: last(flags, "api-key"),
     router: routerJson ? (parseJsonish(routerJson) as object) : undefined,
@@ -922,6 +931,7 @@ async function cmdServe(flags: Flags): Promise<number> {
     if (dryRun) console.log(yellow("  Dry runs only: every model and tool answers from mocks, and nothing is sent anywhere."));
     if (!flags.bools.has("no-studio")) console.log(`  Studio     ${server.url}/`);
     console.log(`  API        POST ${server.url}/api/pipelines/<name>/runs  {"args": {...}}`);
+    if (config.a2a?.enabled) console.log(`  A2A        ${server.url}/a2a  (agent card ${server.url}/.well-known/agent-card.json)`);
     for (const w of config.webhooks ?? []) console.log(`  Webhook    POST ${server.url}/hooks/${w.path.replace(/^\/+/, "")} → ${w.pipeline}`);
     for (const s of server.schedules()) {
       const next = s.next ? new Date(s.next).toLocaleString("en-US", { timeZone: s.tz }) : "never";
@@ -997,7 +1007,7 @@ async function cmdPlan(flags: Flags): Promise<number> {
   const { path, ast } = await load(flags.positional[0]);
   const diags = await check(ast);
   for (const d of diags.filter((x) => x.severity === "error")) console.error(formatDiag(d, relative(process.cwd(), path)));
-  const rt = new HaloRuntime({ logger: { log() {}, warn() {} } });
+  const rt = new HaloRuntime({ logger: { log() {}, warn() {} }, ...remoteRuntimeConfig(process.cwd()) });
   registerInstalled(rt, await installed());
   const target = last(flags, "pipeline");
   const names = target ? [pickStream(ast, target, true).name] : entryPipelines(ast).map((p) => p.name);
@@ -1048,7 +1058,7 @@ async function cmdCompare(flags: Flags): Promise<number> {
   if (invalid) return 1;
   const pipeline = pickStream(a.ast, last(flags, "pipeline")).name;
   const providers = await installed();
-  const quiet = new HaloRuntime({ logger: { log() {}, warn() {} } });
+  const quiet = new HaloRuntime({ logger: { log() {}, warn() {} }, ...remoteRuntimeConfig(process.cwd()) });
   registerInstalled(quiet, providers);
   const number = (key: string, fallback: number) => {
     const v = last(flags, key);
@@ -1081,7 +1091,7 @@ async function cmdCompare(flags: Flags): Promise<number> {
 
   const prices = (await haloConfig()).prices;
   const runtime = () => {
-    const rt = new HaloRuntime({ apiKey: last(flags, "api-key"), logger: { log() {}, warn() {} }, threadPath: ":memory:", prices });
+    const rt = new HaloRuntime({ apiKey: last(flags, "api-key"), logger: { log() {}, warn() {} }, threadPath: ":memory:", prices, ...remoteRuntimeConfig(process.cwd()) });
     registerInstalled(rt, providers);
     return rt;
   };
@@ -1199,11 +1209,11 @@ async function cmdEvolve(flags: Flags): Promise<number> {
   }
 
   const providers = await installed();
-  const quiet = new HaloRuntime({ logger: { log() {}, warn() {} } });
+  const quiet = new HaloRuntime({ logger: { log() {}, warn() {} }, ...remoteRuntimeConfig(process.cwd()) });
   registerInstalled(quiet, providers);
   const prices = (await haloConfig()).prices;
   const runtime = () => {
-    const rt = new HaloRuntime({ apiKey: last(flags, "api-key"), logger: { log() {}, warn() {} }, threadPath: ":memory:", prices });
+    const rt = new HaloRuntime({ apiKey: last(flags, "api-key"), logger: { log() {}, warn() {} }, threadPath: ":memory:", prices, ...remoteRuntimeConfig(process.cwd()) });
     registerInstalled(rt, providers);
     return rt;
   };
@@ -1549,7 +1559,7 @@ async function cmdMcp(flags: Flags): Promise<number> {
     const rel = relative(process.cwd(), file);
     if (ast.errors.length) fail(`Parse errors in ${rel}`);
     if (checkLinked(linked, await validateOptions()).some((d) => d.severity === "error")) fail(`${rel} has errors; run halo validate`);
-    const rt = new HaloRuntime({ logger: toStderr, runStore: new FileRunStore(".halo/runs"), serving: true, walletLog: ".halo/wallet.log", prices: (await haloConfig()).prices }).load(ast);
+    const rt = new HaloRuntime({ logger: toStderr, runStore: new FileRunStore(".halo/runs"), serving: true, walletLog: ".halo/wallet.log", prices: (await haloConfig()).prices, ...remoteRuntimeConfig(process.cwd()) }).load(ast);
     registerInstalled(rt, providers);
     runtimes.push(rt);
     programs.push({ ast, rt });
@@ -1795,6 +1805,9 @@ export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   // Package commands parse their own flags (--dry-run, --registry, ...).
   if (command && (PACKAGE_COMMANDS as readonly string[]).includes(command) && !rest.includes("--help")) return await runPackageCommand(command, rest);
+  // Remote commands parse their own flags (--env, --ci, --check, ...).
+  if (command === "remote") return await runRemoteCommand(rest);
+  if (command === "a2a") return await runA2aCommand(rest);
   if (command === "lsp" && !rest.includes("--help")) {
     // The language server, before flag parsing: editors pass their own (--stdio, --node-ipc,
     // --clientProcessId=N). It talks over stdin and stdout until the editor sends exit.

@@ -35,6 +35,9 @@ interface KnownMethod {
 }
 
 /** A declaration's setting as written: literals as themselves, a list item by item, a name as its text. */
+/** Who a method that can pause waits for, as `halo plan` says it. */
+const askedBy = (m: ToolMethod): string | undefined => (m.pauses ? (typeof m.pauses === "string" ? m.pauses : "a person on the other instance") : undefined);
+
 export function literalArg(tool: Pick<ToolDeclaration, "argList">, name: string | number): unknown {
   const lit = (v: Value): unknown => (v.kind === "string" || v.kind === "number" || v.kind === "bool" ? v.value : v.kind === "list" ? v.items.map(lit) : v.kind === "ref" ? v.path.join(".") : v.kind === "null" ? null : v.kind);
   const v = typeof name === "number" ? tool.argList.filter((x) => !x.name)[name]?.value : tool.argList.find((x) => x.name === name)?.value;
@@ -205,6 +208,8 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
   }));
   const steps: PlanStep[] = [];
   let unbounded = false;
+  /** Calls to another Halo instance whose worst-case cost that instance can't say. */
+  const unboundedRemote = new Set<string>();
 
   const rulesOf = (agent: Agent) => (agent.requires ?? []).flatMap((name) => (policies.get(name)?.rules ?? []).map((r) => ({ policy: name, name: r.name, args: r.args.map((a) => a.replace(/^(["'])(.*)\1$/, "$2")) })));
 
@@ -427,6 +432,16 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         const v = stage.argList.find((a) => a.name === n)?.value;
         return v?.kind === "string" || v?.kind === "number" || v?.kind === "bool" ? v.value : undefined;
       };
+      const method = methodsOf(tool.name)?.find((m) => m.name === stage.method);
+      // A pipeline on another Halo instance: its pinned worst-case cost counts, and one that can stop for a person there needs approval.
+      if (method && method.maxCost !== undefined) {
+        const askedHere = askedBy(method);
+        const step: PlanStep = { at, label: target, kind: "tool", times, effects: [{ target, effect, ...(askedHere ? { approval: askedHere } : {}) }], notes: [method.description, ...authNote(tool.name)] };
+        if (method.maxCost !== null) step.maxCost = method.maxCost;
+        else unboundedRemote.add(target);
+        steps.push(step);
+        return;
+      }
       steps.push({ at, label: target, kind: "tool", times, effects: [{ target, effect }], notes: [remoteSummary(tool) ?? `${tool.provider}${effect === "unknown" ? unknownWhy : ""}`, ...(spendsOf(tool.name, stage.method) ? [spendsNote] : []), ...retrievalNotes(tool.provider, stage.method, (k) => literalArg(tool, k), callArg), ...authNote(tool.name)] });
       return;
     }
@@ -476,8 +491,9 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
         for (const m of methods) {
           const t = `${name}.${m.name}`;
           const { hidden, approval } = decide(agent, t, m.effect);
-          if (!hidden) step.effects.push({ target: t, effect: m.effect, approval, via: agent.name });
+          if (!hidden) step.effects.push({ target: t, effect: m.effect, approval: approval ?? askedBy(m), via: agent.name });
           if (!hidden && m.spends) step.notes.push(`${t} ${spendsNote}`);
+          if (!hidden && m.maxCost === null) unboundedRemote.add(t);
         }
       }
       if (toolset.length) step.notes.push(`chooses its own calls, up to ${maxSteps} steps`);
@@ -583,7 +599,7 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
   const costs = steps.filter((s) => s.maxCost !== undefined);
   // A model with no price makes the worst case unknown: leaving it out would understate it.
   const unpriced = [...new Set(steps.filter((s) => (s.kind === "model" || s.kind === "agent-tools") && s.maxCost === undefined).map((s) => s.model!))];
-  const maxCost = unbounded || unpriced.length ? undefined : costs.reduce((sum, s) => sum + s.maxCost! * multiplier(s.times), 0);
+  const maxCost = unbounded || unpriced.length || unboundedRemote.size ? undefined : costs.reduce((sum, s) => sum + s.maxCost! * multiplier(s.times), 0);
   const spendLimits = [...agents.values()].flatMap((a) => rulesOf(a).filter((r) => r.name === "MaxSpend").map((r) => ({ agent: a.name, policy: r.policy, limit: Number(r.args[0]) })));
   for (const l of fencedLimits) if (!spendLimits.some((x) => x.agent === l.agent && x.policy === l.policy)) spendLimits.push(l);
   // MaxSpend counts the whole run's spend, so the highest limit among the agent calls bounds it (each under the policies it runs with).
@@ -604,7 +620,7 @@ export function plan(ast: ParseResult, pipelineName: string, options: PlanOption
     auth: [...auths.values()].map((a) => ({ ...a, connection: show(a.connection), tools: a.tools.map(show) })),
     maxCost,
     cappedAt,
-    costNote: unbounded ? "depends on how many items `each` gets" : unpriced.length ? `no price for ${unpriced.join(", ")}` : undefined,
+    costNote: unbounded ? "depends on how many items `each` gets" : unpriced.length ? `no price for ${unpriced.join(", ")}` : unboundedRemote.size ? `no cost cap from ${[...unboundedRemote].map(show).join(", ")}` : undefined,
     spendLimits: spendLimits.map((l) => ({ ...l, agent: show(l.agent), policy: show(l.policy) })),
   };
 }
@@ -670,7 +686,7 @@ export function formatPlan(p: Plan, color: { bold(s: string): string; dim(s: str
     if (a.wider?.length) lines.push(color.yellow(`  warning: ${a.connection} was granted more than it declares: ${a.wider.join(", ")}`));
   }
   const capped = p.cappedAt !== undefined && (p.maxCost === undefined || p.cappedAt < p.maxCost) ? `, but MaxSpend stops the run at $${p.cappedAt.toFixed(2)}` : "";
-  lines.push(`${color.bold("Worst-case model cost:")} ${p.maxCost !== undefined ? `$${p.maxCost.toFixed(4)}` : p.costNote?.startsWith("no price") ? "unknown" : "unbounded"}${capped}${p.costNote ? color.dim(` (${p.costNote})`) : ""}`);
+  lines.push(`${color.bold("Worst-case model cost:")} ${p.maxCost !== undefined ? `$${p.maxCost.toFixed(4)}` : p.costNote?.startsWith("no price") || p.costNote?.startsWith("no cost cap") ? "unknown" : "unbounded"}${capped}${p.costNote ? color.dim(` (${p.costNote})`) : ""}`);
   for (const l of p.spendLimits) lines.push(`${color.bold("Spend limit:")} ${l.agent} stops once the run has spent $${l.limit.toFixed(2)} (policy ${l.policy})`);
   return lines.join("\n");
 }

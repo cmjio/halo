@@ -2,7 +2,7 @@
   "name": "halo",
   "version": "1.13.0-next.1",
   "description": "Halo: a declarative language for AI workflows",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "homepage": "https://halolang.com",
   "repository": {
     "type": "git",

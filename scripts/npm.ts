@@ -39,7 +39,7 @@ if (only) for (const k of only) if (!platforms[k]) throw new Error(`Unknown plat
 
 const common = {
   version,
-  license: "MIT",
+  license: "Apache-2.0",
   homepage: "https://halolang.com",
   repository: { type: "git", url: "git+https://github.com/cmjio/halo.git" },
 };
@@ -56,6 +56,7 @@ for (const key of keys) {
   cpSync(src, join(dir, "bin", exe));
   chmodSync(join(dir, "bin", exe), 0o755);
   cpSync(join(root, "LICENSE"), join(dir, "LICENSE"));
+  cpSync(join(root, "NOTICE"), join(dir, "NOTICE"));
   await Bun.write(
     join(dir, "package.json"),
     JSON.stringify(
@@ -80,6 +81,7 @@ const main = join(out, "halo");
 cpSync(join(root, "npm/halo"), main, { recursive: true });
 chmodSync(join(main, "bin/halo.js"), 0o755);
 cpSync(join(root, "LICENSE"), join(main, "LICENSE"));
+cpSync(join(root, "NOTICE"), join(main, "NOTICE"));
 await Bun.write(
   join(main, "package.json"),
   JSON.stringify(

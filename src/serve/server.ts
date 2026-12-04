@@ -55,6 +55,16 @@ import studioPage from "../../studio/index.html";
 import { privateDir, privateFile } from "../runtime/private-files.js";
 import { authorizationRequest, checkRedirect, type OAuthConnection } from "../runtime/oauth.js";
 import { discoveredConnection, discoverMcp, prepareMcpLogin, probeMcp } from "../runtime/mcp-auth.js";
+import { chainProblem, digestOf, hop, parseChain } from "../remote/digest.js";
+import { discoveryProblems, exposeRules, mayCall } from "../remote/expose.js";
+import { buildManifest, pipelineEntry, publicManifest } from "../remote/manifest.js";
+import { remoteRuntimeConfig, remoteValidateOptions } from "../remote/project.js";
+import { H, MANIFEST_PATH, type DiscoveryConfig, type ManifestInstance, type ManifestPipeline, type PeerConfig } from "../remote/types.js";
+import { loadPeers, peerMay } from "./peers.js";
+import { a2aProblems, a2aSettings, createA2AServer, type RunSignal } from "../a2a/server.js";
+import { TaskIndex } from "../a2a/tasks.js";
+import type { RunView } from "../a2a/map.js";
+import { A2A_PATH, A2AError, AGENT_CARD_PATH, type A2AConfig } from "../a2a/types.js";
 
 /** halo.json (all optional). Strings like "Env.NAME" are read from the environment. */
 export interface ServeConfig {
@@ -74,6 +84,16 @@ export interface ServeConfig {
    * of the person who started the run.
    */
   users?: Record<string, ServeUser>;
+  /** Halo to Halo: how this instance describes itself to others, and which pipelines its peers may see and call (proposals/halo-discovery.md). */
+  discovery?: DiscoveryConfig;
+  /**
+   * Instances that may call this one, each with a token of its own ("Env.HR_TOKEN", a plain token, or
+   * "sha256:<hex>" to keep only a hash). A peer is limited to what `discovery.expose` names and to a
+   * small API (see peers.ts), and can never answer a run's approval. Needs a `token` or `users`.
+   */
+  peers?: Record<string, PeerConfig>;
+  /** Speak A2A (Agent2Agent 1.0): an agent card, and the pipelines as skills at /a2a. Off unless `enabled`. See a2a/types.ts. */
+  a2a?: A2AConfig;
   /** Base URL for approval links, e.g. https://halo.example.com, or "Env.X". Default: HALO_PUBLIC_URL, else the server's own address. */
   publicUrl?: string;
   /** IANA time zone for schedules that don't name one, e.g. "Europe/London". Default: the server's. */
@@ -154,6 +174,8 @@ interface Caller {
   admin: boolean;
   /** The user's name, for a user. */
   user?: string;
+  /** The peer's name, for another Halo instance (owner is then "peer:<name>"). */
+  peer?: string;
 }
 
 const OPERATOR: Caller = { owner: "operator", admin: true };
@@ -296,6 +318,10 @@ export interface StartOptions {
   dryRun?: boolean;
   /** Who starts it ("user:alice", "operator"); by default, from the source: the API's is the operator's, a webhook's, schedule's or watch's the service's. */
   owner?: string;
+  /** The `instance/Pipeline` hops this run was reached through (a call from another Halo instance), else just this one. */
+  callChain?: string[];
+  /** What the calling instance allows this run to spend in all (USD). */
+  budgetCap?: number;
 }
 
 /** What a run callback carries. */
@@ -352,8 +378,8 @@ function pidAlive(pid: number | undefined): boolean {
   }
 }
 
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status });
+function json(body: unknown, status = 200, headers?: Record<string, string>): Response {
+  return Response.json(body, { status, ...(headers ? { headers } : {}) });
 }
 
 function escapeHtml(s: string): string {
@@ -460,6 +486,13 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     if (u.slack !== undefined && (typeof u.slack !== "string" || !/^[UW][A-Z0-9]+$/.test(u.slack))) throw new ServeError(`users.${name}.slack "${u.slack}" should be a Slack user id, like U0123ABCD`);
     users.set(name, { token: t, admin: u.admin === true, ...(u.slack ? { slack: u.slack } : {}) });
   }
+  // Other Halo instances that call this one, each with a token of its own (see peers.ts).
+  const loadedPeers = loadPeers(options.peers, fromEnv, [...(token ? [token] : []), ...[...users.values()].map((u) => u.token)]);
+  const peerProblems = [...loadedPeers.problems];
+  // Without a token every caller is the operator, so a peer's token would mean nothing.
+  if (Object.keys(options.peers ?? {}).length && !token && !users.size) peerProblems.push("peers need a token or users: without one every caller is the operator (set HALO_SERVE_TOKEN)");
+  if (peerProblems.length) throw new ServeError(`Problems with peers:\n  ${peerProblems.join("\n  ")}`);
+  const peers = loadedPeers.table;
   // --package: only the package's hosted pipelines, behind consumer keys.
   let served: ServedPackage | undefined;
   try {
@@ -557,13 +590,34 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   const recordingsDir = options.recordings?.serve ? join(stateDir, "recordings") : undefined;
   const recording = new AsyncLocalStorage<Recorder>();
   const recorder = recordingsDir ? { recorder: (c: Parameters<Recorder["record"]>[0]) => recording.getStore()?.record(c) } : {};
+  // A2A streams follow a run through its events: who is listening, the stage each run is on, and when each last did anything.
+  const a2aOn = options.a2a?.enabled === true && !served;
+  const runWatchers = new Map<string, Set<(signal: RunSignal) => void>>();
+  const currentStage = new Map<string, Extract<RunSignal, { kind: "stage" }>>();
+  const touched = new Map<string, number>();
+  const watchEvent = (e: RuntimeEvent) => {
+    if (!("runId" in e) || !e.runId) return;
+    touched.delete(e.runId);
+    touched.set(e.runId, Date.now());
+    if (touched.size > 2000) touched.delete(touched.keys().next().value!);
+    const stage = e.type === "stage" && e.status === "start" ? ({ kind: "stage", pipeline: e.pipeline, index: e.index, label: e.label } as const) : undefined;
+    const over = (e.type === "run" && e.status !== "start") || e.type === "paused";
+    if (stage) currentStage.set(e.runId, stage);
+    if (over) currentStage.delete(e.runId);
+    const signal: RunSignal | undefined = stage ?? (over ? { kind: "end" } : undefined);
+    if (signal) for (const listener of runWatchers.get(e.runId) ?? []) listener(signal);
+  };
   const onEvent = (e: RuntimeEvent) => {
     telemetry.handler(e);
     options.runtime?.onEvent?.(e);
+    if (a2aOn) watchEvent(e);
     if (e.type === "paused") void announcePause(e.runId);
     // A stage ended, or a run started, paused or ended: what is on disk changed.
     if (e.type === "run" || e.type === "paused" || (e.type === "stage" && e.status === "end")) mirror?.touch();
   };
+  // `Halo(...)` tools in served pipelines: halo.json's remotes and halo.lock's pins, and this instance's own name for call chains.
+  const instanceName = options.discovery?.instance?.name ?? "halo";
+  const remoteConfig = { ...remoteRuntimeConfig(resolve(options.root ?? process.cwd()), env), ...(options.discovery?.instance?.name ? { instance: options.discovery.instance.name } : {}) };
   const files = collectHaloFiles(options.files?.length ? options.files : ["."]);
   /** The programs this process loads, by file: a wallet in one is only as safe as every other one here. */
   const loaded: Array<{ rel: string; ast: ParseResult }> = [];
@@ -578,10 +632,10 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     if (ast.errors.length) throw new ServeError(`${rel} has syntax errors:\n  ${ast.errors.join("\n  ")}`);
     // Pipelines this server's schedules, webhooks and watches start run as the service: an invoker connection there is a warning.
     const serviceStarted = [...new Set([...(options.schedules ?? []), ...(options.webhooks ?? []), ...(options.watches ?? [])].map((x) => x.pipeline))];
-    const diags = checkLinked(linked, { canHandleModel: (id) => !!registry.findAdapter(id), toolProviders: installed.map((p) => p.name), serviceStarted });
+    const diags = checkLinked(linked, { canHandleModel: (id) => !!registry.findAdapter(id), toolProviders: installed.map((p) => p.name), serviceStarted, remotes: remoteValidateOptions(resolve(options.root ?? process.cwd())) });
     const errors = diags.filter((d) => d.severity === "error");
     const where = (d: { file: string; line?: number }) => `${d.file === resolve(file) ? "" : `${relative(process.cwd(), d.file)}:`}${d.line ?? "?"}`;
-    for (const d of diags) if (d.severity === "warning" && d.message.includes('as: "invoker"')) logger.warn(`[halo] ${rel}:${where(d)}: ${d.message}`);
+    for (const d of diags) if (d.severity === "warning" && (d.message.includes('as: "invoker"') || /isn't pinned/.test(d.message))) logger.warn(`[halo] ${rel}:${where(d)}: ${d.message}`);
     if (errors.length) throw new ServeError(`${rel} has errors:\n  ${errors.map((d) => `${where(d)}: ${d.message}`).join("\n  ")}`);
     // A package serves only its hosted exports, and only ones that can't pause.
     const hostedHere = served ? served.manifest.hosted!.exports.filter((n) => served.sources[n] === file) : undefined;
@@ -594,7 +648,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     for (const name of hostedHere ?? []) if (privateNames.get(name) === rel) throw new ServeError(`${served!.manifest.name}: hosted pipeline ${name} is @private; a hosted export has to be callable from outside`);
     const own = entryPipelines(ast).filter((p) => !hostedHere || hostedHere.includes(p.name));
     if (!own.length) continue;
-    const runtime = new HaloRuntime({ logger, projectRoot: resolve(options.root ?? process.cwd()), ...kept, blobs, media: options.media, prices: options.prices, walletLog: join(stateDir, "wallet.log"), ...options.runtime, ...recorder, env, runStore, progressStore, onEvent, serving: true }).load(ast);
+    const runtime = new HaloRuntime({ logger, projectRoot: resolve(options.root ?? process.cwd()), ...kept, blobs, media: options.media, prices: options.prices, walletLog: join(stateDir, "wallet.log"), ...remoteConfig, ...options.runtime, ...recorder, env, runStore, progressStore, onEvent, serving: true }).load(ast);
     for (const p of installed) runtime.registerToolProvider(p.name, p.provider, p.info);
     options.onRuntime?.(runtime, rel);
     runtimes.push(runtime);
@@ -636,6 +690,17 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     }
     for (const d of drifted) logger.warn(`[halo] drifted (refused until locked): ${d}`);
   }
+  // What peers may see and call: only what `discovery.expose` names. The operator and users aren't limited by it.
+  const discoveryIssues = discoveryProblems(options.discovery, [...entries.keys()], peers.names);
+  if (discoveryIssues.length) throw new ServeError(`Problems with discovery:\n  ${discoveryIssues.join("\n  ")}`);
+  const exposed = exposeRules(options.discovery?.expose);
+  if (peers.names.length && (exposed === undefined || (exposed !== "all" && !exposed.size))) logger.warn(`[halo] peers are configured, but discovery.expose exposes no pipeline, so they can call nothing`);
+  /** Whether `caller` may see and call a pipeline (one this server serves): everyone but a peer, who needs it exposed to them. */
+  const visibleTo = (caller: Caller, name: string) => entries.has(name) && (!caller.peer || mayCall(exposed, name, caller.peer));
+  const a2aIssues = a2aProblems(options.a2a, [...entries.keys()]);
+  if (a2aIssues.length) throw new ServeError(`Problems with a2a:\n  ${a2aIssues.join("\n  ")}`);
+  if (options.a2a?.enabled === true && served) logger.warn(`[halo] a2a is ignored when serving a package (--package): a package's server answers only its hosted pipelines`);
+  if (a2aOn && options.a2a?.answerGates) logger.warn(`[halo] a2a.answerGates is on: an agent calling over A2A that owns a run can answer its |! yield and approval pauses (a peer never can)`);
 
   const entry = (name: string) => {
     const e = entries.get(name);
@@ -651,7 +716,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     let rt = dryRuntimes.get(e.path);
     if (!rt) {
       // Thread state stays in memory, so a rehearsal never changes a real thread.
-      rt = new HaloRuntime({ logger, projectRoot: resolve(options.root ?? process.cwd()), ...kept, blobs, media: options.media, prices: options.prices, walletLog: join(stateDir, "wallet.log"), ...options.runtime, env, runStore, progressStore, onEvent, threadPath: ":memory:", serving: true }).load(e.ast);
+      rt = new HaloRuntime({ logger, projectRoot: resolve(options.root ?? process.cwd()), ...kept, blobs, media: options.media, prices: options.prices, walletLog: join(stateDir, "wallet.log"), ...remoteConfig, ...options.runtime, env, runStore, progressStore, onEvent, threadPath: ":memory:", serving: true }).load(e.ast);
       for (const p of installed) rt.registerToolProvider(p.name, p.provider, p.info);
       mockForDryRun(rt, e.ast);
       dryRuntimes.set(e.path, rt);
@@ -866,8 +931,8 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     // package's consumer. Only the owner (or an admin) sees it and acts on it, and an invoker
     // connection uses the owner's tokens.
     const owner = how.owner ?? (/^consumer\b/.test(source) ? `consumer:${source.replace(/^consumer\s*/, "")}` : /^(API|MCP)\b/.test(source) ? "operator" : "service");
-    // A rehearsal and the real thing are different runs, even with one key; and one user's key never finds another's run.
-    const slot = key === undefined ? undefined : `${dryRun ? "dry:" : ""}${owner.startsWith("user:") ? `${owner}\n` : ""}${pipeline}\n${key}`;
+    // A rehearsal and the real thing are different runs, even with one key; and one user's or peer's key never finds another's run.
+    const slot = key === undefined ? undefined : `${dryRun ? "dry:" : ""}${/^(user|peer):/.test(owner) ? `${owner}\n` : ""}${pipeline}\n${key}`;
     const earlier = slot === undefined ? undefined : idempotent[slot];
     if (earlier && Date.now() - earlier.at < IDEMPOTENCY_KEEP) {
       logger.log(`[halo] ${pipeline} asked for again by ${source} with the same idempotency key (run ${earlier.runId.slice(0, 8)})`);
@@ -883,7 +948,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     logger.log(`[halo] ${pipeline} started by ${source}${dryRun ? " as a dry run" : ""} (run ${runId.slice(0, 8)})`);
     const rt = runtimeFor(e, dryRun);
     // An Image or Document argument may be a data: URI or an https URL; never a path on this machine.
-    const work = () => rt.run(pipeline, args, { runId, idempotencyKey: key, dryRun, media: "urls", owner });
+    const work = () => rt.run(pipeline, args, { runId, idempotencyKey: key, dryRun, media: "urls", owner, callChain: how.callChain ?? [hop(instanceName, pipeline)], budgetCap: how.budgetCap });
     // A dry run's answers are made up, so it isn't kept as something to replay or learn from.
     track(runId, pipeline, dryRun ? work() : recorded(runId, pipeline, args, work));
     return { runId, duplicate: false };
@@ -923,14 +988,17 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   /** The runtime running a run right now, if one of this server's is. */
   const runningIn = (runId: string) => runtimes.find((rt) => rt.isRunning(runId));
   /** How a run ended, from its telemetry: the last end or error row. */
-  const endOf = (runId: string): { status: string; stopped?: boolean } | undefined => {
+  const endOf = (runId: string): { status: string; stopped?: boolean; output?: unknown; error?: string; cost?: number; durationMs?: number; waitingFor?: string } | undefined => {
     const end = telemetry.run(runId).findLast((r) => r.type === "stream_end" || r.type === "error");
     if (!end) return undefined;
     let payload: Record<string, unknown> = {};
     try {
       payload = typeof end.payload === "string" ? (JSON.parse(end.payload) as Record<string, unknown>) : {};
     } catch {}
-    return end.type === "error" ? { status: "error", ...(payload.stopped ? { stopped: true } : {}) } : { status: String(payload.status ?? "completed") };
+    const cost = typeof payload.cost === "number" ? { cost: payload.cost } : {};
+    const durationMs = typeof end.duration_ms === "number" ? { durationMs: end.duration_ms } : {};
+    if (end.type === "error") return { status: "error", ...(payload.stopped ? { stopped: true } : {}), ...(typeof payload.error === "string" ? { error: payload.error } : {}), ...cost, ...durationMs };
+    return { status: String(payload.status ?? "completed"), ...(payload.output !== undefined ? { output: payload.output } : {}), ...(typeof payload.waitingFor === "string" ? { waitingFor: payload.waitingFor } : {}), ...cost, ...durationMs };
   };
   /** What Studio needs to offer stop, resume, rewind and a budget extension for a run. */
   const controlsFor = async (runId: string, pipeline: string | undefined) => {
@@ -1441,7 +1509,7 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
   };
   /**
    * Who a request is from: the operator (HALO_SERVE_TOKEN, or anyone when there is no token and no
-   * users, on loopback), a user (their own token), or nobody (undefined: refused).
+   * users, on loopback), a user (their own token), a peer (another instance's token), or nobody (undefined: refused).
    */
   const identify = (req: Request): Caller | undefined => {
     if (!token && !users.size) return OPERATOR;
@@ -1452,7 +1520,8 @@ export async function startServer(options: ServeOptions = {}): Promise<HaloServe
     let found: Caller | undefined = token && safeEqual(header, token) ? OPERATOR : undefined;
     // Every user's token is compared, so how long it takes doesn't say which one matched.
     for (const [name, u] of users) if (safeEqual(header, u.token) && !found) found = { owner: `user:${name}`, admin: u.admin, user: name };
-    return found;
+    const peer = peers.match(header);
+    return found ?? (peer ? { owner: `peer:${peer}`, admin: false, peer } : undefined);
   };
   const NO_TOKEN = users.size ? "Missing or wrong token (Authorization: Bearer <your token>)" : "Missing or wrong token (Authorization: Bearer <HALO_SERVE_TOKEN>)";
 
@@ -1763,7 +1832,8 @@ ${files}
   };
   const mcp = createMcpServer(
     {
-      list: () => [...entries.values()].map((e) => ({ name: e.name, params: e.decl.params, ...mcpTool(e) })),
+      // The caller is "peer:<name>" for a peer, which sees only what is exposed to it.
+      list: (caller) => [...entries.values()].filter((e) => !caller?.startsWith("peer:") || mayCall(exposed, e.name, caller)).map((e) => ({ name: e.name, params: e.decl.params, ...mcpTool(e) })),
       call: async (name, args, signal, caller) => {
         const e = entry(name);
         const runId = crypto.randomUUID();
@@ -1771,13 +1841,14 @@ ${files}
         const owner = !caller || caller === "owner" ? "operator" : caller;
         logger.log(`[halo] ${name} started by MCP${owner === "operator" ? "" : ` for ${owner}`} (run ${runId.slice(0, 8)})`);
         const t0 = performance.now();
-        const work = e.runtime.run(name, args, { runId, signal, owner });
+        const work = e.runtime.run(name, args, { runId, signal, owner, callChain: [hop(instanceName, name)] });
         track(runId, name, work);
         const key = callerKey.getStore();
         try {
           const r = await work;
           if (key) meter(key, name, runId, r, t0);
-          const approveUrl = r.status === "paused" ? await approvalUrl(runId) : undefined;
+          // A peer is not given the approval link: it lets whoever opens it answer, and that is this instance's people's to do.
+          const approveUrl = r.status === "paused" && !owner.startsWith("peer:") ? await approvalUrl(runId) : undefined;
           return { status: r.status, output: r.output, runId, waitingFor: r.context.meta.paused?.waitingFor, ...(approveUrl ? { approveUrl } : {}) };
         } catch (err) {
           if (key) meter(key, name, runId, undefined, t0);
@@ -1791,6 +1862,215 @@ ${files}
   const studioPath = `/_halo-studio-${crypto.randomUUID()}`;
   const bound: { port?: number } = {};
   const loopback = host === "0.0.0.0" || host === "" ? "127.0.0.1" : host === "::" ? "[::1]" : host.includes(":") ? `[${host}]` : host;
+  // ── Halo to Halo: the manifest, a pipeline's plan, preconditions on a call, and a run's state ──
+  const environment = options.discovery?.instance?.environment ?? remoteConfig.remotes?.environment;
+  const manifestInstance: ManifestInstance = { name: instanceName, ...(environment ? { environment } : {}), ...(options.discovery?.instance?.owner ? { owner: options.discovery.instance.owner } : {}) };
+  const pipelineInfo = new Map<string, ManifestPipeline>();
+  /** A pipeline as the manifest and /plan describe it, worked out once. */
+  const manifestEntry = (e: Entry): ManifestPipeline => {
+    let m = pipelineInfo.get(e.name);
+    if (!m) {
+      let source: string | undefined;
+      try {
+        source = readFileSync(e.path, "utf8");
+      } catch {}
+      m = pipelineEntry({ decl: e.decl, ast: e.ast, source }, { providerInfo: (p) => e.runtime.toolProviderInfo(p), prices: options.prices }, exposed instanceof Map ? exposed.get(e.name) : undefined);
+      pipelineInfo.set(e.name, m);
+    }
+    return m;
+  };
+  /** What a caller pins: sent with every answer about a pipeline, so a change shows even when the call went through. */
+  const identityHeaders = (m: ManifestPipeline) => ({ [H.contract]: m.contract, [H.effects]: m.effectsDigest, [H.instance]: instanceName });
+  const NOT_AVAILABLE = () => json({ error: "No such pipeline", code: "not_found" }, 404);
+
+  /** `GET /.well-known/halo.json`: everything the caller may call; or, when the instance says so, who this is and nothing else. */
+  const manifestRoute = (req: Request, url: URL): Response => {
+    const refused = crossSite(req, url);
+    if (refused) return json({ error: refused }, 403);
+    const caller = identify(req);
+    if (!caller) {
+      if (options.discovery?.public !== true) return json({ error: NO_TOKEN }, 401);
+      return json(publicManifest({ halo: pkg.version, instance: manifestInstance, auth: { schemes: ["bearer"] } }), 200, { Vary: "Authorization", "Cache-Control": "public, max-age=60" });
+    }
+    const manifest = buildManifest({ halo: pkg.version, instance: manifestInstance, pipelines: [...entries.values()].filter((e) => visibleTo(caller, e.name)).map(manifestEntry), mcp: options.mcp !== false });
+    // Over the whole document: the digest covers contracts and effects, not a pipeline's cost or description, and a cached 304 must not hide those.
+    const etag = `"${digestOf(manifest).slice("sha256:".length)}"`;
+    const headers = { ETag: etag, "Cache-Control": "private, no-cache", Vary: "Authorization" };
+    const tags = (req.headers.get("if-none-match") ?? "").split(",").map((t) => t.trim().replace(/^W\//, ""));
+    if (tags.includes(etag) || tags.includes("*")) return new Response(null, { status: 304, headers });
+    return json(manifest, 200, headers);
+  };
+
+  /**
+   * What a call must pass before it starts a run, from any caller that sends the Halo-* headers: the
+   * chain of instances it came through (no loops, not too deep), then what the caller pinned (the
+   * contract, the effects, the most it accepts a run to cost). Answers with the refusal, or with the
+   * chain and budget the run gets.
+   */
+  const callGate = (e: Entry, req: Request): Response | { callChain: string[]; budgetCap?: number } => {
+    const m = manifestEntry(e);
+    const headers = identityHeaders(m);
+    const chain = parseChain(req.headers.get(H.callChain));
+    const here = hop(instanceName, e.name);
+    const problem = chainProblem(chain, here, options.discovery?.maxDepth);
+    if (problem) return json({ error: problem.message, code: problem.code === "loop" ? "loop_detected" : "chain_too_deep" }, 508, headers);
+    // A USD amount: undefined when the header is absent, null when it isn't a number of at least 0.
+    const amount = (name: string): number | null | undefined => {
+      const raw = req.headers.get(name);
+      if (raw === null) return undefined;
+      const n = Number(raw);
+      return raw.trim() && Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const maxCost = amount(H.maxCost);
+    const budget = amount(H.budget);
+    if (maxCost === null || budget === null) return json({ error: `${maxCost === null ? H.maxCost : H.budget} must be an amount of USD, 0 or more` }, 400, headers);
+    const changed = (code: string, error: string) => json({ error, code, contract: m.contract, effectsDigest: m.effectsDigest, maxCost: m.plan.maxCost }, 409, headers);
+    const wantContract = req.headers.get(H.expectContract);
+    if (wantContract && wantContract !== m.contract) return changed("contract_changed", `The contract of ${e.name} is not the one you expected (${wantContract}): it is ${m.contract} now`);
+    const wantEffects = req.headers.get(H.expectEffects);
+    if (wantEffects && wantEffects !== m.effectsDigest) return changed("effects_changed", `What ${e.name} can do is not what you expected (${wantEffects}): it is ${m.effectsDigest} now`);
+    if (maxCost !== undefined && (m.plan.maxCost === null || m.plan.maxCost > maxCost + 1e-9)) {
+      return changed("cost_changed", m.plan.maxCost === null ? `The worst-case cost of ${e.name} is unknown, so it can't be held to $${maxCost}` : `The worst-case cost of ${e.name} is $${m.plan.maxCost}, more than the $${maxCost} you accept`);
+    }
+    return { callChain: [...chain, here], ...(budget !== undefined ? { budgetCap: budget } : {}) };
+  };
+
+  /**
+   * A run's output for a caller: files as addresses to download from this server, or, for a peer (which can't fetch
+   * this server's blobs), inline, as a hosted package's consumers get them.
+   */
+  const outputFor = async (caller: Caller | undefined, v: unknown): Promise<unknown> => {
+    if (!caller?.peer) return linkMedia(v);
+    return mapMedia(v, async (ref) => {
+      const bytes = await blobs.get(ref.sha256);
+      if (!bytes) throw new Error(`the bytes of ${mediaLabel(ref)} are missing`);
+      return { ...ref, data: Buffer.from(bytes).toString("base64") };
+    });
+  };
+
+  /**
+   * Where a run stands, without its events: running, paused (and what for), or how it ended. Undefined for a run this server knows nothing of.
+   * `shape` makes the output ready for the reader (default: files as `outputFor` gives them to `caller`).
+   */
+  const runState = async (runId: string, caller?: Caller, shape: (output: unknown) => Promise<unknown> = (v) => outputFor(caller, v)) => {
+    if (inflight.has(runId)) return { runId, status: "running", done: false };
+    const snap = await runStore.load(runId);
+    const pausedState = (waitingFor: string, message?: string, approveUrl?: string) => ({ runId, status: "paused", done: false, paused: { waitingFor, ...(message ? { message } : {}), ...(approveUrl ? { approveUrl } : {}) } });
+    if (snap?.waitingFor !== undefined) return pausedState(snap.waitingFor, snap.meta.paused?.message, await approvalUrl(runId));
+    const last = recent.get(runId);
+    if (last) {
+      const meta = last.context.meta;
+      return { runId, status: last.status, done: true, output: await shape(last.output), cost: meta.cost, durationMs: meta.durationMs, ...(meta.halted ? { halted: { condition: meta.halted.condition } } : {}) };
+    }
+    const end = endOf(runId);
+    const error = failures.get(runId) ?? end?.error;
+    if (!end && error === undefined) return undefined;
+    if (end?.status === "paused") return pausedState(end.waitingFor ?? "unknown");
+    const status = end?.status ?? "error";
+    let halted: { condition: string } | undefined;
+    if (status === "halted") {
+      const cp = checkpointOf(runId);
+      const condition = cp ? (await readSnapshot(cp))?.meta.halted?.condition : undefined;
+      if (condition !== undefined) halted = { condition };
+    }
+    return { runId, status, done: true, ...(end?.output !== undefined ? { output: await shape(end.output) } : {}), ...(error !== undefined ? { error } : {}), ...(end?.cost !== undefined ? { cost: end.cost } : {}), ...(end?.durationMs !== undefined ? { durationMs: end.durationMs } : {}), ...(halted ? { halted } : {}) };
+  };
+
+  // ── A2A: the agent card and /a2a (see a2a/server.ts) ──
+  /** A pipeline everyone may call who may call any: exposed to every peer. */
+  const exposedToAll = (name: string) => exposed === "all" || (exposed instanceof Map && exposed.get(name)?.to === "*");
+  const a2aTasks = a2aOn ? new TaskIndex(join(stateDir, "a2a-tasks.json"), { warn: (m) => logger.warn(`[halo] ${m}`), saved: () => mirror?.touch() }) : undefined;
+  const a2a = a2aTasks
+    ? createA2AServer({
+        settings: a2aSettings(options.a2a!, instanceName),
+        version: pkg.version,
+        url: () => (options.publicUrl ?? baseUrl).replace(/\/+$/, ""),
+        tasks: a2aTasks,
+        logger,
+        pipelines: (caller) => [...entries.values()].filter((e) => (caller === "anyone" ? exposedToAll(e.name) : visibleTo(caller, e.name))).map(manifestEntry),
+        async start(skill, args, o) {
+          const gate = callGate(entry(skill), o.request);
+          // The Halo-* headers work here as on the API: a loop, a chain too deep, a changed contract, a cost over what the caller accepts.
+          if (gate instanceof Response) throw new A2AError("InvalidParamsError", ((await gate.json()) as { error?: string }).error ?? "This call was refused");
+          try {
+            // The key names the owner, so one caller's messageId never finds another's task.
+            return startOnce(skill, args, `A2A (${o.caller.owner})`, { idempotencyKey: `a2a:${o.caller.owner}:${o.messageId}`, owner: o.caller.owner, ...gate });
+          } catch (err) {
+            if (err instanceof ServeError) throw new A2AError("InvalidParamsError", err.message);
+            throw err;
+          }
+        },
+        async load(runId, caller): Promise<RunView | undefined> {
+          // Output as it is: this builds media parts from the blobs itself.
+          const st = (await runState(runId, undefined, async (v) => v)) as { status: string; output?: unknown; error?: string; cost?: number; halted?: { condition: string }; paused?: { waitingFor: string; message?: string } } | undefined;
+          if (!st) return undefined;
+          const snap = st.paused ? await runStore.load(runId) : undefined;
+          const pipeline = a2aTasks.get(runId)?.pipeline ?? snap?.pipeline ?? recent.get(runId)?.context.meta.pipeline ?? (telemetry.run(runId).find((r) => r.type === "stream_start")?.stage as string | undefined) ?? "";
+          const waitingFor = st.paused?.waitingFor;
+          const human = waitingFor === "yield" || waitingFor === "approval";
+          const wallet = !!snap && walletPause(snap);
+          // A link answers a pause for whoever opens it: never for a peer, and never for a pause only Studio answers.
+          const approveUrl = !caller.peer && human && !wallet ? await approvalUrl(runId) : undefined;
+          const connectLink = !caller.peer && waitingConnection(snap) ? await connectUrl(runId, caller) : undefined;
+          return {
+            runId,
+            pipeline,
+            status: st.status === "error" && endOf(runId)?.stopped ? "stopped" : (st.status as RunView["status"]),
+            ...(st.output !== undefined ? { output: st.output } : {}),
+            ...(st.error !== undefined ? { error: st.error } : {}),
+            ...(st.cost !== undefined ? { cost: st.cost } : {}),
+            ...(st.halted ? { halted: st.halted.condition } : {}),
+            ...(waitingFor !== undefined ? { paused: { waitingFor, ...(st.paused!.message ? { message: st.paused!.message } : {}), ...(snap?.meta.paused?.id ? { id: snap.meta.paused.id } : {}), human, wallet } } : {}),
+            updatedAt: touched.get(runId) ?? (Number(telemetry.run(runId).at(-1)?.timestamp) || Date.now()),
+            ...(approveUrl ? { approveUrl } : {}),
+            ...(connectLink ? { connectUrl: connectLink } : {}),
+          };
+        },
+        ownerOf: runOwner,
+        async list(caller) {
+          return telemetry.listRuns(1000, caller.admin ? undefined : caller.owner).map((r) => ({ runId: r.run_id, startedAt: r.start_time, updatedAt: r.end_time }));
+        },
+        settled,
+        async answer(runId, payload, o) {
+          const outcome = await resume(runId, payload, o.event, o.pauseId);
+          return "work" in outcome ? { work: outcome.work } : { error: outcome.error };
+        },
+        stop(runId, reason) {
+          const rt = runningIn(runId);
+          if (!rt) return false;
+          logger.log(`[halo] run ${runId.slice(0, 8)} stopped: ${reason}`);
+          return rt.stop(runId, reason);
+        },
+        async discard(runId, reason) {
+          // Claimed like an answer is, so a concurrent answer and this can't both win.
+          const snap = runStore.take ? await runStore.take(runId) : await runStore.load(runId);
+          if (snap?.waitingFor === undefined) return false;
+          if (!runStore.take) await runStore.delete(runId);
+          await runStore.finished?.(runId);
+          telemetry.handler({ type: "run", pipeline: snap.pipeline, runId, status: "error", error: reason, stopped: true });
+          touched.set(runId, Date.now());
+          // The paused result it left behind would still read as paused.
+          remember(runId, undefined);
+          failures.set(runId, reason);
+          mirror?.touch();
+          logger.log(`[halo] run ${runId.slice(0, 8)} (paused) ended: ${reason}`);
+          return true;
+        },
+        watch(runId, listener) {
+          const set = runWatchers.get(runId) ?? new Set();
+          runWatchers.set(runId, set);
+          set.add(listener);
+          const now = currentStage.get(runId);
+          if (now) listener(now);
+          return () => {
+            set.delete(listener);
+            if (!set.size && runWatchers.get(runId) === set) runWatchers.delete(runId);
+          };
+        },
+        readBlob: (sha256) => blobs.get(sha256),
+      })
+    : undefined;
+
   const server = Bun.serve({
     port: options.port ?? 8080,
     hostname: host,
@@ -1800,7 +2080,7 @@ ${files}
     // Studio's page is Bun's bundled HTML, which has no place for headers. So Bun serves it at a path nobody is
     // told of, and "/" is that page with the headers added (see below).
     ...(options.studio === false ? {} : { routes: { [studioPath]: studioPage } }),
-    async fetch(req) {
+    async fetch(req, srv) {
       const url = new URL(req.url);
       const path = url.pathname;
       try {
@@ -1924,6 +2204,26 @@ ${files}
           if (handled) return handled;
         }
 
+        // What this instance offers other Halo instances (not under /api: it is where they look first).
+        if (path === MANIFEST_PATH && req.method === "GET" && !served) return manifestRoute(req, url);
+
+        // A2A: the card is public (it says as little as the operator allows); /a2a takes the same tokens as the API.
+        if (a2a && path === AGENT_CARD_PATH && req.method === "GET") {
+          const refusedCard = crossSite(req, url);
+          return refusedCard ? json({ error: refusedCard }, 403) : a2a.card(req);
+        }
+        if (a2a && path === A2A_PATH) {
+          const refusedA2a = crossSite(req, url);
+          if (refusedA2a) return json({ error: refusedA2a }, 403);
+          const a2aCaller = identify(req);
+          if (!a2aCaller) return json({ error: NO_TOKEN }, 401, { "WWW-Authenticate": "Bearer" });
+          if (a2aCaller.peer && !peerMay(req.method, path)) return json({ error: "Peers can't use this endpoint", code: "peer_forbidden" }, 403);
+          if (req.method !== "POST") return json({ error: "A2A is JSON-RPC: POST a request here" }, 405, { Allow: "POST" });
+          // A blocking call or a stream may go quiet for a while: Bun's default (10 s) would cut it.
+          srv.timeout(req, 255);
+          return a2a.handle(req, a2aCaller);
+        }
+
         // Pipelines as MCP tools, for Claude, Cursor, and other agents. Same token as the API.
         if (path === "/mcp" && options.mcp !== false) {
           // The same checks as /api: no other site's pages (DNS rebinding, cross-site posts), then the token.
@@ -1940,11 +2240,13 @@ ${files}
         if (refused) return json({ error: refused }, 403);
         const caller = identify(req);
         if (!caller) return json({ error: NO_TOKEN }, 401);
+        // A peer is another instance, not a person: no run's prompts or outputs, and no answering of approvals.
+        if (caller.peer && !peerMay(req.method, path)) return json({ error: "Peers can't use this endpoint", code: "peer_forbidden" }, 403);
 
         if (path === "/api/health") return json({ ok: true, pipelines: entries.size });
 
         // Who this is, for Studio: their name and whether they see everyone's runs.
-        if (path === "/api/me" && req.method === "GET") return json({ owner: caller.owner, admin: caller.admin, ...(caller.user ? { user: caller.user } : {}), users: users.size > 0 });
+        if (path === "/api/me" && req.method === "GET") return json({ owner: caller.owner, admin: caller.admin, ...(caller.user ? { user: caller.user } : {}), ...(caller.peer ? { peer: caller.peer } : {}), users: users.size > 0 });
 
         const blob = path.match(/^\/api\/blobs\/([0-9a-f]{64})$/);
         if (blob && req.method === "GET") return blobResponse(blob[1]!);
@@ -1958,27 +2260,46 @@ ${files}
 
         if (path === "/api/pipelines" && req.method === "GET") {
           return json(
-            [...entries.values()].map((e) => ({
-              name: e.name,
-              file: e.file,
-              params: e.decl.params,
-              returnType: e.decl.returnType,
-              schedules: scheduleInfo().filter((s) => s.pipeline === e.name),
-              webhooks: [...webhooks].filter(([, w]) => w.pipeline === e.name).map(([p]) => `/hooks/${p}`),
-            })),
+            [...entries.values()]
+              .filter((e) => visibleTo(caller, e.name))
+              .map((e) => ({
+                name: e.name,
+                file: e.file,
+                params: e.decl.params,
+                returnType: e.decl.returnType,
+                // A peer isn't told how this instance triggers its own pipelines.
+                schedules: caller.peer ? [] : scheduleInfo().filter((s) => s.pipeline === e.name),
+                webhooks: caller.peer ? [] : [...webhooks].filter(([, w]) => w.pipeline === e.name).map(([p]) => `/hooks/${p}`),
+              })),
           );
+        }
+
+        const planOf = path.match(/^\/api\/pipelines\/(\w+)\/plan$/);
+        if (planOf && req.method === "GET") {
+          if (!visibleTo(caller, planOf[1]!)) return NOT_AVAILABLE();
+          const m = manifestEntry(entries.get(planOf[1]!)!);
+          return json(m, 200, identityHeaders(m));
         }
 
         const startRun = path.match(/^\/api\/pipelines\/([\w]+)\/runs$/);
         if (startRun && req.method === "POST") {
+          // A peer is told nothing about a pipeline it may not call, not even whether it exists.
+          if (caller.peer && !visibleTo(caller, startRun[1]!)) return NOT_AVAILABLE();
+          const gate = callGate(entry(startRun[1]!), req);
+          if (gate instanceof Response) return gate;
           const multipart = (req.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data");
           const body = (multipart ? await uploadBody(req, startRun[1]!) : ((await readJson(req)) ?? {})) as { args?: Record<string, unknown>; wait?: boolean; idempotencyKey?: string; dryRun?: boolean };
           const dryRun = body.dryRun === true || /^(1|true)$/i.test(req.headers.get("halo-dry-run") ?? "");
-          const { runId, duplicate } = startOnce(startRun[1]!, body.args ?? {}, caller.user ? `API (${caller.user})` : "API", { idempotencyKey: req.headers.get("idempotency-key") ?? body.idempotencyKey, dryRun, owner: caller.owner });
+          const who = caller.user ? `API (${caller.user})` : caller.peer ? `API (peer ${caller.peer})` : "API";
+          const { runId, duplicate } = startOnce(startRun[1]!, body.args ?? {}, who, { idempotencyKey: req.headers.get("idempotency-key") ?? body.idempotencyKey, dryRun, owner: caller.owner, ...gate });
           const extra = { ...(duplicate ? { duplicate: true } : {}), ...(dryRun || options.dryRun ? { dryRun: true } : {}) };
-          if (!body.wait) return json({ runId, status: inflight.has(runId) ? "running" : (recent.get(runId)?.status ?? "running"), ...extra }, 202);
+          const headers = identityHeaders(manifestEntry(entry(startRun[1]!)));
+          if (!body.wait) return json({ runId, status: inflight.has(runId) ? "running" : (recent.get(runId)?.status ?? "running"), ...extra }, 202, headers);
           const result = await settled(runId);
-          return json(result ? { runId, status: result.status, output: linkMedia(result.output), cost: result.context.meta.cost, ...extra } : { runId, status: "error", error: failures.get(runId), ...extra });
+          // A paused run says what it waits for, and where this instance's people can answer it. A peer is not given the link:
+          // it lets whoever opens it answer the pause, and the answer belongs to this instance's own people (who are told in their own channel).
+          const paused = result?.status === "paused" ? { waitingFor: result.context.meta.paused?.waitingFor, ...(caller.peer ? {} : { approveUrl: await approvalUrl(runId) }) } : {};
+          return json(result ? { runId, status: result.status, output: await outputFor(caller, result.output), cost: result.context.meta.cost, ...paused, ...extra } : { runId, status: "error", error: failures.get(runId), ...extra }, 200, headers);
         }
 
         // `running` says this server is working on it now; a run with no end and no `running` was started elsewhere (the CLI) or cut short.
@@ -2009,6 +2330,19 @@ ${files}
           const events = telemetry.run(runId);
           const pipeline = events.find((r) => r.type === "stream_start")?.stage as string | undefined;
           return json({ runId, running: inflight.has(runId), ...(ownerOfRun ? { owner: ownerOfRun } : {}), paused, controls: await controlsFor(runId, pipeline), events });
+        }
+
+        // A run's state without its events (what a calling instance polls).
+        const resultOf = path.match(/^\/api\/runs\/([\w-]+)\/result$/);
+        if (resultOf && req.method === "GET") {
+          const state = await runState(resultOf[1]!, caller);
+          if (!state) return json({ error: "No such run" }, 404);
+          // The approval link answers the pause for whoever opens it: never for a peer (see the start response).
+          if (caller.peer && "paused" in state) {
+            const { approveUrl: _link, ...pause } = state.paused;
+            return json({ ...state, paused: pause });
+          }
+          return json(state);
         }
 
         const control = path.match(/^\/api\/runs\/([\w-]+)\/(stop|budget|resume|rewind|steps)$/);
@@ -2199,8 +2533,10 @@ ${files}
           if (JSON.parse(readFileSync(lockFile, "utf8")).owner === lockOwner) rmSync(lockFile);
         } catch {}
       }
+      a2a?.close();
       await server.stop(true);
       await Promise.allSettled([...inflight.values()]);
+      a2aTasks?.flush();
       // Callbacks for what just ended get one try each; a retry that is waiting gives up.
       stopping = true;
       await Promise.race([Promise.allSettled([...deliveries]), new Promise((r) => setTimeout(r, 5_000))]);

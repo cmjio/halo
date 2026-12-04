@@ -7,6 +7,8 @@
  */
 
 import { checkProviders, ManifestError, safeRelative, type Permissions, type ProviderSpec } from "./manifest.js";
+import type { A2aPins } from "../a2a/types.js";
+import type { RemotesLock } from "../remote/types.js";
 import { isCanonicalVersion, isValidRange, isValidVersion } from "./semver.js";
 
 export { ManifestError };
@@ -631,6 +633,10 @@ export interface LockPackage {
 export interface LockfileV2 {
   lockfileVersion: 2;
   packages: Record<string, LockPackage>;
+  /** What this project pinned of other Halo instances (`halo remote lock`), by remote. See src/remote/types.ts. */
+  remotes?: RemotesLock;
+  /** What this project pinned of the A2A agents it calls (`halo a2a lock`), by address. See src/a2a/types.ts. */
+  a2a?: A2aPins;
 }
 
 // ── How the linker finds installed packages ──

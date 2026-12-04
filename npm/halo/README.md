@@ -22,4 +22,4 @@ In a `package.json` script:
 
 If your install skips optional dependencies (`--omit=optional`), or your CPU has no AVX2, install with `curl -fsSL https://halolang.com/install.sh | sh` instead. `HALO_BINARY=/path/to/halo` makes this package run a binary you choose.
 
-Docs: [halolang.com/docs](https://halolang.com/docs/). Source: [github.com/cmjio/halo](https://github.com/cmjio/halo). MIT licensed.
+Docs: [halolang.com/docs](https://halolang.com/docs/). Source: [github.com/cmjio/halo](https://github.com/cmjio/halo). Apache 2.0 licensed.
