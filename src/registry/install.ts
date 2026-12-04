@@ -180,7 +180,8 @@ export async function installProject(options: InstallOptions): Promise<InstallRe
   for (const r of results) extract(packageDir(root, r.name), r.pkg, blobs.get(r.name)!);
   for (const name of removed) rmSync(packageDir(root, name), { recursive: true, force: true });
 
-  const lock: LockfileV2 = { lockfileVersion: 2, packages: {} };
+  // The pins of other Halo instances (`remotes`) and A2A agents (`a2a`) belong to `halo remote lock` and `halo a2a lock`, not to the package manager: keep them.
+  const lock: LockfileV2 = { lockfileVersion: 2, packages: {}, ...(locked.remotes ? { remotes: locked.remotes } : {}), ...(locked.a2a ? { a2a: locked.a2a } : {}) };
   for (const r of results) {
     const entry: LockPackage = { version: r.version, source: r.source, sha256: r.sha256, dependencies: r.dependencies, permissions: r.permissions, direct: r.direct };
     lock.packages[r.name] = entry;

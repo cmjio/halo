@@ -139,6 +139,8 @@ export default defineConfig({
         items: [
           { text: 'Custom Tools', link: '/guide/integrations/custom-tools' },
           { text: 'MCP', link: '/guide/integrations/mcp' },
+          { text: 'Halo to Halo', link: '/guide/integrations/halo-to-halo' },
+          { text: 'A2A', link: '/guide/integrations/a2a' },
           { text: 'OAuth', link: '/guide/integrations/oauth' },
           { text: 'Telemetry & Tracing', link: '/guide/integrations/telemetry-and-tracing' },
         ]

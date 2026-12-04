@@ -29,6 +29,7 @@ import { ALIAS_KEY } from "../linker/hosted.js";
 import { linkFile } from "../linker/node.js";
 import { parse } from "../parser/index.js";
 import { SCHEMA_TYPES } from "../parser/builtins.js";
+import type { ParseResult } from "../parser/types.js";
 import {
   checkPackageManifest,
   PACK_EXCLUDE,
@@ -113,9 +114,18 @@ export function docComment(source: string, line: number): string | undefined {
 
 /** A linked program's view of one hosted pipeline: its interface. Names are display names. */
 export function interfaceOf(linked: LinkedProgram, pipeline: string, source?: string): HostedPipelineInterface {
-  const program = linked.program;
+  const effects = effectsOf(linked, pipeline);
+  return { ...interfaceOfProgram(linked.program, pipeline, source, linked.entry), ...(effects.length ? { effects } : {}) };
+}
+
+/**
+ * A pipeline's signature as a caller sees it: its description (the `//` lines above it), its
+ * parameters and return type, and the schemas they name, flattened to field → type. What a hosted
+ * package publishes, and what an instance's manifest lists. Names are display names.
+ */
+export function interfaceOfProgram(program: ParseResult, pipeline: string, source?: string, where = "the program"): Omit<HostedPipelineInterface, "effects"> {
   const decl = program.pipelines.find((p) => p.name === pipeline);
-  if (!decl) throw new PackageError(`No pipeline ${pipeline} in ${linked.entry}`);
+  if (!decl) throw new PackageError(`No pipeline ${pipeline} in ${where}`);
   // A quoted string in a type (`"low" | "high"`) is a value, not a name.
   const show = (t: string) => t.replace(/"(?:[^"\\]|\\.)*"|[@A-Za-z_][\w@./-]*#\w+|[A-Za-z_]\w*/g, (n) => (n.startsWith('"') ? n : (program.names?.[n] ?? n)));
   const schemas = new Map(program.schemas.map((s) => [s.name, s]));
@@ -139,13 +149,11 @@ export function interfaceOf(linked: LinkedProgram, pipeline: string, source?: st
   for (const p of decl.params) collect(p.type);
   if (decl.returnType) collect(decl.returnType);
   const description = source && decl.loc ? docComment(source, decl.loc.line) : undefined;
-  const effects = effectsOf(linked, pipeline);
   return {
     ...(description ? { description } : {}),
     params: decl.params.map((p) => ({ name: p.name, type: show(p.type || "Any") })),
     ...(decl.returnType ? { returns: show(decl.returnType) } : {}),
     ...(Object.keys(out).length ? { schemas: out } : {}),
-    ...(effects.length ? { effects } : {}),
   };
 }
 

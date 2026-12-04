@@ -143,6 +143,8 @@ halo history <runId> [--step N]       # every step of a @checkpoint run, or its 
 halo rewind <file.halo> <runId> --step N   # continue a @checkpoint run from a step, as a new run
 halo threads | thread <name> <key>    # list threads, show one (--reset --yes deletes its state)
 halo mcp [files|dirs]                 # serve pipelines as MCP tools over stdio
+halo remote lock | diff | show | list | add   # other Halo instances: pin what they offer, find drift, browse a catalog
+halo a2a show | lock | diff           # A2A agents: read and pin their agent cards, find drift
 halo agents | skills [name]           # the built-in agent presets; skills (yours and built-in)
 halo search | add | remove | install | tools | pack | publish   # tool packages
 ```
@@ -162,6 +164,8 @@ In a terminal, the CLI asks you at `|! yield` and `~> listen`. Elsewhere (CI, a 
 - **Triggers**: an HTTP API (`POST /api/pipelines/<name>/runs`), webhooks (`POST /hooks/<path>`, with a shared secret or GitHub signatures), cron schedules (in any time zone, safe across restarts and clock changes, with catch-up after downtime), and watches (a URL, file, or command's output changed)
 - **Approvals**: when a run pauses at `|! yield` or for a tool call, it gets a signed approve/reject link, logged and optionally posted to Slack, with Approve/Reject buttons when you give it your Slack app's signing secret. Paused runs survive restarts
 - **MCP** at `/mcp`: every pipeline as a tool for Claude, Cursor, and other MCP clients, behind the API token
+- **A2A** (opt in with `"a2a": { "enabled": true }`): an agent card and `/a2a`, so ADK, LangGraph and other A2A clients can send a pipeline a task (see [A2A](docs/guide/integrations/a2a.md))
+- **Other Halo instances**: `GET /.well-known/halo.json` says what each pipeline takes, can do and may cost; peers with tokens of their own call only what `discovery.expose` lists (see [Halo to Halo](docs/guide/integrations/halo-to-halo.md))
 - **Halo Studio** at `/`: start runs, watch them, and approve paused ones
 
 ```json
@@ -237,6 +241,8 @@ Register an `onInterrupt` / `onListen` handler to answer humans and events in-pr
 | `Code("python")` | `run(code:, input:)` in its own process, without your environment (not a sandbox) |
 | `Documents()` | `extract(path)`: text from Markdown, HTML, CSV, JSON, Word, and PDF |
 | `MCP(command)` / `MCP(url: ...)` | Every tool of an MCP server, over stdio or Streamable HTTP |
+| `Halo(remote: "name")` / `Halo(url: ...)` | The pipelines of another Halo instance, typed and checked from a pin in `halo.lock`; `halo plan` shows what they can do and cost |
+| `A2A(url: ..., effects: "read")` | An agent that speaks A2A 1.0, with the effect you declare for it and its card pinned in `halo.lock` |
 
 Tokens can be `Env.NAME` or the string `"Env.NAME"`. An agent calls an equipped tool first with `Agent.task(tool: T, ...)`, or chooses its own calls with `tools: [T]`. `VectorStore(embeddings: "openai/text-embedding-3-small")` searches by meaning, and `url:` keeps it in Postgres with pgvector.
 
@@ -307,4 +313,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE
 
 ## License
 
-[MIT](LICENSE)
+[Apache License 2.0](LICENSE). Releases before the change from the MIT License remain available under it.

@@ -57,7 +57,7 @@ export function formula(version: string, sums: Record<string, string>): string {
 class Halolang < Formula
   desc "Declarative language for AI workflows"
   homepage "https://halolang.com"
-  license "MIT"
+  license "Apache-2.0"
 
 ${os("mac")}
 

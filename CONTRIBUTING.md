@@ -53,4 +53,4 @@ Releases are cut by maintainers; see [`.github/RELEASING.md`](.github/RELEASING.
 
 ## License
 
-Halo is [MIT licensed](LICENSE). By contributing, you agree that your contributions are licensed under the same terms.
+Halo is licensed under the [Apache License 2.0](LICENSE). By contributing, you agree that your contributions are licensed under the same terms, including the patent grant in section 3. Releases before the change from the MIT License remain available under the MIT License.
