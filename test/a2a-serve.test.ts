@@ -1082,11 +1082,13 @@ describe("streaming", () => {
       const sub = events(await call(s, "SubscribeToTask", { id }));
       const first = await sub.next();
       expect(first.result.task.status.state).toBe("TASK_STATE_INPUT_REQUIRED");
-      const quiet = await Promise.race([sub.next(), Bun.sleep(400).then(() => "quiet")]);
+      // The read that loses the race stays pending: it is the next event, and must not be read twice.
+      const pending = sub.next();
+      const quiet = await Promise.race([pending, Bun.sleep(400).then(() => "quiet")]);
       expect(quiet).toBe("quiet");
       const answered = await post(s, `/api/runs/${id}/signal`, { answer: "approve" });
       expect(answered.status).toBe(202);
-      const rest = await sub.all();
+      const rest = [await pending, ...(await sub.all())];
       expect(rest.map(kindOf).slice(-2)).toEqual(["artifactUpdate", "statusUpdate"]);
       expect(rest.at(-1).result.statusUpdate.status.state).toBe("TASK_STATE_COMPLETED");
       expect(rest.some((e) => stateOf(e) === "TASK_STATE_WORKING")).toBe(true);
